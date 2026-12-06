@@ -13,8 +13,8 @@ The toolchain ticket sets the exact tools, rules and thresholds, from `docs/rese
 - **TypeScript 7**, in its strictest configuration.
 - **No implicit `any` and no explicit `any`.**
 - **Oxlint** as the linter.
-- **Dylan Mulroy's anti-slop** rules.
-- **Type-aware checking from the Oxc project.**
+- **anti-slop** by Dillon Mulroy (`dmmulroy/anti-slop`), all of its rules.
+- **tsrs** from the Oxc project as the backend for Oxlint's type-aware rules.
 - **Low cognitive complexity** per function.
 - **Low cyclomatic complexity** per function.
 - **Limits on length** per function and per file.
