@@ -8,17 +8,37 @@ A check or rule is loosened, disabled or worked around only with Daniel's explic
 
 ## Enforced by tooling
 
-The toolchain ticket sets the exact tools, rules and thresholds, from `docs/research/code-quality-tooling.md`. These are required:
+Every check below runs before each commit and in CI, and nothing is merged while one is red. The exact rule names and settings live in the tool configuration; the reasoning is in `docs/research/code-quality-tooling.md`.
 
-- **TypeScript 7**, in its strictest configuration.
-- **No implicit `any` and no explicit `any`.**
-- **Oxlint** as the linter.
-- **anti-slop** by Dillon Mulroy (`dmmulroy/anti-slop`), all of its rules.
-- **tsrs** from the Oxc project as the backend for Oxlint's type-aware rules.
-- **Low cognitive complexity** per function.
-- **Low cyclomatic complexity** per function.
-- **Limits on length** per function and per file.
-- **No duplicate code.**
+- **Types.** TypeScript 7, stable release, in its strictest configuration, checked across the whole project with zero errors.
+- **No `any`.** The compiler forbids implicit `any`. Oxlint forbids explicit `any` and every unsafe use of an `any` value. Test files get no exemption.
+- **Linter.** Oxlint with every rule as an error and zero warnings. `tsrs` from the Oxc project is the backend for the type-aware rules; `tsgolint` replaces it if `tsrs` misbehaves, which changes no rule.
+- **anti-slop.** All 18 rules of `dmmulroy/anti-slop` by Dillon Mulroy, copied into the repository.
+- **Formatter.** `oxfmt`.
+- **Copied code.** `jscpd`, with zero clones allowed.
+- **Unused code.** Knip, with zero unused files, exports or dependencies.
+- **Boundaries.** dependency-cruiser. The Host and the Client import each other only through their shared contract, and there are no circular imports.
+- **Tests.** Vitest, with at least 90% of the Host's code covered. Playwright drives the real Electron window for end-to-end tests.
+- **Dependencies.** No newly published package versions, and a scan for known vulnerabilities.
+- **Secrets.** Secret scanning before each commit and in CI.
+- **Electron.** The Electron security checklist is applied.
+
+### Limits
+
+| What | Limit |
+|---|---|
+| Cyclomatic complexity per function | 10 |
+| Cognitive complexity per function | 10 |
+| Lines per function | 50 |
+| Lines per file | 300 |
+| Nesting depth | 3 |
+| Parameters per function | 3 |
+
+Line counts leave out blank lines and comments.
+
+### Asking for a loosening
+
+A comment that switches a rule off counts as a loosening. A request to loosen anything shows Daniel the concrete code, the version that satisfies the check, and why that version is worse.
 
 ## Judged in review
 
