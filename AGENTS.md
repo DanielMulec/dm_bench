@@ -8,6 +8,12 @@
 
 Checks only get stricter. Fix the code to satisfy a check. Loosening, disabling or working around any check or any rule in `CODING_STANDARDS.md` needs Daniel's explicit go-ahead, recorded with its reason.
 
+## Working with Daniel
+
+- **Subagent models.** Run subagents on `anthropic/claude-opus-5-5` or `anthropic/claude-sonnet-5-5`, with Sonnet at `high` thinking or above.
+- **Time limits.** Give every parallel or workflow launch of subagents an explicit `timeoutMs` sized for the job. Without one, each child stops after 30 minutes.
+- **Documents Daniel must agree to.** Give him the complete content in a form he can read on his phone, where GitHub is not readable for him. A summary is labelled as a summary and never stands in for the full text.
+
 ## Agent skills
 
 ### Issue tracker
