@@ -4,6 +4,10 @@
 
 `docs/VISION.md` is the north star: read it when a design decision could close off a later milestone. Scope for current work comes from the milestone's spec issue and its tickets.
 
+## Code quality
+
+Checks only get stricter. Fix the code to satisfy a check. Loosening, disabling or working around any check or any rule in `CODING_STANDARDS.md` needs Daniel's explicit go-ahead, recorded with its reason.
+
 ## Agent skills
 
 ### Issue tracker
