@@ -138,3 +138,9 @@ I want to be able to import older sessions that were started outside of DM Bench
 ## Installer
 
 I want DM Bench to have a proper installer, so people can install it without building it from source. Not in the first milestones, this is for the future.
+
+## Reaching DM Bench from other devices
+
+For the mobile app as a remote for the desktop, the connection could go via Tailscale, as Tailscale already runs on my machine.
+
+I also want to be able to access DM Bench on machines that cannot use Tailscale. For example with an invite link that can be sent via the mail bridge. The invite link links the machine I use it on with the host, maybe with a token, maybe with something else. Then I can continue to work in a web app inside the browser. The invite link is a one-time link: as soon as it is clicked, it cannot be clicked again, because the link has expired. Other security measures like that should apply as well.
