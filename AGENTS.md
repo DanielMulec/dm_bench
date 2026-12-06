@@ -12,6 +12,7 @@ Checks only get stricter. Fix the code to satisfy a check. Loosening, disabling 
 
 - **Subagent models.** Run subagents on `anthropic/claude-opus-5-5` or `anthropic/claude-sonnet-5-5`, with Sonnet at `high` thinking or above.
 - **Time limits.** Give every parallel or workflow launch of subagents an explicit `timeoutMs` sized for the job. Without one, each child stops after 30 minutes.
+- **Facts about a Harness.** Establish how a Harness behaves by running its CLI as installed on this machine (`claude`, `codex`, `agy`, `pi`) and reporting what you observed; a Herdr pane gives you the interactive terminal. Documentation and web research supplement the run. Put this rule in every subagent brief.
 - **Documents Daniel must agree to.** Give him the complete content in a form he can read on his phone, where GitHub is not readable for him. A summary is labelled as a summary and never stands in for the full text.
 
 ## Agent skills
