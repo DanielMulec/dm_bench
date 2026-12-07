@@ -11,3 +11,7 @@ The desktop Client is built with web technology and wrapped as a desktop app wit
 
 - The app is larger and uses more memory than a native one, because Electron ships its own browser engine.
 - Electron does not run on phones. The phone Client reuses the web interface in a different wrapper, chosen at milestone 2.
+
+## Note, 7 December 2026
+
+The phone Client no longer has a milestone number. DM Bench first covers what the Claude Code terminal does; issue #2 collects what Milestone 1 leaves out, and the phone spec will be blocked by it. Where this record says "milestone 2" or "the first two milestones", read "the milestone that brings the phone Client". The decision itself is unchanged.
