@@ -1,0 +1,25 @@
+{
+  "subagents": {
+    "defaultModel": "anthropic/claude-opus-5-5",
+    "agentOverrides": {
+      "researcher": {
+        "thinking": "high",
+        "tools": [
+          "read",
+          "write",
+          "grep",
+          "find",
+          "ls",
+          "bash",
+          "web_search",
+          "fetch_content",
+          "get_search_content",
+          "source_check"
+        ]
+      },
+      "scout": {
+        "thinking": "high"
+      }
+    }
+  }
+}
