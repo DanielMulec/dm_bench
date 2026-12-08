@@ -23,7 +23,9 @@ A behaviour counts as established when it is observed. Reading and web research 
 
 ## What you may use
 
-- **T3 Code and Orca.** Both are installed in `/Applications`, and `t3` is on the PATH. Daniel permits full use for experiments: run them, drive their windows, read their source (`pingdotgg/t3code`, `stablyai/orca`), unpack and reverse engineer their app bundles.
+- **T3 Code and Orca.** Both are installed in `/Applications`, and `t3` is on the PATH. Daniel permits full use for experiments: run them, drive their windows, read their source, unpack and reverse engineer their app bundles.
+- **Their source.** `pingdotgg/t3code` and `stablyai/orca` are cloned in `~/Projekte/dm_bench-reference/` (shallow clones of `main`; run `git pull` there for the current state, or clone them there when the folder is missing). `main` can differ from the installed app: what the installed app does is established by running it.
+- **Their designs are a reference.** DM Bench copies no code from them (`docs/adr/0001-build-from-scratch-instead-of-forking.md`). Report how a solution works; leave their code in their repositories.
 - **The Harness CLIs:** `claude`, `codex`, `agy`, `pi`.
 - **An interactive terminal:** a Herdr pane (`herdr pane --help`).
 - **A GUI window:** the cua-driver skill.
