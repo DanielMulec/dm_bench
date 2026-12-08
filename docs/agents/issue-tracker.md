@@ -18,6 +18,13 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 File issues only into the user's own repo. Never file into `mattpocock/skills` (the repo these skills come from) unless the user owns it. In a fork, `gh` can default to the upstream parent, so before the first `gh issue create` of a session, check the target with `gh repo view --json nameWithOwner` and confirm it with the user if it is not their repo.
 
+## Work a spec leaves out
+
+- Every line under a spec's "Out of Scope" links to the issue that tracks it. A line without an issue gets one, labelled `needs-triage`, in the same change that adds the line.
+- An item that moves out of a milestone becomes a checklist line in the issue of the later step that takes it.
+- The order of later work is a chain of native blocking links.
+- When an issue's turn comes, it is grilled into a spec of its own and split with `/to-tickets`.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_

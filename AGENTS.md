@@ -16,9 +16,10 @@ Checks only get stricter. Fix the code to satisfy a check. Loosening, disabling 
 - **Lasting rules.** When he gives a rule that should hold beyond the session, propose its place in a lasting document (`AGENTS.md`, a doc it points to, or a skill) in the same turn, and write it there on his yes.
 - **Handoffs.** He switches sessions with `/handoff`. A handoff stands on its own: it carries the session's open state and points to lasting documents. It is used once: the session that starts from it deletes it when it writes the next one.
 - **Subagents.** Run at most three at once on this Mac. A child can sit inside one model response for 10 to 20 minutes: read its last event before you intervene.
-- **Subagent models.** Run subagents on `anthropic/claude-opus-5-5` or `anthropic/claude-sonnet-5-5`, with Sonnet at `high` thinking or above.
+- **Subagent models.** `.pi/settings.json` makes `anthropic/claude-opus-5-5` the default for every subagent. `anthropic/claude-sonnet-5-5` is the other model you may name in a launch, at `high` thinking or above.
 - **Time limits.** Give every parallel or workflow launch of subagents an explicit `timeoutMs` sized for the job. Without one, each child stops after 30 minutes.
 - **Facts about a Harness.** Establish how a Harness behaves by running its CLI as installed on this machine (`claude`, `codex`, `agy`, `pi`) and reporting what you observed; a Herdr pane gives you the interactive terminal. Documentation and web research supplement the run. Put this rule in every subagent brief.
+- **Hands-on research.** T3 Code and Orca are installed on this Mac, and Daniel permits full use of them and their code for experiments. Give such work, and any question about how a Harness behaves, to the `investigator` subagent.
 - **Documents Daniel must agree to.** Give him the complete content in a form he can read on his phone, where GitHub is not readable for him. A summary is labelled as a summary and never stands in for the full text.
 
 ## Agent skills
