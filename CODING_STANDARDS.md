@@ -17,7 +17,7 @@ Every check below runs before each commit and in CI, and nothing is merged while
 - **Formatter.** `oxfmt`.
 - **Copied code.** `jscpd`, with zero clones allowed.
 - **Unused code.** Knip, with zero unused files, exports or dependencies.
-- **Boundaries.** dependency-cruiser. The Host and the Client import each other only through their shared contract, and there are no circular imports.
+- **Boundaries.** dependency-cruiser. The Host and the Client import each other only through their shared contract, only the Host's Harness module imports the Claude Code SDK (`@anthropic-ai/claude-agent-sdk`), and there are no circular imports.
 - **Tests.** Vitest, with at least 90% of the Host's code covered. Playwright drives the real Electron window for end-to-end tests.
 - **Dependencies.** No newly published package versions, and a scan for known vulnerabilities.
 - **Secrets.** Secret scanning before each commit and in CI.
