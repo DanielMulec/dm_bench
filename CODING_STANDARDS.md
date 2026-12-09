@@ -42,6 +42,8 @@ Line counts leave out blank lines and comments.
 
 A request shows Daniel the concrete code, the version that satisfies the check, and why that version is worse. Where no code can satisfy the check, the request shows why. Each request names the possible solutions and recommends one.
 
+When Daniel has answered at least three requests of the same kind in the same way and for the same reason, the agent may propose a general rule for that kind, with those cases as evidence. The general rule holds only after Daniel's yes.
+
 ## Judged in review
 
 - **Readable by a human first.** A person new to the file can follow it top to bottom. Names say what a thing is for.
