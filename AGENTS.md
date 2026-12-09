@@ -12,7 +12,7 @@ Checks only get stricter. Fix the code to satisfy a check. Loosening, disabling 
 
 - **Act first.** Do at once everything that needs no decision from him. Deferring a piece of work is his decision: bring it to him with a recommendation.
 - **Explain as you go.** He wants to understand what is built and why. Explain a technical word the first time you use it, and say what is not known.
-- **Telegram.** He reads your replies on his phone through Telegram, also when his message arrives without the Telegram tag. Only the last message of a turn reaches him there: put every answer of the turn into it, in full.
+- **Telegram.** He reads your replies on his phone through Telegram, also when his message arrives without the Telegram tag. Only the last message of a turn reaches him there: put every answer of the turn into it, in full. Send no Telegram buttons: the bridge keeps at most 60 alive and rewrites old messages to retire the rest, which Daniel sees as old messages arriving again.
 - **Lasting rules.** When he gives a rule that should hold beyond the session, propose its place in a lasting document (`AGENTS.md`, a doc it points to, or a skill) in the same turn, and write it there on his yes.
 - **Handoffs.** He switches sessions with `/handoff`. A handoff stands on its own: it carries the session's open state and points to lasting documents. It is used once: the session that starts from it deletes it when it writes the next one.
 - **Subagents.** Run at most three at once on this Mac. A child can sit inside one model response for 10 to 20 minutes: read its last event before you intervene.
