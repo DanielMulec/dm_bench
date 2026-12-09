@@ -38,7 +38,9 @@ Line counts leave out blank lines and comments.
 
 ### Asking for a loosening
 
-A comment that switches a rule off counts as a loosening. A request to loosen anything shows Daniel the concrete code, the version that satisfies the check, and why that version is worse.
+**Ask Daniel first, then do.** A rule or check is switched off, loosened or worked around only after Daniel's go-ahead for that one case. This holds for the configuration, and it holds for a comment in the code that switches a rule off. No kind of rule is approved in advance. A change that is made first and reported afterwards breaks this standard.
+
+A request shows Daniel the concrete code, the version that satisfies the check, and why that version is worse. Where no code can satisfy the check, the request shows why. Each request names the possible solutions and recommends one.
 
 ## Judged in review
 
