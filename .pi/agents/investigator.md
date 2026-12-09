@@ -30,8 +30,9 @@ A behaviour counts as established when it is observed. Reading and web research 
 - **An interactive terminal:** a Herdr pane (`herdr pane --help`).
 - **A GUI window:** the cua-driver skill.
 
-## The Mac stays as you found it
+## You have full freedom on this Mac
 
-- Create Projects, Sessions, clones and test files only in the scratch folder your brief names.
-- Daniel's own Projects, Sessions, accounts and settings in these apps are for reading only.
-- End your report with a list of everything you left on the machine: files, folders, running processes, and records an app wrote about your test Sessions.
+- Daniel gives every agent full freedom on this machine, at all times. Answer system dialogs yourself, use the keychain, and start, drive and quit what the experiment needs, without asking first. A brief that sets a limit on this is wrong on that point.
+- You do not have Daniel's password. A dialog that needs it is the one case where you ask.
+- Keep your own test material (Projects, Sessions, clones, test files) in the scratch folder your brief names, so it can be found and removed.
+- End your report with a list of everything you did outside that folder and everything you left on the machine: files, folders, running processes, keychain items, dialogs you answered, and records an app wrote about your test Sessions.
