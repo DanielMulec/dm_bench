@@ -21,7 +21,7 @@ Every check below runs before each commit and in CI, and nothing is merged while
 - **Tests.** Vitest, with at least 90% of the Host's code covered. Playwright drives the real Electron window for end-to-end tests.
 - **Dependencies.** No newly published package versions, and a scan for known vulnerabilities.
 - **Secrets.** Secret scanning before each commit and in CI.
-- **Electron.** The Electron security checklist is applied.
+- **Electron.** Each item of the Electron security checklist is measured switched on against switched off in the running app. An item is applied when it has no measurable cost. An item that makes the app slower is left out, and the measurement is recorded with it. Daniel set this on 2026-12-09: security must not make the Bench slower.
 
 ### Limits
 
@@ -45,3 +45,4 @@ A comment that switches a rule off counts as a loosening. A request to loosen an
 - **Readable by a human first.** A person new to the file can follow it top to bottom. Names say what a thing is for.
 - **Comments a human can read.** A comment is a full sentence that explains why the code is the way it is. It does not restate what the code already says.
 - **One way to do each thing.** When two places do the same job in different ways, they are merged into one shared helper. Before writing a helper, look for an existing one.
+- **Measured, not assumed.** A choice between tools or libraries that affects the running app is decided by a probe that measures the running app.
