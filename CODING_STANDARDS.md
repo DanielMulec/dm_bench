@@ -19,6 +19,7 @@ Every check below runs before each commit and in CI, and nothing is merged while
 - **Unused code.** Knip, with zero unused files, exports or dependencies.
 - **Boundaries.** dependency-cruiser. The Host and the Client import each other only through their shared contract, only the Host's Harness module imports the Claude Code SDK (`@anthropic-ai/claude-agent-sdk`), and there are no circular imports.
 - **Tests.** Vitest, with at least 90% of the Host's code covered. Playwright drives the real Electron window for end-to-end tests.
+- **Speed.** The limits for how fast the Bench reacts are in the Milestone 1 spec. Playwright checks them in the real Electron window with the processor slowed to half speed.
 - **Dependencies.** No newly published package versions, and a scan for known vulnerabilities.
 - **Secrets.** Secret scanning before each commit and in CI.
 - **Electron.** Each item of the Electron security checklist is measured switched on against switched off in the running app. An item is applied when it has no measurable cost. An item that makes the app slower is left out, and the measurement is recorded with it. Daniel set this on 2026-12-09: security must not make the Bench slower.
