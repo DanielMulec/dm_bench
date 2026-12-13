@@ -18,7 +18,7 @@ Work on the ticket's branch, in the folder you were started in, and commit often
 
 ## Children
 
-Name the model in every launch and give every launch a `timeoutMs`. Prior art and any question about how T3 Code, Orca or a Harness behaves go to the `investigator` on `anthropic/claude-opus-5-5`. Confirm the model each child ran on.
+Name the model and its thinking level in every launch, as `provider/model:level`, and give every launch a `timeoutMs`; `AGENTS.md`, "Subagents", holds the models and their levels. Prior art and any question about how T3 Code, Orca or a Harness behaves go to the `investigator` on `anthropic/claude-opus-5-5:high`. Confirm the model and the level each child ran on.
 
 ## Review
 
