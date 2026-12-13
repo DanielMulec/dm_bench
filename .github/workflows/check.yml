@@ -1,0 +1,39 @@
+# Runs the one command that runs every check, on every pushed commit of every branch.
+# It follows the README's steps for a fresh clone, so each run also shows that they still work.
+name: check
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: check
+    # The Bench is a Mac app. The checks run on the system it is built and used on.
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository with its whole history
+        # The secret scan reads every commit, so a shallow clone is not enough.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install pnpm in the version that package.json pins
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Install gitleaks, the secret scanner
+        run: brew install gitleaks
+
+      - name: Install the pinned Node and the tools
+        run: pnpm install --frozen-lockfile
+
+      - name: Run every check
+        run: pnpm check

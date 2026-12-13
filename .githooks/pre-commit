@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs every check before a commit (CODING_STANDARDS.md, "Enforced by tooling").
+# `pnpm install` points git at this folder: it sets core.hooksPath to .githooks.
+exec pnpm check
