@@ -1,0 +1,36 @@
+{
+  "name": "dm-bench",
+  "version": "0.0.0",
+  "private": true,
+  "description": "One graphical interface for working with several coding agent CLIs.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": "24.x"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.23.0",
+      "onFail": "download"
+    }
+  },
+  "scripts": {},
+  "devDependencies": {
+    "@fast-check/vitest": "0.6.2",
+    "@oxlint/plugins": "1.97.0",
+    "@types/node": "24.19.5",
+    "@vitest/coverage-v8": "5.1.2",
+    "dependency-cruiser": "18.9.1",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "fast-check": "4.11.0",
+    "jscpd": "5.4.3",
+    "knip": "6.55.0",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "tsrs": "7.1.0-rc.3",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

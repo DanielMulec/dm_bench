@@ -1,2 +1,4 @@
 .playwright-cli/
 handoffs/
+node_modules/
+coverage/

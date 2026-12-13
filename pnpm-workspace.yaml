@@ -1,0 +1,17 @@
+packages:
+  - packages/*
+
+# Supply chain (CODING_STANDARDS.md, "Dependencies").
+# A package version must be at least one day old before it can be installed.
+minimumReleaseAge: 1440
+# A version that is published with weaker proof of origin than an earlier one is refused.
+trustPolicy: no-downgrade
+# A dependency of a dependency must come from the registry, not from a git URL or a tarball.
+blockExoticSubdeps: true
+# A dependency may run an install script only when it is named under allowBuilds.
+strictDepBuilds: true
+
+# Every version in a package.json is exact; the lockfile is not the only pin.
+savePrefix: ""
+# pnpm refuses to install on a Node version outside "engines".
+engineStrict: true
