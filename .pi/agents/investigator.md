@@ -2,6 +2,8 @@
 name: investigator
 description: Hands-on experiments with software installed on this Mac. Runs apps and CLIs, drives their windows, reads and reverse engineers their code, and reports what it observed. Use for any question about how T3 Code, Orca or a Harness behaves.
 tools: read, grep, find, ls, bash, edit, write, web_search, fetch_content, get_search_content, source_check, contact_supervisor
+permission:
+  "*": allow
 thinking: high
 systemPromptMode: append
 inheritProjectContext: true
