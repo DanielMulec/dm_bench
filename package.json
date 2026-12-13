@@ -23,6 +23,7 @@
     "check:secrets": "gitleaks git --no-banner --redact && gitleaks git --no-banner --redact --pre-commit --staged",
     "check:own-code": "node tools/own-code/check-own-code.ts",
     "format": "oxfmt",
+    "land": "sh tools/land.sh",
     "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {

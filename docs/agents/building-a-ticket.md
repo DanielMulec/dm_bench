@@ -27,6 +27,8 @@ A ticket is built by a tandem: a **lead** and a **developer**. The lead is the s
 
 ### How a commit reaches `main`
 
+`pnpm land` does the three steps for the newest commit and deletes the branch afterwards. It stops at the first step that fails, so `main` gets nothing that is not green.
+
 1. Push the commit to a branch. GitHub runs both checks on the newest commit of every push, on every branch.
 2. Wait until both are green for it, about one minute: `gh run watch`, or `gh run list --branch <branch>`.
 3. Push the same commit to `main`: `git push origin <branch>:main`.

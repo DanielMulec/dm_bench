@@ -28,6 +28,8 @@ One check is not a step of `pnpm check`: `own-code`, which compares our code wit
 
 `check:decisions` reads the rules, overrides, left-out files, categories and options of `.oxlintrc.json`, every entry of `.oxfmtrc.json`, `.jscpd.json` and `knip.jsonc`, and every comment in a file that is not Markdown which switches off the linter, the type check, the coverage count, the copy detector, the secret scan or the formatter. It does not read Oxlint's plugin lists, the compiler's settings, `.dependency-cruiser.json`, `vitest.config.ts` or `pnpm-workspace.yaml`: a change there that loosens a check is for the review. It has tests of its own (`tools/decisions/check-decisions.test.ts`).
 
+`pnpm land` (`tools/land.sh`) is not a check: it brings the newest commit onto `main` the way `docs/agents/building-a-ticket.md` describes. Its test runs it against a bare repository in place of GitHub (`tools/land.test.ts`).
+
 The border rules have tests of their own (`tools/borders/borders.test.ts`): each test writes a small source tree with one forbidden import and runs the rules over it. A rule that no longer refuses its import fails `check:tests`.
 
 ## The checks of `CODING_STANDARDS.md`, "Enforced by tooling"

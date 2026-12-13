@@ -1,54 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { runCommand } from "#tools/run-command.ts";
+import type { runCommand } from "#tools/run-command.ts";
+import { scratchGit } from "#tools/scratch-git.ts";
 import { tmpdir } from "node:os";
 
 const hooksFolder = path.join(import.meta.dirname, "..", "..", ".githooks");
-
-/* Git hands a hook its own repository in these variables. This test can run inside the hook of
-   a real commit, so each git command for the scratch repository starts without them. */
-const withoutGitVariables = [
-  "-u",
-  "GIT_DIR",
-  "-u",
-  "GIT_INDEX_FILE",
-  "-u",
-  "GIT_WORK_TREE",
-  "-u",
-  "GIT_PREFIX",
-];
-
-const identity = ["-c", "user.name=A test", "-c", "user.email=test@example.invalid"];
-
-const git = async (
-  folder: string,
-  parameters: readonly string[],
-): ReturnType<typeof runCommand> => {
-  const result = await runCommand({
-    folder,
-    parameters: [...withoutGitVariables, "git", ...identity, ...parameters],
-    program: "env",
-  });
-
-  return result;
-};
 
 // Makes a scratch repository that uses our hook, with one staged file.
 const repositoryWithStagedFile = async (): Promise<string> => {
   const folder = await mkdtemp(path.join(tmpdir(), "dm-bench-pre-commit-"));
 
-  await git(folder, ["init", "--quiet"]);
-  await git(folder, ["config", "core.hooksPath", hooksFolder]);
+  await scratchGit(folder, ["init", "--quiet"]);
+  await scratchGit(folder, ["config", "core.hooksPath", hooksFolder]);
   await writeFile(path.join(folder, "staged.txt"), "staged\n");
-  await git(folder, ["add", "staged.txt"]);
+  await scratchGit(folder, ["add", "staged.txt"]);
 
   return folder;
 };
 
 const commitIn = async (folder: string): ReturnType<typeof runCommand> => {
   try {
-    return await git(folder, ["commit", "--message", "A commit that the hook must refuse"]);
+    return await scratchGit(folder, ["commit", "--message", "A commit that the hook must refuse"]);
   } finally {
     await rm(folder, { force: true, recursive: true });
   }
