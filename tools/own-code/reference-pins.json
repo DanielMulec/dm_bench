@@ -1,0 +1,10 @@
+{
+  "orca": {
+    "commit": "cf150aa24d098d45ad79105c414335adb3608291",
+    "repository": "https://github.com/stablyai/orca.git"
+  },
+  "t3code": {
+    "commit": "909192d8bed9a16ede558a7d170d06d30caaf5d8",
+    "repository": "https://github.com/pingdotgg/t3code.git"
+  }
+}

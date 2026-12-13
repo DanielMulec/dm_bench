@@ -1,0 +1,9 @@
+{
+  "format": ["typescript", "tsx"],
+  "ignore": ["**/node_modules/**", "**/.repos/**", "**/*.d.ts", "tools/oxlint/anti-slop/**"],
+  "minTokens": 50,
+  "minLines": 5,
+  "skipLocal": true,
+  "exitCode": 1,
+  "reporters": ["console"]
+}
