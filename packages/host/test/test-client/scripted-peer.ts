@@ -18,6 +18,8 @@ interface ScriptedPeer {
   readonly received: () => readonly Reading<ClientMessage>[];
   // Sends frames of the test's choosing, in order, to every connected Client once one has connected.
   readonly send: (...texts: readonly string[]) => Promise<void>;
+  // Sends a text as a binary frame, which the contract does not allow.
+  readonly sendBinary: (text: string) => Promise<void>;
   readonly stop: () => Promise<void>;
   readonly url: string;
 }
@@ -25,6 +27,15 @@ interface ScriptedPeer {
 const anyFreePort = 0;
 
 const frameSchema = z.tuple([z.instanceof(Buffer), z.boolean()]);
+
+// The Host's side reads only text frames: one text frame holds one message.
+const readFrame = (text: string, isBinary: boolean): Reading<ClientMessage> =>
+  isBinary
+    ? {
+        ok: false,
+        refusal: { failure: { code: "invalidMessage", message: "A frame must be text." } },
+      }
+    : readClientMessage(text);
 
 const startScriptedPeer = async (script: Script): Promise<ScriptedPeer> => {
   const server = new WebSocketServer({ host: "127.0.0.1", port: anyFreePort });
@@ -35,8 +46,8 @@ const startScriptedPeer = async (script: Script): Promise<ScriptedPeer> => {
 
   const converse = async (socket: Readonly<PeerSocket>): Promise<void> => {
     for await (const frame of on(socket, "message", { close: ["close"] })) {
-      const [data] = frameSchema.parse(frame);
-      const reading = readClientMessage(data.toString("utf8"));
+      const [data, isBinary] = frameSchema.parse(frame);
+      const reading = readFrame(data.toString("utf8"), isBinary);
       const answers = reading.ok ? script(reading.value) : [writeRefusal(reading.refusal)];
 
       readings.push(reading);
@@ -66,6 +77,13 @@ const startScriptedPeer = async (script: Script): Promise<ScriptedPeer> => {
         for (const text of texts) {
           socket.send(text);
         }
+      }
+    },
+    sendBinary: async (text: string): Promise<void> => {
+      await firstConnection.promise;
+
+      for (const socket of sockets) {
+        socket.send(Buffer.from(text), { binary: true });
       }
     },
     stop: async (): Promise<void> => {

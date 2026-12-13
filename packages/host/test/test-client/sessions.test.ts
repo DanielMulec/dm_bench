@@ -1,4 +1,4 @@
-import type { HostMessage, Item, SessionNow } from "@dm-bench/contract";
+import type { Item, SessionNow } from "@dm-bench/contract";
 import { describe, expect, it } from "vitest";
 import {
   itemPutEvents,
@@ -11,9 +11,6 @@ import type { Script } from "./scripted-peer.ts";
 import type { TestClient } from "./test-client.ts";
 import { connectTestClient } from "./test-client.ts";
 import { talkTo } from "./talk-to.ts";
-
-const textsOf = (messages: readonly HostMessage[]): readonly string[] =>
-  messages.map((message) => writeMessage(message));
 
 const unknownSession = { code: "unknownSession", message: "No such Session." } as const;
 
@@ -36,7 +33,7 @@ const snapshotsOf =
 
     const parts = snapshotParts(message.id, session, smallestMessageLimit);
 
-    return parts.ok ? textsOf(parts.value) : [];
+    return parts.ok ? parts.value.map((part) => writeMessage(part)) : [];
   };
 
 // Attaches the test Client to one Session and gives the result.
@@ -172,7 +169,7 @@ const putLaterAnswer = itemPutEvents(
 );
 
 const eventsAfterSessionOne = [
-  ...(putLaterAnswer.ok ? textsOf(putLaterAnswer.value) : []),
+  ...(putLaterAnswer.ok ? putLaterAnswer.value.map((message) => writeMessage(message)) : []),
   stateChanged(
     "session-1",
     nextAfter(sessionOne) + (putLaterAnswer.ok ? putLaterAnswer.value.length : onePart),

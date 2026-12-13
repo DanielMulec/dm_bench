@@ -132,6 +132,19 @@ describe("an item in portions", () => {
     expect(viewAfter(lastPart([]), events)).toMatchObject(refused);
   });
 
+  it("refuse portions sent for one item that spell another", () => {
+    expect.hasAssertions();
+
+    const promptText = JSON.stringify(prompt);
+
+    const events = eventsOf([
+      { slice: { ...firstPortion, text: promptText.slice(noEvent, middle) }, type: "itemPut" },
+      { slice: { ...lastPortion, text: promptText.slice(middle) }, type: "itemPut" },
+    ]);
+
+    expect(viewAfter(lastPart([]), events)).toMatchObject(refused);
+  });
+
   it("refuse a portion that does not continue the one before", () => {
     expect.hasAssertions();
 

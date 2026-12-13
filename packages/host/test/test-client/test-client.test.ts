@@ -78,6 +78,42 @@ describe("refusals on the Host's side", () => {
   });
 });
 
+describe("refusals of a binary frame", () => {
+  it("refuse on the Host's side a frame that is not text, and answer it without an id", async () => {
+    expect.hasAssertions();
+
+    const answer = await talkTo(silence, async (client) => {
+      const response = await client.sendBinary('{"id":"c1","kind":"attach","sessionId":"s1"}');
+
+      return response;
+    });
+
+    expect(answer).toStrictEqual({
+      failure: { code: "invalidMessage", message: "A frame must be text." },
+      kind: "response",
+      ok: false,
+    });
+  });
+
+  it("refuse on the Client's side a frame that is not text, and fail the test at its close", async () => {
+    expect.hasAssertions();
+
+    const refusals = await talkTo(silence, async (client, peer) => {
+      await peer.sendBinary(
+        '{"kind":"event","sessionId":"s1","sequence":1,"event":{"type":"stateChanged","state":"ready"}}',
+      );
+
+      await expect(client.close()).rejects.toThrow("binary frame");
+
+      return client.takeRefusals();
+    });
+
+    expect(refusals).toStrictEqual([
+      { reason: "A frame must be text; the Host sent a binary frame.", text: "" },
+    ]);
+  });
+});
+
 describe("refusals on the Client's side", () => {
   it("end only the request whose response does not fit its method", async () => {
     expect.hasAssertions();

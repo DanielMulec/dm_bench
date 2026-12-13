@@ -144,9 +144,6 @@ interface Delivered {
   readonly view: ReturnType<typeof viewOf>;
 }
 
-const textsOf = (messages: readonly HostMessage[]): readonly string[] =>
-  messages.map((message) => writeMessage(message));
-
 const firstPortion = 1;
 
 // The ids of the items in the order their first slice arrived.
@@ -168,7 +165,7 @@ const snapshotAt = (
   limit: number,
 ): Delivered & { readonly order: readonly string[] } => {
   const parts = snapshotParts(attachId, session, limit);
-  const texts = parts.ok ? textsOf(parts.value) : [];
+  const texts = parts.ok ? parts.value.map((message) => writeMessage(message)) : [];
   const received = read(texts).filter((message) => message.kind === "snapshot");
 
   return { order: arrivalOrder(received), texts, view: viewAfterParts(received, []) };
@@ -180,7 +177,7 @@ const emptySession = { items: [], sequence: 0, sessionId: "session-1", state: "r
 const itemPutAt = (item: Item, limit: number): Delivered => {
   const empty = snapshotParts("attach-1", emptySession, limit);
   const events = itemPutEvents({ item, sequence: 1, sessionId: "session-1" }, limit);
-  const texts = events.ok ? textsOf(events.value) : [];
+  const texts = events.ok ? events.value.map((message) => writeMessage(message)) : [];
   const received = read(texts).filter((message) => message.kind === "event");
 
   return { texts, view: viewAfterParts(empty.ok ? empty.value : [], received) };

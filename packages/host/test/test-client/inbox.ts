@@ -107,6 +107,11 @@ class Inbox {
     }
   }
 
+  // A frame the reader cannot even be given, such as a binary one, belongs to no call.
+  public refuseFrame(reason: string): void {
+    this.#breakOn({ reason, text: "" });
+  }
+
   public takeRefusals(): readonly OwnerlessRefusal[] {
     return this.#ownerless.splice(nothingYet);
   }

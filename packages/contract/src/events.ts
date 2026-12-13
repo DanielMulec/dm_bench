@@ -6,7 +6,7 @@ import { z } from "zod";
 /* The changes of one Session that the Host sends to every connection attached to it, each as one
    event with the next sequence number of that Session. */
 const sessionEventSchema = z.discriminatedUnion("type", [
-  // The Session's state changed.
+  // A Client keeps no state of its own that could disagree with this one (ADR 0014).
   z.strictObject({ state: sessionStateSchema, type: z.literal("stateChanged") }).readonly(),
   /* An item is new, or replaced as a whole. An item too large for one message comes as several
      itemPut events, one portion each, that follow one another with no other event of the

@@ -70,13 +70,13 @@
     },
     {
       "name": "a-host-test-reaches-only-the-contract-the-entry-point-and-the-stand-ins",
-      "comment": "A test of the Host acts as a Client or as the stand-in for Claude Code, and does not reach into the Host's internals (CODING_STANDARDS.md, 'From the outside'). The test side of the Host is every file under packages/host/test/ (the tests, the test Client, the stand-ins) and every test file anywhere under packages/host/. Of our own code it reaches only the contract, the Host's entry point packages/host/src/index.ts, and the test side itself. A new seam for tests is a request to Daniel.",
+      "comment": "A test of the Host acts as a Client or as the stand-in for Claude Code, and does not reach into the Host's internals (CODING_STANDARDS.md, 'From the outside'). The test side of the Host is every file under packages/host/test/ (the tests, the test Client, the stand-ins) and every test file anywhere under packages/host/. Of our own code (packages/, tools/ and the files at the root of the repository) it reaches only the contract, the Host's entry point packages/host/src/index.ts, and the test side itself. A new seam for tests is a request to Daniel.",
       "severity": "error",
       "from": {
         "path": ["^packages/host/test/", "^packages/host/.+\\.test\\.ts$"]
       },
       "to": {
-        "path": "^(packages|tools)/",
+        "path": ["^(packages|tools)/", "^[^/]+\\.[cm]?[jt]sx?$"],
         "pathNot": ["^packages/contract/", "^packages/host/src/index\\.ts$", "^packages/host/test/"]
       }
     },

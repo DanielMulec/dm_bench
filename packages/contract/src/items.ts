@@ -10,7 +10,7 @@ import { z } from "zod";
 
 const itemFields = { itemId: idSchema, position: z.number().int().nonnegative() };
 
-// The user's prompt.
+// The prompt is kept as the list of blocks it was sent as, so that an image is shown later too.
 const promptItemSchema = z
   .strictObject({ ...itemFields, content: promptSchema, type: z.literal("prompt") })
   .readonly();

@@ -118,7 +118,7 @@ const readAttachFailure = (
     : refusalFor(`An attach has no failure ${code}.`).failure;
 };
 
-// The text of a message, as one frame holds it.
+// One frame holds one message as JSON text, so that both sides read it with the same readers.
 const writeMessage = (message: ClientMessage | HostMessage): string => JSON.stringify(message);
 
 /* The text of a request for one method. The compiler checks its params against that method,
@@ -126,7 +126,8 @@ const writeMessage = (message: ClientMessage | HostMessage): string => JSON.stri
 const writeRequest = <Method extends MethodName>(request: Request<Method>): string =>
   JSON.stringify(request);
 
-// The Host's answer to a message it refused.
+/* The Host answers a message it refused instead of closing the connection, so that one bad
+   message ends only its own request; the refusal keeps the id when one could be read. */
 const writeRefusal = (refusal: Refusal): string =>
   writeMessage({ ...refusal, kind: "response", ok: false });
 

@@ -93,6 +93,8 @@ interface TestClient {
   ) => Promise<RequestResult<Method>>;
   // Sends any text as one frame, valid or not, and returns the Host's response to it.
   readonly sendText: (text: string) => Promise<Response>;
+  // Sends a text as a binary frame, which the contract does not allow, and returns the answer.
+  readonly sendBinary: (text: string) => Promise<Response>;
   readonly takeRefusals: () => readonly OwnerlessRefusal[];
   readonly view: (sessionId: string) => Result<SessionView, "invalidMessage">;
   // Waits until the view of a Session the test Client follows meets the condition.
@@ -101,6 +103,25 @@ interface TestClient {
     condition: (view: SessionView) => boolean,
   ) => Promise<SessionView>;
 }
+
+/* The Host refuses a message of an unknown kind by its id. Any other answer is a failure of the
+   Host, and an answer that never comes because the connection closed leaves nothing to wait for. */
+const settledBy =
+  (id: string) =>
+  (arrival: Arrival): Heard<string> => {
+    const refused =
+      arrival.arrived === "message" &&
+      arrival.message.kind === "response" &&
+      !arrival.message.ok &&
+      arrival.message.failure.code === "invalidMessage";
+
+    return refused || arrival.arrived === "closed"
+      ? { heard: "value", value: id }
+      : {
+          description: `The Host did not refuse the message ${id} of an unknown kind.`,
+          heard: "failure",
+        };
+  };
 
 class WebSocketTestClient implements TestClient {
   readonly #inbox: Inbox;
@@ -153,6 +174,16 @@ class WebSocketTestClient implements TestClient {
     return result;
   }
 
+  public async sendBinary(text: string): Promise<Response> {
+    const answer = hear(this.#listenFor(noOwner), responseTo(text));
+
+    this.#socket.send(new TextEncoder().encode(text));
+
+    const response = await answer;
+
+    return response;
+  }
+
   public async sendText(text: string): Promise<Response> {
     const answer = hear(this.#listenFor(readableIdOf(text)), responseTo(text));
 
@@ -202,9 +233,15 @@ class WebSocketTestClient implements TestClient {
 
   async #listen(): Promise<void> {
     for await (const frame of on(this.#socket, "message", { close: ["close"] })) {
-      const [{ data }] = frameSchema.parse(frame);
+      const text = frameSchema.safeParse(frame);
 
-      this.#inbox.deliver(data);
+      if (text.success) {
+        const [{ data }] = text.data;
+
+        this.#inbox.deliver(data);
+      } else {
+        this.#inbox.refuseFrame("A frame must be text; the Host sent a binary frame.");
+      }
     }
 
     this.#inbox.close();
@@ -221,7 +258,7 @@ class WebSocketTestClient implements TestClient {
      comes, nothing sent before it is still on the way. */
   async #settle(): Promise<void> {
     const id = crypto.randomUUID();
-    const settled = hear(this.#listenFor(id), () => ({ heard: "value", value: id }));
+    const settled = hear(this.#listenFor(id), settledBy(id));
 
     this.#socket.send(JSON.stringify({ id, kind: "settle" }));
     await settled;

@@ -16,7 +16,8 @@ interface SessionView {
   readonly state: SessionState;
 }
 
-// The portions of one item received so far, while its last portion has not come.
+/* The portions of one item received so far, while its last portion has not come. With portion 0
+   no run is open. */
 interface OpenRun {
   readonly itemId: string;
   readonly portion: number;
@@ -24,21 +25,21 @@ interface OpenRun {
 }
 
 /* Either the snapshot is still being assembled, or the view is complete and follows events.
-   `runs` holds the one open run of portions, or none. */
+   `run` holds the portions of the item that is arriving in portions. */
 type Following =
   | {
       readonly items: readonly Item[];
       readonly part: number;
       readonly phase: "assembling";
-      readonly runs: readonly OpenRun[];
+      readonly run: OpenRun;
     }
-  | { readonly phase: "following"; readonly runs: readonly OpenRun[]; readonly view: SessionView };
+  | { readonly phase: "following"; readonly run: OpenRun; readonly view: SessionView };
 
 type Step<Value> = Result<Value, "invalidMessage">;
 
 interface Taken {
   readonly items: readonly Item[];
-  readonly runs: readonly OpenRun[];
+  readonly run: OpenRun;
 }
 
 const refuse = (message: string): Step<never> => ({
@@ -50,6 +51,8 @@ const oneMore = 1;
 
 const nothingOpen = 0;
 
+const noRun: OpenRun = { itemId: "", portion: nothingOpen, text: "" };
+
 const nextAfter = (number: number): number => number + oneMore;
 
 // Puts an item in its place by position, or in the place of the item with its id.
@@ -58,42 +61,47 @@ const put = (items: readonly Item[], item: Item): readonly Item[] =>
     (first, second) => first.position - second.position,
   );
 
-const joinedItem = (text: string): Step<Item> => {
+// The item that the joined portions spell, which must be the item they were sent for.
+const joinedItem = (itemId: string, text: string): Step<Item> => {
   try {
     const item = itemSchema.safeParse(JSON.parse(text));
 
-    return item.success
+    if (!item.success) {
+      return refuse(`The joined portions are no item: ${z.prettifyError(item.error)}`);
+    }
+
+    return item.data.itemId === itemId
       ? { ok: true, value: item.data }
-      : refuse(`The joined portions are no item: ${z.prettifyError(item.error)}`);
+      : refuse(`The portions of item ${itemId} spell item ${item.data.itemId}.`);
   } catch {
     return refuse("The joined portions are not JSON.");
   }
 };
 
 const takePortion = (
-  { items, runs }: Taken,
+  { items, run }: Taken,
   { itemId, last, portion, text }: Extract<Slice, { readonly portion: number }>,
 ): Step<Taken> => {
-  const [run = { itemId, portion: nothingOpen, text: "" }] = runs;
+  const continued = run.portion === nothingOpen ? { ...run, itemId } : run;
 
-  if (run.itemId !== itemId || nextAfter(run.portion) !== portion) {
+  if (continued.itemId !== itemId || nextAfter(run.portion) !== portion) {
     return refuse(`Portion ${portion} of item ${itemId} does not continue the portions before it.`);
   }
 
   if (!last) {
-    return { ok: true, value: { items, runs: [{ itemId, portion, text: run.text + text }] } };
+    return { ok: true, value: { items, run: { itemId, portion, text: run.text + text } } };
   }
 
-  const item = joinedItem(run.text + text);
+  const item = joinedItem(itemId, run.text + text);
 
-  return item.ok ? { ok: true, value: { items: put(items, item.value), runs: [] } } : item;
+  return item.ok ? { ok: true, value: { items: put(items, item.value), run: noRun } } : item;
 };
 
 const takeSlice = (taken: Taken, slice: Slice): Step<Taken> => {
   if ("item" in slice) {
-    return taken.runs.length > nothingOpen
+    return taken.run.portion > nothingOpen
       ? refuse(`Item ${slice.item.itemId} came between the portions of another item.`)
-      : { ok: true, value: { items: put(taken.items, slice.item), runs: [] } };
+      : { ok: true, value: { items: put(taken.items, slice.item), run: noRun } };
   }
 
   return takePortion(taken, slice);
@@ -118,7 +126,7 @@ const followSession = (): Following => ({
   items: [],
   part: nothingOpen,
   phase: "assembling",
-  runs: [],
+  run: noRun,
 });
 
 const takeSnapshotPart = (following: Following, snapshot: Snapshot): Step<Following> => {
@@ -134,13 +142,13 @@ const takeSnapshotPart = (following: Following, snapshot: Snapshot): Step<Follow
       : taken;
   }
 
-  if (taken.value.runs.length > nothingOpen) {
+  if (taken.value.run.portion > nothingOpen) {
     return refuse("The snapshot ended between the portions of an item.");
   }
 
   const view = { items: taken.value.items, sequence: snapshot.sequence, state: snapshot.state };
 
-  return { ok: true, value: { phase: "following", runs: [], view } };
+  return { ok: true, value: { phase: "following", run: noRun, view } };
 };
 
 const appendText = (
@@ -157,26 +165,26 @@ const appendText = (
 
 const changedView = (
   view: SessionView,
-  runs: readonly OpenRun[],
+  run: OpenRun,
   change: Event["event"],
 ): Step<Taken & { readonly state: SessionState }> => {
   if (change.type === "itemPut") {
-    const taken = takeSlice({ items: view.items, runs }, change.slice);
+    const taken = takeSlice({ items: view.items, run }, change.slice);
 
     return taken.ok ? { ok: true, value: { ...taken.value, state: view.state } } : taken;
   }
 
-  if (runs.length > nothingOpen) {
+  if (run.portion > nothingOpen) {
     return refuse(`A ${change.type} event came between the portions of an item.`);
   }
 
   if (change.type === "stateChanged") {
-    return { ok: true, value: { items: view.items, runs, state: change.state } };
+    return { ok: true, value: { items: view.items, run, state: change.state } };
   }
 
   const items = appendText(view.items, change.itemId, change.text);
 
-  return items.ok ? { ok: true, value: { items: items.value, runs, state: view.state } } : items;
+  return items.ok ? { ok: true, value: { items: items.value, run, state: view.state } } : items;
 };
 
 const takeEvent = (following: Following, event: Event): Step<Following> => {
@@ -184,17 +192,17 @@ const takeEvent = (following: Following, event: Event): Step<Following> => {
     return refuse(`Event ${event.sequence} does not follow the snapshot and the events before it.`);
   }
 
-  const changed = changedView(following.view, following.runs, event.event);
+  const changed = changedView(following.view, following.run, event.event);
 
   if (!changed.ok) {
     return changed;
   }
 
-  const { items, runs, state } = changed.value;
+  const { items, run, state } = changed.value;
 
   return {
     ok: true,
-    value: { phase: "following", runs, view: { items, sequence: event.sequence, state } },
+    value: { phase: "following", run, view: { items, sequence: event.sequence, state } },
   };
 };
 

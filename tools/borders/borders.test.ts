@@ -196,6 +196,7 @@ describe("the border around the Host's tests", () => {
     expect.hasAssertions();
 
     const refusals = await refusalsIn({
+      "fixtures.ts": "export interface Fixture { readonly name: string }\n",
       "packages/contract/src/index.ts": "export interface Prompt { readonly text: string }\n",
       "packages/host/src/index.ts": "export interface Harness { readonly name: string }\n",
       "packages/host/src/sessions/session.ts": "export interface Session { readonly id: string }\n",
@@ -203,7 +204,7 @@ describe("the border around the Host's tests", () => {
         'import { rows } from "./rows.ts";\nexport const seen = rows;\n',
       "packages/host/src/store/rows.ts": "export const rows = 0;\n",
       "packages/host/test/sessions.test.ts":
-        'import type { Harness } from "@dm-bench/host";\nimport type { Prompt } from "@dm-bench/contract";\nimport { standIn } from "./stand-ins/harness.ts";\nimport { session } from "../src/sessions/session.ts";\nimport { runCommand } from "../../../tools/run-command.ts";\nimport { expect } from "vitest";\nexport const used = [standIn, session, runCommand, expect];\nexport type Seen = Harness | Prompt;\n',
+        'import type { Harness } from "@dm-bench/host";\nimport type { Prompt } from "@dm-bench/contract";\nimport { standIn } from "./stand-ins/harness.ts";\nimport { session } from "../src/sessions/session.ts";\nimport { runCommand } from "../../../tools/run-command.ts";\nimport type { Fixture } from "../../../fixtures.ts";\nimport { expect } from "vitest";\nexport const used = [standIn, session, runCommand, expect];\nexport type Seen = Harness | Prompt | Fixture;\n',
       "packages/host/test/stand-ins/harness.ts":
         'import type { Harness } from "../../src/index.ts";\nexport const standIn: Harness = { name: "stand-in" };\n',
       "packages/host/test/test-client/view.ts":
@@ -213,6 +214,7 @@ describe("the border around the Host's tests", () => {
 
     expect(refusals).toStrictEqual([
       "a-host-test-reaches-only-the-contract-the-entry-point-and-the-stand-ins: packages/host/src/store/rows.test.ts -> packages/host/src/store/rows.ts",
+      "a-host-test-reaches-only-the-contract-the-entry-point-and-the-stand-ins: packages/host/test/sessions.test.ts -> fixtures.ts",
       "a-host-test-reaches-only-the-contract-the-entry-point-and-the-stand-ins: packages/host/test/sessions.test.ts -> packages/host/src/sessions/session.ts",
       "a-host-test-reaches-only-the-contract-the-entry-point-and-the-stand-ins: packages/host/test/sessions.test.ts -> tools/run-command.ts",
       "a-host-test-reaches-only-the-contract-the-entry-point-and-the-stand-ins: packages/host/test/test-client/view.ts -> packages/host/src/sessions/session.ts",
