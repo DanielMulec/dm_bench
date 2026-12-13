@@ -1,7 +1,6 @@
 {
-  "path": ["packages", "tools"],
-  "format": ["typescript", "tsx", "javascript", "jsx"],
-  "ignore": ["**/node_modules/**", "tools/oxlint/anti-slop/**"],
+  "path": ["."],
+  "ignore": ["**/node_modules/**", "**/*.md", "tools/oxlint/anti-slop/**"],
   "minTokens": 50,
   "minLines": 5,
   "threshold": 0,

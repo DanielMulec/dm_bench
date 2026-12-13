@@ -152,3 +152,25 @@ The rule reports for the same line: "JSX not allowed in files with extension '.t
 - **The seed of the stress test** (the ticket says: find another way or ask). I found a way without the environment: fast-check prints the seed of a failure, and the standard already demands that each failure is kept as a test of its own, with that seed in the code. The number of runs is a constant in the test. So `node/no-process-env` stays on. The stress test itself comes with ticket 3.
 - **No library failed `skipLibCheck: false`.** The type files of everything installed pass the strictest type check.
 - **`@fast-check/vitest` and one rule.** Its form `test.prop(...)` is not known to the rule `no-standalone-expect`, so a property written with it cannot use `expect` inside; it returns true or false instead. This works for the one property in the repository. If the stress test needs `expect` there, that is a request in ticket 3.
+
+## Ticket 1, 13 December 2026: request 23, granted
+
+The review of ticket 1 found that the copy detector read only `packages/` and `tools/`, and only TypeScript and JavaScript. Closing that gap needed one more decision. Daniel answered on 13 December 2026:
+
+> I definitely want to make sure to ignore .md files yes
+
+**Where it is in the settings:** `.jscpd.json` reads the whole repository and every kind of file, and leaves out `**/*.md`. The file cannot hold a comment, because jscpd does not read a settings file with one.
+
+### The request as Daniel read it
+
+**23. The copy detector checks code and settings files, not Markdown documents.**
+
+Where it comes from: both reviewers found that the copy detector (jscpd, "zero clones allowed") only read the folders `packages/` and `tools/` and only TypeScript and JavaScript. A TypeScript file at the top of the repository, for example Vitest's settings file, was not read. Nobody had approved that gap, so I close it: the detector reads the whole repository and every kind of file.
+
+The concrete case: with every kind of file read, the detector reports one copy. The research document `docs/research/code-quality-tooling.md` shows, as an example, the 13 compiler settings it recommends (lines 117 to 129). The settings file `tsconfig.base.json` holds exactly those 13 settings (lines 4 to 16), because it follows that recommendation.
+
+The version that satisfies the check: change the research document so that it no longer shows the settings, or write the settings file in another order than the document. Both are worse. The first takes the example out of a document that explains a decision. The second is a trick: the file would still follow the document, only in a form the detector does not recognise. And the same will happen each time a document quotes a piece of code or a setting to explain it, which documents are for.
+
+Recommendation: the copy detector reads every code and settings file in the repository (TypeScript, JavaScript, JSON, YAML and whatever kind comes later, such as CSS), and leaves out `*.md`. This is the same line as your decision 22 for the formatter: documents are prose. Without Markdown the detector finds 0 copies today.
+
+What stays strict: zero copies in all code and all settings, now also in files at the top of the repository. The copied anti-slop folder stays left out as you decided (16).
