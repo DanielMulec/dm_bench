@@ -94,17 +94,6 @@ describe("following a Session", () => {
     expect(viewAfter(lastPart([{ item: prompt }]), events)).toMatchObject(refused);
   });
 
-  it("put an item that comes before the last one in its place", () => {
-    expect.hasAssertions();
-
-    const events = eventsOf([{ slice: { item: prompt }, type: "itemPut" }]);
-
-    expect(viewAfter(lastPart([{ item: answer }]), events)).toMatchObject({
-      ok: true,
-      value: { items: [prompt, answer] },
-    });
-  });
-
   it("refuse streamed text for a text that is complete", () => {
     expect.hasAssertions();
 
@@ -127,6 +116,37 @@ const firstPortion = {
 };
 
 const lastPortion = { itemId: "item-2", last: true, portion: 2, text: answerText.slice(middle) };
+
+describe("the order of the items", () => {
+  it("put an item that comes before the last one in its place", () => {
+    expect.hasAssertions();
+
+    const events = eventsOf([{ slice: { item: prompt }, type: "itemPut" }]);
+
+    expect(viewAfter(lastPart([{ item: answer }]), events)).toMatchObject({
+      ok: true,
+      value: { items: [prompt, answer] },
+    });
+  });
+
+  it("put an item again after the items that share its position, as it was put last", () => {
+    expect.hasAssertions();
+
+    const first: Item = { ...answer, itemId: "item-a", position: 1 };
+    const second: Item = { ...answer, itemId: "item-b", position: 1 };
+    const firstAgain: Item = { ...first, text: "Hello" };
+    const putAgain = eventsOf([{ slice: { item: firstAgain }, type: "itemPut" }]);
+    const arrivals = lastPart([{ item: first }, { item: second }, { item: firstAgain }]);
+
+    const assembled = viewAfter(arrivals, []);
+    const followed = viewAfter(lastPart([{ item: first }, { item: second }]), putAgain);
+
+    expect([assembled, followed]).toMatchObject([
+      { ok: true, value: { items: [second, firstAgain] } },
+      { ok: true, value: { items: [second, firstAgain] } },
+    ]);
+  });
+});
 
 describe("an item in portions", () => {
   it("join the portions of one item that came as consecutive events", () => {
