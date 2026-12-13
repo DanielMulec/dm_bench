@@ -16,8 +16,8 @@ type Script = (message: ClientMessage) => readonly string[];
 interface ScriptedPeer {
   // Every frame the peer received, as the Host's reader read it.
   readonly received: () => readonly Reading<ClientMessage>[];
-  // Sends a frame of the test's choosing to every connected Client, once one has connected.
-  readonly send: (text: string) => Promise<void>;
+  // Sends frames of the test's choosing, in order, to every connected Client once one has connected.
+  readonly send: (...texts: readonly string[]) => Promise<void>;
   readonly stop: () => Promise<void>;
   readonly url: string;
 }
@@ -59,11 +59,13 @@ const startScriptedPeer = async (script: Script): Promise<ScriptedPeer> => {
 
   return {
     received: () => [...readings],
-    send: async (text: string): Promise<void> => {
+    send: async (...texts: readonly string[]): Promise<void> => {
       await firstConnection.promise;
 
       for (const socket of sockets) {
-        socket.send(text);
+        for (const text of texts) {
+          socket.send(text);
+        }
       }
     },
     stop: async (): Promise<void> => {
