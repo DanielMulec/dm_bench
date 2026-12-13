@@ -20,6 +20,7 @@ pnpm check
 
 - `pnpm install` downloads Node 24.23.0 for this folder only, installs the tools, and points git at the hook in `.githooks/`. Node 24 is the version inside Electron, which will run the Bench. A Node that is already on the machine is not touched and not used.
 - `pnpm check` runs every check and stops at the first that fails. The same command runs before each commit and on GitHub for the newest commit of every push.
+- A commit is refused while the files in the folder differ from what is staged: the checks read the folder, and git commits what is staged, so the checks would otherwise judge something other than the commit. There are three ways out: stage the other changes too, remove them, or set them aside for the commit with `git stash push --keep-index --include-untracked` and bring them back with `git stash pop`.
 - `pnpm format` formats the code and the settings files.
 - One more check runs on GitHub only: it compares the code with the sources of T3 Code and Orca, from which no code is taken. [`docs/checks.md`](docs/checks.md) says why it is not a step of `pnpm check`.
 
