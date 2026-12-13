@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  // Each entry is a decision of Daniel's. The number is its request in docs/rule-decisions.md.
+  // 16: the copied anti-slop code is someone else's and is not held to our rules.
+  "ignore": ["tools/oxlint/anti-slop/**"],
+  // 18: Oxlint finds tsrs by itself, so no file of ours names it.
+  "ignoreDependencies": ["tsrs"],
+  // 19: gitleaks is a program on the machine, not an npm package.
+  "ignoreBinaries": ["gitleaks"],
+}

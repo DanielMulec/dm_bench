@@ -16,10 +16,12 @@ A ticket's issue number on GitHub is its number plus 23.
 | `check:types`        | TypeScript 7 (`tsc`)                            | Any type error, in the strictest configuration, library type files included                                           | `tsconfig.base.json`, `tsconfig.json`    |
 | `check:lint`         | Oxlint with `tsrs` for the rules that need types | Any report of any rule: every rule is an error and a warning fails too. The six limits and the 18 anti-slop rules are here | `.oxlintrc.json`                         |
 | `check:copies`       | jscpd                                           | Any copied block of 5 lines and 50 tokens or more in `packages/` and `tools/`                                         | `.jscpd.json`                            |
-| `check:unused`       | Knip                                            | Any unused file, export or dependency                                                                                 | `knip.json`                              |
+| `check:unused`       | Knip                                            | Any unused file, export or dependency                                                                                 | `knip.jsonc`                             |
 | `check:borders`      | dependency-cruiser                              | An import across a border, a banned package, a circular import. An import of a type counts                            | `.dependency-cruiser.json`               |
 | `check:tests`        | Vitest                                          | A failing test, a run on a wrong Node, less than 90% of the Host's code covered                                       | `vitest.config.ts`                       |
 | `check:secrets`      | gitleaks                                        | A secret in any commit of the history or in the staged changes                                                        | gitleaks' own rules                      |
+
+One check is not a step of `pnpm check`: `own-code`, which compares our code with T3 Code and Orca. It runs on GitHub only. The section "The one check that runs on GitHub only" below says why.
 
 The border rules have tests of their own (`tools/borders/borders.test.ts`): each test writes a small source tree with one forbidden import and runs the rules over it. A rule that no longer refuses its import fails `check:tests`.
 
@@ -32,7 +34,7 @@ The border rules have tests of their own (`tools/borders/borders.test.ts`): each
 | Linter: every Oxlint rule an error, zero warnings, `tsrs` for types   | On                                            | 1      | Each rule that is off or has a setting of its own is in `docs/rule-decisions.md` with Daniel's decision.                                                                                              |
 | anti-slop: all 18 rules, copied into the repository                   | On                                            | 1      | `tools/oxlint/anti-slop/`, with its source and licence in `UPSTREAM.md`.                                                                                                                              |
 | Formatter: oxfmt                                                      | On                                            | 1      |                                                                                                                                                                                                       |
-| Copied code: jscpd, zero clones                                       | On                                            | 1      | Inside our own code. A run over our code together with the sources of T3 Code and Orca (ADR 0001) was tried in ticket 1; the result is under "Tried in ticket 1" below.                                |
+| Copied code: jscpd, zero clones                                       | On                                            | 1      | Inside our own code. The comparison with T3 Code and Orca is the check `own-code`, below.                                                                                                              |
 | Unused code: Knip, zero unused files, exports, dependencies           | On                                            | 1      |                                                                                                                                                                                                       |
 | Boundaries: Host and Client only through the contract                 | On                                            | 1      | Rule `host-and-client-meet-only-in-the-contract`.                                                                                                                                                     |
 | Boundaries: only the Host's Harness module imports the Claude Code SDK | On                                            | 1      | Rule `only-the-harness-module-imports-the-claude-code-sdk`. The Harness module is `packages/host/src/harness/`.                                                                                       |
@@ -95,9 +97,21 @@ The border rules have tests of their own (`tools/borders/borders.test.ts`): each
 
 | Point                                                                    | Result                                             |
 | ------------------------------------------------------------------------ | -------------------------------------------------- |
-| The copy detector over our code and the sources of T3 Code and Orca      | TRIED-COPY-DETECTOR                                |
-| A lint rule against a thrown error across a Host module's border         | TRIED-THROW-RULE                                   |
-| GitHub refuses a merge into `main` while a check is red                  | TRIED-GITHUB                                       |
+| The copy detector over our code and the sources of T3 Code and Orca      | It can, and it is built: the check `own-code`, below. The full run took 4 to 8 seconds and 8.4 GB of memory on the Mac. |
+| A lint rule against a thrown error across a Host module's border         | Oxlint 1.97 has no such rule. `functional/no-throw-statements` from `eslint-plugin-functional` 10.0.1 runs in Oxlint and forbids every `throw` in a set of files. It does not see an error thrown by a function that the file calls. Ticket 3 decides whether to use it. |
+| GitHub refuses a merge into `main` while a check is red                  | PROTECTION-RESULT |
+
+## The one check that runs on GitHub only: `own-code`
+
+ADR 0001 says that no code is taken from T3 Code or Orca. Agents write the Bench's code, and agents read those two repositories as prior art in every ticket, so a copied block is a likely mistake. The job `own-code` in `.github/workflows/check.yml` runs the copy detector over `packages/` and `tools/` together with the sources of both repositories, and fails on any block that our code shares with one of them.
+
+- **Why not before each commit.** The run needs both repositories on the machine (about 1.1 GB) and about 8 GB of memory. A fresh clone has neither. GitHub's Linux runner has 16 GB; its macOS runner has 7 GB, so this job runs on Linux and every other check on macOS.
+- **A commit that changes no code does not pay for it.** The job's first step compares the commit with `main`. When nothing under `packages/`, `tools/` or `.github/workflows/` changed, the job ends green in a few seconds.
+- **The pin.** `tools/own-code/reference-pins.json` names one commit of each repository: the commit that the clones in `~/Projekte/dm_bench-reference/` have, because those are the files agents read. Whoever pulls those clones moves the pin in the same change.
+- **By hand on the Mac.** `pnpm check:own-code` runs the same comparison against `~/Projekte/dm_bench-reference/`. It says so when a clone is at another commit than the pin.
+- **The threshold.** A block counts from 5 lines and 50 tokens, the same as for copies inside our own code and jscpd's standard. A smaller threshold reports lines that any two TypeScript projects share, such as a list of imports.
+- **What it does not see.** A block copied from a version newer than the pin. A copy that was reworded: jscpd compares the code as written. A block under the threshold. TypeScript only: `.ts` and `.tsx` files. For these, the review still holds ADR 0001 (`CODING_STANDARDS.md`, "Our own code").
+- **Its tests.** `tools/own-code/own-code.test.ts` runs the detector against a stand-in for the two repositories: a file of ours that one of them also holds is reported, and a block that only the two of them share is not.
 
 ## What a later ticket has to know
 

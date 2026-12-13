@@ -1,4 +1,7 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  // Each entry is a decision of Daniel's. The number is its request in docs/rule-decisions.md.
+  // 22: the formatter checks code and settings files, not Markdown documents.
+  // 16: the copied anti-slop code is someone else's and is not held to our rules.
   "ignorePatterns": ["**/*.md", "tools/oxlint/anti-slop/**"]
 }
