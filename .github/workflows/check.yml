@@ -57,8 +57,8 @@ jobs:
         id: changes
         # A commit that changes only documents ends here, green, without the two repositories.
         run: |
-          if git diff --quiet origin/main...HEAD -- packages tools .github/workflows; then
-            echo "This commit changes nothing under packages/, tools/ or .github/workflows/ against main. There is no code to compare."
+          if git diff --quiet origin/main...HEAD -- packages tools .github/workflows package.json pnpm-lock.yaml; then
+            echo "This commit changes no code, no check and no tool against main. There is nothing to compare."
             echo "code=false" >> "$GITHUB_OUTPUT"
           else
             echo "code=true" >> "$GITHUB_OUTPUT"
