@@ -24,7 +24,7 @@ Checks only get stricter. Fix the code to satisfy a check. Loosening, disabling 
 ## Subagents
 
 - **How many.** Run at most three at once on this Mac. A child can sit inside one model response for 10 to 20 minutes: read its last event before you intervene.
-- **Models and levels.** Name the model and its thinking level in every launch, as `provider/model:level`. A launch without a level runs at this Mac's default level, which is `max`. `max` is forbidden for every subagent. After a launch, check the model and the level in the run's status. The models and their levels:
+- **Models and levels.** Name the model and its thinking level in every launch, as `provider/model:level`. A launch without a level runs at `medium`, and a launch that asks for `max` is refused before it starts: `~/.pi/agent/settings.json` sets both under `subagents`. `max` is forbidden for every subagent. After a launch, check the model and the level in the run's status. The models and their levels:
   - `anthropic/claude-opus-5-5` to build or investigate: `medium` to `high`, by how complex the work is. When it plans and builds: `high` to `xhigh`.
   - `anthropic/claude-opus-5-5` to review: `medium` to `high`, by what is reviewed.
   - `anthropic/claude-fable-5-2`: `medium` to `high`, by how complex the work is.
