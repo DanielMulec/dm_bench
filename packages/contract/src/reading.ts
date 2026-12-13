@@ -140,4 +140,4 @@ export {
   writeRequest,
 };
 
-export type { Reading, Refusal };
+export type { Reading, Refusal, Request };
