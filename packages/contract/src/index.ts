@@ -35,3 +35,11 @@ export type { Following, SessionView } from "./session-view.ts";
 export type { Item, Slice } from "./items.ts";
 
 export type { SessionState } from "./session-state.ts";
+
+export { itemPutEvents, smallestMessageLimit, snapshotParts } from "./parts.ts";
+
+export type { ItemPut, SessionNow } from "./parts.ts";
+
+export { jsonValueSchema } from "./json.ts";
+
+export type { JsonValue } from "./json.ts";

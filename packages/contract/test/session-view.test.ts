@@ -1,6 +1,7 @@
-import type { Event, Item, Slice, Snapshot } from "./index.ts";
+import type { Event, Item, Slice, Snapshot, viewOf } from "@dm-bench/contract";
 import { describe, expect, it } from "vitest";
-import { followSession, takeEvent, takeSnapshotPart, viewOf } from "./index.ts";
+import { followSession, takeSnapshotPart } from "@dm-bench/contract";
+import { viewAfterParts } from "./follow-through.ts";
 
 const prompt: Item = {
   content: [{ text: "Say hello.", type: "text" }],
@@ -37,24 +38,6 @@ const eventsOf = (changes: readonly Event["event"][]): readonly Event[] =>
     sequence: snapshotSequence + firstPartNumber + index,
     sessionId: "session-1",
   }));
-
-// Follows a Session through the parts of a snapshot and the given events, as a Client does.
-const viewAfterParts = (
-  parts: readonly Snapshot[],
-  events: readonly Event[],
-): ReturnType<typeof viewOf> => {
-  let following: ReturnType<typeof takeEvent> = { ok: true, value: followSession() };
-
-  for (const part of parts) {
-    following = following.ok ? takeSnapshotPart(following.value, part) : following;
-  }
-
-  for (const event of events) {
-    following = following.ok ? takeEvent(following.value, event) : following;
-  }
-
-  return following.ok ? viewOf(following.value) : following;
-};
 
 const viewAfter = (snapshot: Snapshot, events: readonly Event[]): ReturnType<typeof viewOf> =>
   viewAfterParts([snapshot], events);

@@ -9,15 +9,11 @@ type JsonValue =
   | readonly JsonValue[]
   | { readonly [key: string]: JsonValue };
 
-const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
-  z.union([
-    z.boolean(),
-    z.number(),
-    z.string(),
-    z.null(),
-    z.array(jsonValueSchema).readonly(),
-    z.record(z.string(), jsonValueSchema).readonly(),
-  ]),
-);
+/* Checked with Zod's own JSON schema, and kept as it came. Zod builds a new object when it
+   checks a record, and drops a key named "__proto__" from it; the input of a tool may hold one,
+   and a Client must be shown it as it is. The contract's property test found this. */
+const jsonValueSchema = z.custom<JsonValue>((value) => z.json().safeParse(value).success);
 
 export { jsonValueSchema };
+
+export type { JsonValue };
