@@ -10,6 +10,6 @@ export default defineConfig({
       thresholds: { branches: 90, functions: 90, lines: 90, statements: 90 },
     },
     globalSetup: ["tools/vitest-global-setup.ts"],
-    include: ["tools/**/*.test.ts", "packages/*/src/**/*.test.ts"],
+    include: ["tools/**/*.test.ts", "packages/*/src/**/*.test.ts", "packages/*/test/**/*.test.ts"],
   },
 });

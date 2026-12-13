@@ -3,5 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "@dm-bench/contract": "workspace:*",
+    "@types/ws": "8.18.2",
+    "ws": "8.23.2"
+  }
 }

@@ -1,0 +1,31 @@
+import { z } from "zod";
+
+const largestFailureMessageLength = 500;
+
+// Two failures that any request can meet, besides the ones its method names.
+const protocolFailureCodes = ["invalidMessage", "internalError"] as const;
+
+/* A failure as it travels: a code from a closed list, and plain words for a person. The code
+   list is the method's own plus the protocol's two; the reader of a response checks which. */
+const failureSchema = z
+  .strictObject({
+    code: z.string().nonempty().max(largestFailureMessageLength),
+    message: z.string().max(largestFailureMessageLength),
+  })
+  .readonly();
+
+interface Failure<Code extends string> {
+  readonly code: Code;
+  readonly message: string;
+}
+
+// Everything in the contract that can fail returns this, and nothing in the contract throws.
+type Result<Value, Code extends string> =
+  | { readonly ok: true; readonly value: Value }
+  | { readonly ok: false; readonly failure: Failure<Code> };
+
+type ProtocolFailureCode = (typeof protocolFailureCodes)[number];
+
+export { failureSchema, largestFailureMessageLength, protocolFailureCodes };
+
+export type { Failure, ProtocolFailureCode, Result };
