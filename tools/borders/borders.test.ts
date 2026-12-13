@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { refusalsIn } from "./cruise-fixture.ts";
 
-describe("the border rules", () => {
+describe("the border between the Host and the Client", () => {
   it("refuse a Host file that imports a type from the Client", async () => {
     expect.hasAssertions();
 
     const refusals = await refusalsIn({
       "packages/client/src/index.ts": "export interface Sidebar { readonly width: number }\n",
-      "packages/host/src/index.ts": 'import type { Sidebar } from "@dm-bench/client";\nexport type Seen = Sidebar;\n',
+      "packages/host/src/index.ts":
+        'import type { Sidebar } from "@dm-bench/client";\nexport type Seen = Sidebar;\n',
     });
 
     expect(refusals).toStrictEqual([
@@ -19,7 +20,8 @@ describe("the border rules", () => {
     expect.hasAssertions();
 
     const refusals = await refusalsIn({
-      "packages/client/src/index.ts": 'import { startHost } from "../../host/src/index.ts";\nstartHost();\n',
+      "packages/client/src/index.ts":
+        'import { startHost } from "../../host/src/index.ts";\nstartHost();\n',
       "packages/host/src/index.ts": "export const startHost = (): void => {};\n",
     });
 
@@ -32,14 +34,18 @@ describe("the border rules", () => {
     expect.hasAssertions();
 
     const refusals = await refusalsIn({
-      "packages/client/src/index.ts": 'import type { Prompt } from "@dm-bench/contract";\nexport type Sent = Prompt;\n',
+      "packages/client/src/index.ts":
+        'import type { Prompt } from "@dm-bench/contract";\nexport type Sent = Prompt;\n',
       "packages/contract/src/index.ts": "export interface Prompt { readonly text: string }\n",
-      "packages/host/src/index.ts": 'import type { Prompt } from "@dm-bench/contract";\nexport type Received = Prompt;\n',
+      "packages/host/src/index.ts":
+        'import type { Prompt } from "@dm-bench/contract";\nexport type Received = Prompt;\n',
     });
 
     expect(refusals).toStrictEqual([]);
   });
+});
 
+describe("the border around the Claude Code SDK and around Electron", () => {
   it("refuse an import of a type from the Claude Code SDK outside the Host's Harness module", async () => {
     expect.hasAssertions();
 
@@ -59,7 +65,8 @@ describe("the border rules", () => {
     expect.hasAssertions();
 
     const refusals = await refusalsIn({
-      "packages/client/src/main-process.ts": 'import { app } from "electron";\nexport const quit = app;\n',
+      "packages/client/src/main-process.ts":
+        'import { app } from "electron";\nexport const quit = app;\n',
       "packages/host/src/keep-awake.ts":
         'import type { PowerSaveBlocker } from "electron";\nexport type Blocker = PowerSaveBlocker;\n',
     });
@@ -68,7 +75,9 @@ describe("the border rules", () => {
       "host-imports-nothing-from-electron: packages/host/src/keep-awake.ts -> node_modules/electron/index.js",
     ]);
   });
+});
 
+describe("the border around React, and the ban on Effect", () => {
   it("refuse a file of the Client's state module that imports a type from React", async () => {
     expect.hasAssertions();
 
@@ -88,8 +97,10 @@ describe("the border rules", () => {
     expect.hasAssertions();
 
     const refusals = await refusalsIn({
-      "packages/contract/src/index.ts": 'import type { Effect } from "effect";\nexport type Work = Effect.Effect<string>;\n',
-      "packages/host/src/index.ts": 'import { Schema } from "@effect/schema";\nexport const schema = Schema;\n',
+      "packages/contract/src/index.ts":
+        'import type { Effect } from "effect";\nexport type Work = Effect.Effect<string>;\n',
+      "packages/host/src/index.ts":
+        'import { Schema } from "@effect/schema";\nexport const schema = Schema;\n',
     });
 
     expect(refusals).toStrictEqual([
@@ -97,12 +108,15 @@ describe("the border rules", () => {
       "no-effect: packages/host/src/index.ts -> @effect/schema",
     ]);
   });
+});
 
+describe("the bans on RPC libraries and on other SQLite libraries", () => {
   it("refuse an RPC library, which is any package with rpc in its name", async () => {
     expect.hasAssertions();
 
     const refusals = await refusalsIn({
-      "packages/client/src/index.ts": 'import type { ORPCError } from "@orpc/client";\nexport type Failure = ORPCError;\n',
+      "packages/client/src/index.ts":
+        'import type { ORPCError } from "@orpc/client";\nexport type Failure = ORPCError;\n',
       "packages/contract/src/rpc.ts": "export const kinds = 5;\n",
       "packages/host/src/index.ts":
         'import { initTRPC } from "@trpc/server";\nimport { kinds } from "@dm-bench/contract/src/rpc.ts";\nimport { JSONRPCServer } from "json-rpc-2.0";\nexport const used = [initTRPC, JSONRPCServer, kinds];\n',
@@ -129,7 +143,9 @@ describe("the border rules", () => {
       "only-the-sqlite-built-into-node: packages/host/src/store/database.ts -> node_modules/better-sqlite3/index.js",
     ]);
   });
+});
 
+describe("the ban on circular imports", () => {
   it("refuse two files that import each other, also when one import is of a type only", async () => {
     expect.hasAssertions();
 

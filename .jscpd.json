@@ -1,0 +1,10 @@
+{
+  "path": ["packages", "tools"],
+  "format": ["typescript", "tsx", "javascript", "jsx"],
+  "ignore": ["**/node_modules/**", "tools/oxlint/anti-slop/**"],
+  "minTokens": 50,
+  "minLines": 5,
+  "threshold": 0,
+  "exitCode": 1,
+  "reporters": ["console"]
+}

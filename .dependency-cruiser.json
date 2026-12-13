@@ -62,14 +62,8 @@
       "severity": "error",
       "from": {},
       "to": {
-        "path": [
-          "(^|node_modules/)effect(/|$)",
-          "(^|node_modules/)@effect/"
-        ],
-        "dependencyTypesNot": [
-          "local",
-          "core"
-        ]
+        "path": ["(^|node_modules/)effect(/|$)", "(^|node_modules/)@effect/"],
+        "dependencyTypesNot": ["local", "core"]
       }
     },
     {
@@ -84,10 +78,7 @@
           "(^|node_modules/)@[^/]+/[^/]*rpc[^/]*(/|$)",
           "(^|node_modules/)(comlink|jayson)(/|$)"
         ],
-        "dependencyTypesNot": [
-          "local",
-          "core"
-        ]
+        "dependencyTypesNot": ["local", "core"]
       }
     },
     {
@@ -102,10 +93,7 @@
           "(^|node_modules/)@[^/]+/[^/]*(sqlite|libsql)[^/]*(/|$)",
           "(^|node_modules/)(sql\\.js|drizzle-orm|kysely|knex|typeorm|sequelize|prisma|@prisma/client|@mikro-orm/[^/]+)(/|$)"
         ],
-        "dependencyTypesNot": [
-          "local",
-          "core"
-        ]
+        "dependencyTypesNot": ["local", "core"]
       }
     },
     {
@@ -124,22 +112,9 @@
       "path": "node_modules"
     },
     "enhancedResolveOptions": {
-      "exportsFields": [
-        "exports"
-      ],
-      "conditionNames": [
-        "import",
-        "require",
-        "node",
-        "default",
-        "types"
-      ],
-      "mainFields": [
-        "module",
-        "main",
-        "types",
-        "typings"
-      ]
+      "exportsFields": ["exports"],
+      "conditionNames": ["import", "require", "node", "default", "types"],
+      "mainFields": ["module", "main", "types", "typings"]
     }
   }
 }

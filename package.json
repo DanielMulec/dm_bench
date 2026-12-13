@@ -5,18 +5,21 @@
   "description": "One graphical interface for working with several coding agent CLIs.",
   "license": "MIT",
   "type": "module",
-  "packageManager": "pnpm@12.29.0",
-  "engines": {
-    "node": "24.x"
+  "scripts": {
+    "check": "pnpm run check:node && pnpm run check:dependencies && pnpm run check:format && pnpm run check:types && pnpm run check:lint && pnpm run check:copies && pnpm run check:unused && pnpm run check:borders && pnpm run check:tests && pnpm run check:secrets",
+    "check:node": "node tools/check-node-version.ts",
+    "check:dependencies": "pnpm install --frozen-lockfile --offline && pnpm audit",
+    "check:format": "oxfmt --check",
+    "check:types": "tsc --noEmit -p tsconfig.json",
+    "check:lint": "oxlint",
+    "check:copies": "jscpd",
+    "check:unused": "knip",
+    "check:borders": "depcruise --config .dependency-cruiser.json packages tools",
+    "check:tests": "vitest run",
+    "check:secrets": "gitleaks git --no-banner --redact && gitleaks git --no-banner --redact --pre-commit --staged",
+    "format": "oxfmt",
+    "prepare": "git config core.hooksPath .githooks"
   },
-  "devEngines": {
-    "runtime": {
-      "name": "node",
-      "version": "24.23.0",
-      "onFail": "download"
-    }
-  },
-  "scripts": {},
   "devDependencies": {
     "@fast-check/vitest": "0.6.2",
     "@oxlint/plugins": "1.97.0",
@@ -33,5 +36,16 @@
     "typescript": "7.0.2",
     "vitest": "5.1.2",
     "zod": "4.6.7"
-  }
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.23.0",
+      "onFail": "download"
+    }
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "packageManager": "pnpm@12.29.0"
 }
