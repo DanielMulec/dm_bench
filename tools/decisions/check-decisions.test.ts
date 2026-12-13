@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { execPath } from "node:process";
 import path from "node:path";
 import { runCommand } from "#tools/run-command.ts";
+import { scratchGit } from "#tools/scratch-git.ts";
 import { tmpdir } from "node:os";
 
 interface ScratchFile {
@@ -12,16 +13,39 @@ interface ScratchFile {
 
 const repositoryRoot = path.join(import.meta.dirname, "..", "..");
 
-/* The check looks for these words after a comment's start. The tests build the comments from
-   two parts, so that this file holds no switch-off of its own. */
+/* The check looks for these words in a comment. The tests build the comments from two parts, so
+   that this file holds no switch-off of its own. */
 const slashes = "//";
 
 const anyAllowed = "oxlint-disable-next-line typescript/no-explicit-any";
 
-const codeWithAny = {
-  name: path.join("src", "a.ts"),
-  text: `${slashes} ${anyAllowed}\nconst a = 1;\n`,
+const lineAllowingAny = `${slashes} ${anyAllowed}\nconst a = 1;\n`;
+
+const codeAllowingAny = { name: path.join("src", "a.ts"), text: lineAllowingAny };
+
+const codeAllowingAnyTwice = {
+  name: codeAllowingAny.name,
+  text: lineAllowingAny + lineAllowingAny,
 };
+
+const codeHidingATypeError = {
+  name: path.join("src", "b.ts"),
+  text: `${slashes} @ts-expect-error: why\n`,
+};
+
+const codeAllowingASecretLater = {
+  name: path.join("src", "c.ts"),
+  text: `const key = "x"; ${slashes} not a secret gitleaks:allow\n`,
+};
+
+// Request 1 is in the scratch decisions, request 7 is not.
+const grantedRequest = "1";
+
+const unknownRequest = "7";
+
+const anyAllowedAsRequest = (number: string): readonly string[] => [
+  `request ${number}: src/a.ts comment: ${anyAllowed}`,
+];
 
 const everyCategory = JSON.stringify({
   correctness: "error",
@@ -33,11 +57,16 @@ const everyCategory = JSON.stringify({
   suspicious: "error",
 });
 
+// The linter's settings with every category on and one rule named, plus what `more` adds.
+const linterWith = (more: string, rules: string): ScratchFile => ({
+  name: ".oxlintrc.json",
+  text: `{\n  // A comment, as the file allows.\n  ${more}"categories": ${everyCategory},\n  "rules": { ${rules} },\n}\n`,
+});
+
+const strictLinter = linterWith("", '"eslint/no-debugger": "error"');
+
 const strictSettings: readonly ScratchFile[] = [
-  {
-    name: ".oxlintrc.json",
-    text: `{ "categories": ${everyCategory}, "rules": { "eslint/no-debugger": "error" } }\n`,
-  },
+  strictLinter,
   { name: ".oxfmtrc.json", text: "{}\n" },
   { name: ".jscpd.json", text: '{ "threshold": 0 }\n' },
   { name: "knip.jsonc", text: "{}\n" },
@@ -58,17 +87,20 @@ const decisionsWith = (ledgerLines: readonly string[]): ScratchFile => ({
     "",
     "```text",
     "standard: .jscpd.json threshold: 0",
+    'standard: .oxlintrc.json rules: eslint/no-debugger "error"',
     ...ledgerLines,
     "```",
     "",
   ].join("\n"),
 });
 
-// Writes the files into a scratch folder, runs `pnpm check:decisions` on it, and removes it.
+/* Writes the files into a scratch repository, runs `pnpm check:decisions` on it, and removes it.
+   The check reads the files that git keeps, so the folder is a git repository. */
 const checkDecisions = async (files: readonly ScratchFile[]): ReturnType<typeof runCommand> => {
   const root = await mkdtemp(path.join(tmpdir(), "dm-bench-check-decisions-"));
 
   try {
+    await scratchGit(root, ["init", "--quiet"]);
     await mkdir(path.join(root, "docs"));
     await mkdir(path.join(root, "src"));
     await Promise.all(
@@ -87,11 +119,20 @@ const checkDecisions = async (files: readonly ScratchFile[]): ReturnType<typeof 
   }
 };
 
+const withStrictSettings = async (
+  ledgerLines: readonly string[],
+  code: readonly ScratchFile[],
+): ReturnType<typeof runCommand> => {
+  const result = await checkDecisions([...strictSettings, decisionsWith(ledgerLines), ...code]);
+
+  return result;
+};
+
 describe("the check that a comment switches a check off only with Daniel's decision", () => {
   it("passes when every setting is strict and no comment switches a check off", async () => {
     expect.hasAssertions();
 
-    const result = await checkDecisions([...strictSettings, decisionsWith([])]);
+    const result = await withStrictSettings([], []);
 
     expect(result.errors).toBe("");
     expect(result.succeeded).toBe(true);
@@ -100,7 +141,7 @@ describe("the check that a comment switches a check off only with Daniel's decis
   it("refuses a rule switched off in a comment that the decisions do not list", async () => {
     expect.hasAssertions();
 
-    const result = await checkDecisions([...strictSettings, decisionsWith([]), codeWithAny]);
+    const result = await withStrictSettings([], [codeAllowingAny]);
 
     expect(result.succeeded).toBe(false);
     expect(result.errors).toContain(`src/a.ts comment: ${anyAllowed}`);
@@ -109,18 +150,27 @@ describe("the check that a comment switches a check off only with Daniel's decis
   it("refuses a type error hidden by a comment", async () => {
     expect.hasAssertions();
 
-    const code = { name: path.join("src", "b.ts"), text: `${slashes} @ts-expect-error: why\n` };
-    const result = await checkDecisions([...strictSettings, decisionsWith([]), code]);
+    const result = await withStrictSettings([], [codeHidingATypeError]);
 
     expect(result.succeeded).toBe(false);
     expect(result.errors).toContain("src/b.ts comment: @ts-expect-error: why");
   });
 
+  it("refuses a directive that stands later in a comment", async () => {
+    expect.hasAssertions();
+
+    const result = await withStrictSettings([], [codeAllowingASecretLater]);
+
+    expect(result.succeeded).toBe(false);
+    expect(result.errors).toContain("src/c.ts comment: gitleaks:allow");
+  });
+});
+
+describe("the check that a listed comment names a request of Daniel's", () => {
   it("passes a switch-off that the decisions list with a request Daniel granted", async () => {
     expect.hasAssertions();
 
-    const ledger = [`request 1: src/a.ts comment: ${anyAllowed}`];
-    const result = await checkDecisions([...strictSettings, decisionsWith(ledger), codeWithAny]);
+    const result = await withStrictSettings(anyAllowedAsRequest(grantedRequest), [codeAllowingAny]);
 
     expect(result.errors).toBe("");
     expect(result.succeeded).toBe(true);
@@ -129,11 +179,21 @@ describe("the check that a comment switches a check off only with Daniel's decis
   it("refuses a listed switch-off whose request is not in the decisions", async () => {
     expect.hasAssertions();
 
-    const ledger = [`request 7: src/a.ts comment: ${anyAllowed}`];
-    const result = await checkDecisions([...strictSettings, decisionsWith(ledger), codeWithAny]);
+    const result = await withStrictSettings(anyAllowedAsRequest(unknownRequest), [codeAllowingAny]);
 
     expect(result.succeeded).toBe(false);
     expect(result.errors).toContain("request 7");
+  });
+
+  it("counts the same comment twice in a file as two switch-offs", async () => {
+    expect.hasAssertions();
+
+    const result = await withStrictSettings(anyAllowedAsRequest(grantedRequest), [
+      codeAllowingAnyTwice,
+    ]);
+
+    expect(result.succeeded).toBe(false);
+    expect(result.errors).toContain(`src/a.ts comment: ${anyAllowed} (2 times)`);
   });
 });
 
@@ -141,13 +201,32 @@ describe("the check that a setting switches a check off only with Daniel's decis
   it("refuses a rule switched off in the linter's settings", async () => {
     expect.hasAssertions();
 
-    const rules = '"rules": { "eslint/no-debugger": "off" },';
-    const text = `{\n  // A comment, as the file allows.\n  "categories": ${everyCategory},\n  ${rules}\n}\n`;
-    const linter = { name: ".oxlintrc.json", text };
+    const linter = linterWith("", '"eslint/no-debugger": "off"');
     const result = await checkDecisions([...settingsWith(linter), decisionsWith([])]);
 
     expect(result.succeeded).toBe(false);
     expect(result.errors).toContain('.oxlintrc.json rules: eslint/no-debugger "off"');
+  });
+
+  it("refuses a rule that is no longer named, because a plugin's rule is on only by its name", async () => {
+    expect.hasAssertions();
+
+    const result = await checkDecisions([...settingsWith(linterWith("", "")), decisionsWith([])]);
+
+    expect(result.succeeded).toBe(false);
+    expect(result.errors).toContain(
+      'Listed, but not in the settings or the code any more: .oxlintrc.json rules: eslint/no-debugger "error"',
+    );
+  });
+
+  it("refuses settings that another file switches off", async () => {
+    expect.hasAssertions();
+
+    const linter = linterWith('"extends": ["./loose.json"], ', '"eslint/no-debugger": "error"');
+    const result = await checkDecisions([...settingsWith(linter), decisionsWith([])]);
+
+    expect(result.succeeded).toBe(false);
+    expect(result.errors).toContain(".oxlintrc.json extends: ./loose.json");
   });
 
   it("refuses files left out of a check", async () => {
@@ -164,7 +243,7 @@ describe("the check that a setting switches a check off only with Daniel's decis
     expect.hasAssertions();
 
     const ledger = ["request 1: .oxfmtrc.json ignorePatterns: src/**"];
-    const result = await checkDecisions([...strictSettings, decisionsWith(ledger)]);
+    const result = await withStrictSettings(ledger, []);
 
     expect(result.succeeded).toBe(false);
     expect(result.errors).toContain(".oxfmtrc.json ignorePatterns: src/**");

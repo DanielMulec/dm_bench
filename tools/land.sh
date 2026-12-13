@@ -19,11 +19,12 @@ fi
 echo "Pushing $commit to the branch $branch."
 git push --quiet origin "HEAD:refs/heads/$branch"
 
+# The workflow check.yml holds both checks that main requires, `check` and `own-code`.
 echo "Waiting for GitHub's checks of $commit."
 run=""
 tries=0
 while [ -z "$run" ]; do
-  run="$("$gh" run list --commit "$commit" --json databaseId --jq '.[0].databaseId')"
+  run="$("$gh" run list --workflow check.yml --commit "$commit" --json databaseId --jq '.[0].databaseId')"
   if [ -z "$run" ]; then
     tries=$((tries + 1))
     if [ "$tries" -gt 30 ]; then
@@ -40,5 +41,10 @@ if ! "$gh" run watch "$run" --exit-status > /dev/null; then
 fi
 
 git push --quiet origin "$commit:refs/heads/main"
-git push --quiet origin --delete "$branch"
-echo "main is at $commit. The branch $branch is deleted on GitHub."
+# The branch is deleted only while it still points at this commit, so a newer commit that
+# someone pushed to it in the meantime stays.
+if git push --quiet --force-with-lease="refs/heads/$branch:$commit" origin ":refs/heads/$branch"; then
+  echo "main is at $commit. The branch $branch is deleted on GitHub."
+else
+  echo "main is at $commit. The branch $branch has a newer commit on GitHub and stays."
+fi

@@ -1,9 +1,6 @@
-import { readFile, readdir } from "node:fs/promises";
-import type { Dirent } from "node:fs";
 import path from "node:path";
-
-// Folders that hold no code of ours, or that git does not keep.
-const foldersLeftOut = new Set([".git", "coverage", "node_modules"]);
+import { readFile } from "node:fs/promises";
+import { runWithoutGitVariables } from "#tools/git-in.ts";
 
 /* The words that switch a check off for a line, a block or a file: the linter, the type check,
    the coverage count, the copy detector, the secret scan and the formatter. */
@@ -22,64 +19,71 @@ const directives = [
   "prettier-ignore",
 ];
 
-/* A directive counts where a comment starts: after //, /*, a * that opens a line, or #. What
-   follows it to the end of the comment is kept, so that a comment for another rule is another
-   switch-off. */
-const commentStart = String.raw`(?:\/\/|\/\*|^\s*\*|#)\s*`;
+/* A directive counts anywhere in a comment: after //, /*, <!--, a * that opens a line, or #, on
+   the same line. From the directive to the end of the comment is kept, so that a comment for
+   another rule is another switch-off. The same words in a string after // count too: such a
+   string is written in two parts. */
+const commentStart = String.raw`(?:\/\/|\/\*|<!--|^\s*\*|#)`;
 
 const directiveInComment = new RegExp(
-  String.raw`${commentStart}(?:${directives.join("|")})[^\n]*?\s*(?:\*\/|$)`,
+  String.raw`${commentStart}[^\n]*?(?:${directives.join("|")})[^\n]*`,
   "gmu",
 );
 
-const leadingCommentStart = new RegExp(`^${commentStart}`, "u");
+const directiveStart = new RegExp(`(?:${directives.join("|")})`, "u");
 
-const trailingCommentEnd = /\s*(?:\*\/)?\s*$/u;
+const commentEnd = /\s*(?:\*\/|-->)[^\n]*$/u;
 
 // A reason written after " -- " is not part of the switch-off.
 const reasonMark = " -- ";
 
-const filesBelow = async (root: string, folder: string): Promise<readonly string[]> => {
-  const entries = await readdir(path.join(root, folder), { withFileTypes: true });
-
-  const nested = await Promise.all(
-    entries.map(async (entry: Readonly<Dirent>) => {
-      const relative = path.posix.join(folder, entry.name);
-
-      if (!entry.isDirectory()) {
-        return [relative];
-      }
-
-      if (foldersLeftOut.has(entry.name)) {
-        return [];
-      }
-
-      const below = await filesBelow(root, relative);
-
-      return below;
-    }),
-  );
-
-  return nested.flat();
-};
+const once = 1;
 
 const directivesIn = (file: string, text: string): readonly string[] =>
   (text.match(directiveInComment) ?? []).map((comment) => {
-    const directive = comment.replace(leadingCommentStart, "").replace(trailingCommentEnd, "");
-    const [withoutReason = ""] = directive.split(reasonMark);
+    const fromDirective = comment.slice(comment.search(directiveStart));
+    const [withoutReason = ""] = fromDirective.replace(commentEnd, "").split(reasonMark);
 
     return `${file} comment: ${withoutReason.trim()}`;
   });
 
-/* Every comment in the repository that switches a check off. Markdown is prose, where these
-   words are named and do nothing. */
+// The same comment twice in a file is two switch-offs, and the list says how many.
+const counted = (switchOffs: readonly string[]): readonly string[] =>
+  [...new Set(switchOffs)].map((switchOff) => {
+    const times = switchOffs.filter((other) => other === switchOff).length;
+
+    return times === once ? switchOff : `${switchOff} (${times} times)`;
+  });
+
+// A file that git still lists but that is deleted in the folder holds no comment.
+const textOf = async (root: string, file: string): Promise<string> => {
+  try {
+    return await readFile(path.join(root, file), "utf8");
+  } catch {
+    return "";
+  }
+};
+
+/* Every comment in the files git keeps or would keep, as it reads .gitignore. Markdown is prose,
+   where these words are named and do nothing. */
 const commentSwitchOffs = async (root: string): Promise<readonly string[]> => {
-  const everyFile = await filesBelow(root, "");
+  const listed = await runWithoutGitVariables(root, [
+    "git",
+    "ls-files",
+    "-z",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+  ]);
+
+  if (!listed.succeeded) {
+    throw new Error(`git could not list the files of ${root}: ${listed.errors}`);
+  }
+
+  const files = listed.output.split("\0").filter((file) => file !== "" && !file.endsWith(".md"));
 
   const found = await Promise.all(
-    everyFile
-      .filter((file) => !file.endsWith(".md"))
-      .map(async (file) => directivesIn(file, await readFile(path.join(root, file), "utf8"))),
+    files.map(async (file) => counted(directivesIn(file, await textOf(root, file)))),
   );
 
   return found.flat();

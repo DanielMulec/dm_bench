@@ -1,8 +1,9 @@
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { scratchGit, withoutGitVariables } from "#tools/scratch-git.ts";
 import path from "node:path";
-import { runCommand } from "#tools/run-command.ts";
+import type { runCommand } from "#tools/run-command.ts";
+import { runWithoutGitVariables } from "#tools/git-in.ts";
+import { scratchGit } from "#tools/scratch-git.ts";
 import { tmpdir } from "node:os";
 
 interface Landing {
@@ -31,7 +32,7 @@ const revision = async (folder: string, name: string): Promise<string> => {
   return parsed.output.trim();
 };
 
-// Anyone may run the stand-in, as git runs a program it finds on the path.
+// The script starts the stand-in as a program, so the file must be one that may run.
 const runnable = 0o755;
 
 // Writes the stand-in for GitHub's command line, which ends the checks as `verdict` says.
@@ -45,8 +46,8 @@ const standInGh = async (root: string, verdict: string): Promise<string> => {
   return gh;
 };
 
-/* A bare "origin" in place of GitHub, with one commit on `main`, and a clone of it that has one
-   more commit on the branch `docs/change`. */
+/* A bare "origin" in place of GitHub, with one commit on `main`, and a second repository that
+   pushes to it and has one more commit on the branch `docs/change`. */
 const repositories = async (root: string): Promise<readonly [string, string]> => {
   const origin = path.join(root, "origin.git");
   const work = path.join(root, "work");
@@ -62,7 +63,8 @@ const repositories = async (root: string): Promise<readonly [string, string]> =>
   return [origin, work];
 };
 
-// Runs `pnpm land` on the branch `docs/change`, with the checks ending as `verdict` says.
+/* Runs the script behind `pnpm land` with `sh`, as pnpm does, on the branch `docs/change`, with
+   the checks ending as `verdict` says. */
 const landWithChecks = async (verdict: string): Promise<Landing> => {
   const root = await mkdtemp(path.join(tmpdir(), "dm-bench-land-"));
 
@@ -70,11 +72,7 @@ const landWithChecks = async (verdict: string): Promise<Landing> => {
     const gh = await standInGh(root, verdict);
     const [origin, work] = await repositories(root);
 
-    const landing = await runCommand({
-      folder: work,
-      parameters: [...withoutGitVariables, `LAND_GH=${gh}`, "sh", landScript],
-      program: "env",
-    });
+    const landing = await runWithoutGitVariables(work, [`LAND_GH=${gh}`, "sh", landScript]);
 
     return {
       branchOnGitHub: await revision(origin, "docs/change"),

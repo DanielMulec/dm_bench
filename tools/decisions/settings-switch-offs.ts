@@ -14,6 +14,13 @@ type Setting =
 
 type Entry = readonly [string, Setting];
 
+// An override of the linter's settings, with the files it is for written as its place.
+interface PlacedOverride {
+  readonly entry: Readonly<Record<string, Setting>>;
+  readonly rules: Readonly<Record<string, Setting>>;
+  readonly where: string;
+}
+
 const setting: z.ZodType<Setting> = z.lazy(() =>
   z.union([
     z.boolean(),
@@ -31,11 +38,10 @@ const textList = z.array(z.string()).readonly();
 
 const override = z.object({ files: textList, rules: table.default({}) });
 
+// Every other entry of an override, such as its plugins, is listed by `entriesOf`.
 const linterSettings = z.object({
   categories: table.default({}),
-  ignorePatterns: textList.default([]),
-  options: table.default({}),
-  overrides: z.array(override).readonly().default([]),
+  overrides: z.array(table).readonly().default([]),
   rules: table.default({}),
 });
 
@@ -52,6 +58,9 @@ const categories = [
   "suspicious",
 ] as const;
 
+// Keys whose entries are listed one by one, or that are not settings at all.
+const keysOfTheirOwn = new Set(["$schema", "categories", "files", "overrides", "rules"]);
+
 // These files allow comments and a comma after the last entry, which JSON.parse does not.
 const readSettings = async (root: string, file: string): Promise<z.infer<typeof table>> => {
   const text = await readFile(path.join(root, file), "utf8");
@@ -59,10 +68,26 @@ const readSettings = async (root: string, file: string): Promise<z.infer<typeof 
   return table.parse(JSON.parse(stripJsonComments(text, { trailingCommas: true })));
 };
 
-const rulesNotOn = (where: string, rules: z.infer<typeof table>): readonly string[] =>
-  Object.entries(rules).flatMap(([rule, value]: Entry) =>
-    value === ruleIsOn ? [] : [`.oxlintrc.json ${where}: ${rule} ${JSON.stringify(value)}`],
-  );
+/* Lists the entries of a settings object as "<where>: <key>: <value>", a list one item per line.
+   Removing an item, such as a plugin or a left-out folder, then changes the list too. */
+const entriesOf = (where: string, settings: z.infer<typeof table>): readonly string[] =>
+  Object.entries(settings).flatMap(([key, value]: Entry) => {
+    const list = textList.safeParse(value);
+
+    if (keysOfTheirOwn.has(key)) {
+      return [];
+    }
+
+    return list.success
+      ? list.data.map((item) => `${where} ${key}: ${item}`)
+      : [`${where} ${key}: ${JSON.stringify(value)}`];
+  });
+
+/* Every rule named in the linter's settings is listed, also one that is "error": the rules of
+   the anti-slop and sonarjs plugins are on only because they are named, so removing one is a
+   switch-off too. */
+const rulesOf = (where: string, rules: z.infer<typeof table>): readonly string[] =>
+  Object.entries(rules).map(([rule, value]: Entry) => `${where}: ${rule} ${JSON.stringify(value)}`);
 
 const categoriesNotOn = (set: z.infer<typeof table>): readonly string[] =>
   categories.flatMap((category) => {
@@ -73,45 +98,34 @@ const categoriesNotOn = (set: z.infer<typeof table>): readonly string[] =>
       : [`.oxlintrc.json categories: ${category} ${JSON.stringify(value)}`];
   });
 
-/* In the linter's settings a rule is on when it is "error" or not named. Every other value is
-   listed: "off", and a setting of its own, which can make the rule allow more. */
+/* The linter's settings: every rule, every override, each category that is not on as an error,
+   and every other entry, such as the plugins, the left-out files, the options or an `extends`. */
 const linterSwitchOffs = async (root: string): Promise<readonly string[]> => {
-  const settings = linterSettings.parse(await readSettings(root, ".oxlintrc.json"));
+  const settings = await readSettings(root, ".oxlintrc.json");
+  const { overrides, rules, categories: set } = linterSettings.parse(settings);
+
+  const placed = overrides.map((entry): PlacedOverride => {
+    const { files, rules: itsRules } = override.parse(entry);
+
+    return { entry, rules: itsRules, where: `.oxlintrc.json overrides ${files.join(", ")}` };
+  });
 
   return [
-    ...rulesNotOn("rules", settings.rules),
-    ...settings.overrides.flatMap(({ files, rules }) =>
-      rulesNotOn(`overrides ${files.join(", ")}`, rules),
-    ),
-    ...settings.ignorePatterns.map((pattern) => `.oxlintrc.json ignorePatterns: ${pattern}`),
-    ...categoriesNotOn(settings.categories),
-    ...Object.entries(settings.options).map(
-      ([option, value]: Entry) => `.oxlintrc.json options: ${option} ${JSON.stringify(value)}`,
-    ),
+    ...rulesOf(".oxlintrc.json rules", rules),
+    ...placed.flatMap(({ where, rules: itsRules }) => rulesOf(where, itsRules)),
+    ...placed.flatMap(({ where, entry }) => entriesOf(where, entry)),
+    ...categoriesNotOn(set),
+    ...entriesOf(".oxlintrc.json", settings),
   ];
 };
 
-/* The formatter's, the copy detector's and Knip's settings hold little, and nearly every entry
-   leaves something out or sets how much is allowed. So each entry is listed: a list one item
-   per line, any other value as it is written. */
-const everyEntry = (file: string, settings: z.infer<typeof table>): readonly string[] =>
-  Object.entries(settings).flatMap(([key, value]: Entry) => {
-    const list = textList.safeParse(value);
-
-    if (key === "$schema") {
-      return [];
-    }
-
-    return list.success
-      ? list.data.map((item) => `${file} ${key}: ${item}`)
-      : [`${file} ${key}: ${JSON.stringify(value)}`];
-  });
-
-// Every entry in the settings of the checks that switches something off or loosens it.
+/* The linter's settings as above, and every entry of the formatter's, the copy detector's and
+   Knip's settings: they hold little, and nearly every entry leaves something out or sets how much
+   is allowed. */
 const settingsSwitchOffs = async (root: string): Promise<readonly string[]> => {
   const others = await Promise.all(
     [".oxfmtrc.json", ".jscpd.json", "knip.jsonc"].map(async (file) =>
-      everyEntry(file, await readSettings(root, file)),
+      entriesOf(file, await readSettings(root, file)),
     ),
   );
 

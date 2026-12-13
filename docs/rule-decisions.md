@@ -188,6 +188,24 @@ standard: .oxlintrc.json rules: eslint/max-lines-per-function ["error",{"max":50
 standard: .oxlintrc.json rules: eslint/max-lines ["error",{"max":300,"skipBlankLines":true,"skipComments":true}]
 standard: .oxlintrc.json rules: eslint/max-depth ["error",{"max":3}]
 standard: .oxlintrc.json rules: eslint/max-params ["error",{"max":3}]
+standard: .oxlintrc.json rules: anti-slop/no-array-filter-map "error"
+standard: .oxlintrc.json rules: anti-slop/no-reduce-accumulator-copy "error"
+standard: .oxlintrc.json rules: anti-slop/no-chained-type-assertions "error"
+standard: .oxlintrc.json rules: anti-slop/no-conditional-empty-object-spread "error"
+standard: .oxlintrc.json rules: anti-slop/no-known-value-widening "error"
+standard: .oxlintrc.json rules: anti-slop/no-module-mocking "error"
+standard: .oxlintrc.json rules: anti-slop/no-object-parameters "error"
+standard: .oxlintrc.json rules: anti-slop/no-reflect-apply "error"
+standard: .oxlintrc.json rules: anti-slop/no-reflect-get "error"
+standard: .oxlintrc.json rules: anti-slop/no-runtime-typeof "error"
+standard: .oxlintrc.json rules: anti-slop/no-shape-in-symbol-names "error"
+standard: .oxlintrc.json rules: anti-slop/no-unknown-parameters "error"
+standard: .oxlintrc.json rules: anti-slop/no-unknown-returns "error"
+standard: .oxlintrc.json rules: anti-slop/no-unknown-type-aliases "error"
+standard: .oxlintrc.json rules: anti-slop/no-unsafe-dictionary-type "error"
+standard: .oxlintrc.json rules: anti-slop/no-widen-then-assert "error"
+standard: .oxlintrc.json rules: anti-slop/require-readable-spacing "error"
+standard: .oxlintrc.json rules: anti-slop/require-safety-comment-for-type-assertion "error"
 request 1: .oxlintrc.json rules: import/no-named-export "off"
 request 2: .oxlintrc.json rules: import/prefer-default-export "off"
 request 3: .oxlintrc.json rules: vitest/no-importing-vitest-globals "off"
@@ -207,10 +225,24 @@ request 21: .oxlintrc.json rules: react/jsx-filename-extension ["error",{"extens
 request 15: .oxlintrc.json overrides ./vitest.config.ts: import/no-default-export "off"
 request 17: .oxlintrc.json overrides ./tools/**, ./packages/host/**: import/no-nodejs-modules "off"
 request 16: .oxlintrc.json ignorePatterns: tools/oxlint/anti-slop/**
-standard: .oxlintrc.json options: typeAware true
-standard: .oxlintrc.json options: typeCheck true
-standard: .oxlintrc.json options: denyWarnings true
-standard: .oxlintrc.json options: reportUnusedDisableDirectives "error"
+standard: .oxlintrc.json plugins: eslint
+standard: .oxlintrc.json plugins: typescript
+standard: .oxlintrc.json plugins: unicorn
+standard: .oxlintrc.json plugins: oxc
+standard: .oxlintrc.json plugins: import
+standard: .oxlintrc.json plugins: react
+standard: .oxlintrc.json plugins: jsdoc
+standard: .oxlintrc.json plugins: jest
+standard: .oxlintrc.json plugins: vitest
+standard: .oxlintrc.json plugins: jsx-a11y
+standard: .oxlintrc.json plugins: nextjs
+standard: .oxlintrc.json plugins: react-perf
+standard: .oxlintrc.json plugins: promise
+standard: .oxlintrc.json plugins: node
+standard: .oxlintrc.json plugins: vue
+standard: .oxlintrc.json jsPlugins: [{"name":"anti-slop","specifier":"./tools/oxlint/anti-slop/index.ts"},{"name":"sonarjs","specifier":"eslint-plugin-sonarjs"}]
+standard: .oxlintrc.json options: {"typeAware":true,"typeCheck":true,"denyWarnings":true,"reportUnusedDisableDirectives":"error"}
+standard: .oxlintrc.json env: {"builtin":true,"node":true}
 request 22: .oxfmtrc.json ignorePatterns: **/*.md
 request 16: .oxfmtrc.json ignorePatterns: tools/oxlint/anti-slop/**
 standard: .jscpd.json path: .
