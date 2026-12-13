@@ -16,8 +16,8 @@ type Script = (message: ClientMessage) => readonly string[];
 interface ScriptedPeer {
   // Every frame the peer received, as the Host's reader read it.
   readonly received: () => readonly Reading<ClientMessage>[];
-  // Sends a frame of the test's choosing to every connected Client.
-  readonly send: (text: string) => void;
+  // Sends a frame of the test's choosing to every connected Client, once one has connected.
+  readonly send: (text: string) => Promise<void>;
   readonly stop: () => Promise<void>;
   readonly url: string;
 }
@@ -31,6 +31,7 @@ const startScriptedPeer = async (script: Script): Promise<ScriptedPeer> => {
   const sockets = new Set<Readonly<PeerSocket>>();
   const readings: Reading<ClientMessage>[] = [];
   const conversations: Promise<void>[] = [];
+  const firstConnection = Promise.withResolvers<Readonly<PeerSocket>>();
 
   const converse = async (socket: Readonly<PeerSocket>): Promise<void> => {
     for await (const frame of on(socket, "message", { close: ["close"] })) {
@@ -49,6 +50,7 @@ const startScriptedPeer = async (script: Script): Promise<ScriptedPeer> => {
   server.on("connection", (socket: Readonly<PeerSocket>) => {
     sockets.add(socket);
     conversations.push(converse(socket));
+    firstConnection.resolve(socket);
   });
 
   await once(server, "listening");
@@ -57,7 +59,9 @@ const startScriptedPeer = async (script: Script): Promise<ScriptedPeer> => {
 
   return {
     received: () => [...readings],
-    send: (text: string): void => {
+    send: async (text: string): Promise<void> => {
+      await firstConnection.promise;
+
       for (const socket of sockets) {
         socket.send(text);
       }
@@ -75,3 +79,5 @@ const startScriptedPeer = async (script: Script): Promise<ScriptedPeer> => {
 };
 
 export { startScriptedPeer };
+
+export type { Script, ScriptedPeer };
