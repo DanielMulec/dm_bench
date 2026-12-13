@@ -16,7 +16,7 @@ Checks only get stricter. Fix the code to satisfy a check. Loosening, disabling 
 - **Lasting rules.** When he gives a rule that should hold beyond the session, propose its place in a lasting document (`AGENTS.md`, a doc it points to, or a skill) in the same turn, and write it there on his yes.
 - **Handoffs.** He switches sessions with `/handoff`. A handoff stands on its own: it carries the session's open state and points to lasting documents. It is used once: the session that starts from it deletes it when it writes the next one.
 - **Subagents.** Run at most three at once on this Mac. A child can sit inside one model response for 10 to 20 minutes: read its last event before you intervene.
-- **Subagent models.** `.pi/settings.json` makes `anthropic/claude-opus-5-5` the default for every subagent. `anthropic/claude-sonnet-5-5` is the other model you may name in a launch, at `high` thinking or above.
+- **Subagent models.** Name the model in every launch: `anthropic/claude-opus-5-5`, or `anthropic/claude-sonnet-5-5` at `high` thinking or above. The reviewers of a code review run on `openai/gpt-6.2-sol:medium`. No other model runs a subagent. `.pi/settings.json` makes Opus 5.5 the default, but only for a child that works in this repo's folder: a child started in another folder without a named model runs on the parent's model. After a launch, check the model in the run's status.
 - **Time limits.** Give every parallel or workflow launch of subagents an explicit `timeoutMs` sized for the job. Without one, each child stops after 30 minutes.
 - **Facts about a Harness.** Establish how a Harness behaves by running its CLI as installed on this machine (`claude`, `codex`, `agy`, `pi`) and reporting what you observed; a Herdr pane gives you the interactive terminal. Documentation and web research supplement the run. Put this rule in every subagent brief.
 - **Hands-on research.** T3 Code and Orca are installed on this Mac, and their source is cloned in `~/Projekte/dm_bench-reference/`. Daniel permits full use of them and their code for experiments, at any time, also while he is using the Mac: starting them, opening their windows and driving them. Every brief passes this permission on in full. Give such work, and any question about how a Harness behaves, to the `investigator` subagent.
@@ -33,6 +33,10 @@ Issues, specs and tickets live as GitHub Issues on `DanielMulec/dm_bench`. See `
 ### Triage labels
 
 The five canonical triage roles, each label string equal to its name. See `docs/agents/triage-labels.md`.
+
+### Building a ticket
+
+A lead and a developer build each ticket as a tandem, and each ticket ends with a report to Daniel. See `docs/agents/building-a-ticket.md`.
 
 ### Domain docs
 
