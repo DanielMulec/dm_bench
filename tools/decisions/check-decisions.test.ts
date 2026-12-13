@@ -17,6 +17,8 @@ const repositoryRoot = path.join(import.meta.dirname, "..", "..");
    that this file holds no switch-off of its own. */
 const slashes = "//";
 
+const opening = "/*";
+
 const anyAllowed = "oxlint-disable-next-line typescript/no-explicit-any";
 
 const lineAllowingAny = `${slashes} ${anyAllowed}\nconst a = 1;\n`;
@@ -42,6 +44,12 @@ const codeAllowingASecretLater = {
 const grantedRequest = "1";
 
 const unknownRequest = "7";
+
+// Two copy-detector comments on one line, each a switch-off of its own.
+const codeWithTwoDirectivesOnALine = {
+  name: path.join("src", "d.ts"),
+  text: `${opening} jscpd:ignore-start */ ${opening} gitleaks:allow */\n`,
+};
 
 const anyAllowedAsRequest = (number: string): readonly string[] => [
   `request ${number}: src/a.ts comment: ${anyAllowed}`,
@@ -156,6 +164,16 @@ describe("the check that a comment switches a check off only with Daniel's decis
     expect(result.errors).toContain("src/b.ts comment: @ts-expect-error: why");
   });
 
+  it("refuses each directive of a line that holds two comments", async () => {
+    expect.hasAssertions();
+
+    const ledger = ["request 1: src/d.ts comment: jscpd:ignore-start"];
+    const result = await withStrictSettings(ledger, [codeWithTwoDirectivesOnALine]);
+
+    expect(result.succeeded).toBe(false);
+    expect(result.errors).toContain("Not decided: src/d.ts comment: gitleaks:allow");
+  });
+
   it("refuses a directive that stands later in a comment", async () => {
     expect.hasAssertions();
 
@@ -226,7 +244,7 @@ describe("the check that a setting switches a check off only with Daniel's decis
     const result = await checkDecisions([...settingsWith(linter), decisionsWith([])]);
 
     expect(result.succeeded).toBe(false);
-    expect(result.errors).toContain(".oxlintrc.json extends: ./loose.json");
+    expect(result.errors).toContain('.oxlintrc.json extends: ["./loose.json"]');
   });
 
   it("refuses files left out of a check", async () => {

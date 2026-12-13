@@ -30,9 +30,14 @@ const directiveInComment = new RegExp(
   "gmu",
 );
 
-const directiveStart = new RegExp(`(?:${directives.join("|")})`, "u");
+const anyDirective = directives.join("|");
 
-const commentEnd = /\s*(?:\*\/|-->)[^\n]*$/u;
+/* One directive, up to the next directive, the end of its comment or the end of the line. A line
+   can hold several comments, and each directive in it is a switch-off of its own. */
+const oneDirective = new RegExp(
+  String.raw`(?:${anyDirective})[^\n]*?(?=${anyDirective}|\*\/|-->|$)`,
+  "gu",
+);
 
 // A reason written after " -- " is not part of the switch-off.
 const reasonMark = " -- ";
@@ -40,12 +45,13 @@ const reasonMark = " -- ";
 const once = 1;
 
 const directivesIn = (file: string, text: string): readonly string[] =>
-  (text.match(directiveInComment) ?? []).map((comment) => {
-    const fromDirective = comment.slice(comment.search(directiveStart));
-    const [withoutReason = ""] = fromDirective.replace(commentEnd, "").split(reasonMark);
+  (text.match(directiveInComment) ?? []).flatMap((comment) =>
+    (comment.match(oneDirective) ?? []).map((directive) => {
+      const [withoutReason = ""] = directive.split(reasonMark);
 
-    return `${file} comment: ${withoutReason.trim()}`;
-  });
+      return `${file} comment: ${withoutReason.trim()}`;
+    }),
+  );
 
 // The same comment twice in a file is two switch-offs, and the list says how many.
 const counted = (switchOffs: readonly string[]): readonly string[] =>

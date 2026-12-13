@@ -46,5 +46,5 @@ git push --quiet origin "$commit:refs/heads/main"
 if git push --quiet --force-with-lease="refs/heads/$branch:$commit" origin ":refs/heads/$branch"; then
   echo "main is at $commit. The branch $branch is deleted on GitHub."
 else
-  echo "main is at $commit. The branch $branch has a newer commit on GitHub and stays."
+  echo "main is at $commit. The branch $branch was not deleted: GitHub refused, for example because it has a newer commit. Delete it by hand when it is no longer needed."
 fi

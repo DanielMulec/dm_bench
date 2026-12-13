@@ -58,6 +58,9 @@ const categories = [
   "suspicious",
 ] as const;
 
+// Lists whose order changes what they do: a later settings file in `extends` wins.
+const orderedKeys = new Set(["extends"]);
+
 // Keys whose entries are listed one by one, or that are not settings at all.
 const keysOfTheirOwn = new Set(["$schema", "categories", "files", "overrides", "rules"]);
 
@@ -68,8 +71,9 @@ const readSettings = async (root: string, file: string): Promise<z.infer<typeof 
   return table.parse(JSON.parse(stripJsonComments(text, { trailingCommas: true })));
 };
 
-/* Lists the entries of a settings object as "<where>: <key>: <value>", a list one item per line.
-   Removing an item, such as a plugin or a left-out folder, then changes the list too. */
+/* Lists the entries of a settings object as "<where>: <key>: <value>", a list one item per line,
+   except a list whose order counts, which is one line. Removing an item, such as a plugin or a
+   left-out folder, then changes the list too. */
 const entriesOf = (where: string, settings: z.infer<typeof table>): readonly string[] =>
   Object.entries(settings).flatMap(([key, value]: Entry) => {
     const list = textList.safeParse(value);
@@ -78,7 +82,7 @@ const entriesOf = (where: string, settings: z.infer<typeof table>): readonly str
       return [];
     }
 
-    return list.success
+    return list.success && !orderedKeys.has(key)
       ? list.data.map((item) => `${where} ${key}: ${item}`)
       : [`${where} ${key}: ${JSON.stringify(value)}`];
   });
