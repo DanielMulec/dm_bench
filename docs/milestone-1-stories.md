@@ -239,7 +239,7 @@ The stories are those of the spec, issue 1 on GitHub ("Milestone 1 - Claude Code
 
 - [ ] **65.** As a contributor, I want to clone the repository and run the Bench from source with a few documented commands, so that I can try it and help.
   - Tickets: 1, 6.
-  - Evidence, ticket 1: EVIDENCE65
+  - Evidence, ticket 1: on 13 December 2026 a fresh clone of the branch was set up and checked with the commands in the README (`pnpm install`, `pnpm check`): every check green. GitHub repeats exactly these steps on a fresh machine for every pushed commit (`.github/workflows/check.yml`, job `check`; first green run: https://github.com/DanielMulec/dm_bench/actions/runs/49120900879). Open: running the Bench from source, which comes with ticket 5 (the development start) and ticket 6 (the built app).
 
 - [ ] **79.** As a user, I want my Mac to stay awake while Claude works, so that a long turn is not cut off by sleep.
   - Ticket: 32.

@@ -99,7 +99,7 @@ The border rules have tests of their own (`tools/borders/borders.test.ts`): each
 | ------------------------------------------------------------------------ | -------------------------------------------------- |
 | The copy detector over our code and the sources of T3 Code and Orca      | It can, and it is built: the check `own-code`, below. The full run took 4 to 8 seconds and 8.4 GB of memory on the Mac. |
 | A lint rule against a thrown error across a Host module's border         | Oxlint 1.97 has no such rule. `functional/no-throw-statements` from `eslint-plugin-functional` 10.0.1 runs in Oxlint and forbids every `throw` in a set of files. It does not see an error thrown by a function that the file calls. Ticket 3 decides whether to use it. |
-| GitHub refuses a merge into `main` while a check is red                  | PROTECTION-RESULT |
+| GitHub refuses a merge into `main` while a check is red                  | It does, when `main` is protected with both checks required and administrators included: a push or a merge of a commit whose checks are red or missing is refused, and the same commit is accepted once both are green. `docs/agents/building-a-ticket.md` says how a commit reaches `main`. |
 
 ## The one check that runs on GitHub only: `own-code`
 
@@ -110,8 +110,8 @@ ADR 0001 says that no code is taken from T3 Code or Orca. Agents write the Bench
 - **The pin.** `tools/own-code/reference-pins.json` names one commit of each repository: the commit that the clones in `~/Projekte/dm_bench-reference/` have, because those are the files agents read. Whoever pulls those clones moves the pin in the same change.
 - **By hand on the Mac.** `pnpm check:own-code` runs the same comparison against `~/Projekte/dm_bench-reference/`. It says so when a clone is at another commit than the pin.
 - **The threshold.** A block counts from 5 lines and 50 tokens, the same as for copies inside our own code and jscpd's standard. A smaller threshold reports lines that any two TypeScript projects share, such as a list of imports.
-- **What it does not see.** A block copied from a version newer than the pin. A copy that was reworded: jscpd compares the code as written. A block under the threshold. TypeScript only: `.ts` and `.tsx` files. For these, the review still holds ADR 0001 (`CODING_STANDARDS.md`, "Our own code").
-- **Its tests.** `tools/own-code/own-code.test.ts` runs the detector against a stand-in for the two repositories: a file of ours that one of them also holds is reported, and a block that only the two of them share is not.
+- **What it does not see.** A block copied from a version newer than the pin. A copy that was reworded: jscpd compares the code as written. A block under the threshold. A file that does not parse: jscpd finds nothing in it, but such a file fails the type check. Only TypeScript is compared, the `.ts` and `.tsx` files. For these, the review still holds ADR 0001 (`CODING_STANDARDS.md`, "Our own code").
+- **Its tests.** `tools/own-code/own-code.test.ts` runs the detector against a stand-in for the two repositories: a file of ours that one of them also holds is reported, also when they hold it several times, and a block that only the two of them share is not.
 
 ## What a later ticket has to know
 

@@ -18,6 +18,18 @@ A ticket is built by a tandem: a **lead** and a **developer**. The lead is the s
 - **The lead merges it** when every check is green and every finding of the review is settled: fixed, or left as it is with the reason in the report. The report to Daniel follows the merge.
 - **Before the merge, Daniel decides** a disagreement the tandem brings to him, and every request that `AGENTS.md` or `CODING_STANDARDS.md` reserves for him.
 - **Daniel starts each ticket's session.** The lead's work on a ticket ends with the report.
+- **GitHub refuses a commit on `main` that is not green.** `main` is protected: GitHub accepts a commit there only when both checks, `check` and `own-code`, are green for that same commit. This holds for everyone, also for the owner of the repository. It was tried on 13 December 2026, in ticket 1.
+
+### How a commit reaches `main`
+
+1. Push the commit to a branch. GitHub runs both checks on every pushed commit of every branch.
+2. Wait until both are green for it, about one minute: `gh run watch`, or `gh run list --branch <branch>`.
+3. Push the same commit to `main`: `git push origin <branch>:main`.
+
+- **A ticket.** When its branch is green and the review is settled, the lead pushes the branch's newest commit to `main`. When `main` has moved in the meantime, the lead first merges `main` into the branch, pushes the branch and waits for the checks.
+- **A merge made locally is a new commit.** It has no checks yet, whatever the checks of its two parents were. It goes to a branch first, like every other commit.
+- **A commit that changes only documents** goes the same way. `own-code` ends in a few seconds for it, because it changes no code.
+- **A push straight to `main` is refused** with "Required status check ... is expected". Nothing is lost: push the commit to a branch and go on from step 2.
 
 ## The report at the end of a ticket
 
