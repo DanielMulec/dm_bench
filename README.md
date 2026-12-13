@@ -19,11 +19,11 @@ pnpm check
 ```
 
 - `pnpm install` downloads Node 24.23.0 for this folder only, installs the tools, and points git at the hook in `.githooks/`. Node 24 is the version inside Electron, which will run the Bench. A Node that is already on the machine is not touched and not used.
-- `pnpm check` runs every check and stops at the first that fails. The same command runs before each commit and on GitHub for every pushed commit.
+- `pnpm check` runs every check and stops at the first that fails. The same command runs before each commit and on GitHub for the newest commit of every push.
 - `pnpm format` formats the code and the settings files.
 - One more check runs on GitHub only: it compares the code with the sources of T3 Code and Orca, from which no code is taken. [`docs/checks.md`](docs/checks.md) says why it is not a step of `pnpm check`.
 
-The repository is a pnpm workspace with three packages, which are still empty: `packages/contract` (every message between Host and Client), `packages/host` (the process that runs the coding agents) and `packages/client` (the window). `tools/` holds the code of the checks themselves.
+The repository is a pnpm workspace with three packages, which are still empty: `packages/contract` (every message between Host and Client), `packages/host` (the Host: the process that owns every Project and Session and runs the Harnesses) and `packages/client` (the window). `tools/` holds the code of the checks themselves.
 
 [`docs/checks.md`](docs/checks.md) lists every check, and for each one that is not on yet, the ticket that switches it on.
 

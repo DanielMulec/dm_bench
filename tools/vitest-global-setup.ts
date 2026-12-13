@@ -1,4 +1,4 @@
-import { checkRunningNode } from "./node-version.ts";
+import { checkRunningNode } from "./running-node.ts";
 
 // Vitest runs this once before any test. It stops the run on a Node of another major version.
 const setup = async (): Promise<void> => {

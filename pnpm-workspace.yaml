@@ -1,8 +1,10 @@
 packages:
   - packages/*
 
-# Supply chain (CODING_STANDARDS.md, "Dependencies").
-# A package version must be at least one day old before it can be installed.
+# The next four settings guard against a package that was published to do harm
+# (CODING_STANDARDS.md, "Dependencies"). pnpm checks the lockfile against them at every install.
+# A package version must be at least one day old before it can be installed: most harmful
+# versions are found and removed within that time.
 minimumReleaseAge: 1440
 # A version that is published with weaker proof of origin than an earlier one is refused.
 trustPolicy: no-downgrade
@@ -11,9 +13,9 @@ blockExoticSubdeps: true
 # A dependency may run an install script only when it is named under allowBuilds.
 strictDepBuilds: true
 
-# Every version in a package.json is exact; the lockfile is not the only pin.
+# pnpm writes an exact version into package.json, so that a reader sees there which version runs.
 savePrefix: ""
-# pnpm refuses to install on a Node version outside "engines".
+# pnpm refuses to install on a Node version outside "engines", so that a wrong Node shows at once.
 engineStrict: true
 
 # dependency-cruiser 18 reads TypeScript files with the TypeScript compiler it finds, and it

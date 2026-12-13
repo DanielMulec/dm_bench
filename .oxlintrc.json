@@ -106,13 +106,13 @@
   "overrides": [
     {
       // Request 15: Vitest reads its settings from a default export.
-      "files": ["vitest.config.ts"],
+      "files": ["./vitest.config.ts"],
       "rules": { "import/no-default-export": "off" }
     },
     {
       // Request 17: the Host and our check scripts are Node programs. The rule stays on in the
       // contract and in the Client, which run in the window.
-      "files": ["tools/**", "packages/host/**"],
+      "files": ["./tools/**", "./packages/host/**"],
       "rules": { "import/no-nodejs-modules": "off" }
     }
   ]

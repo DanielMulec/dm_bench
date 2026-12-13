@@ -5,6 +5,9 @@
   "description": "One graphical interface for working with several coding agent CLIs.",
   "license": "MIT",
   "type": "module",
+  "imports": {
+    "#tools/*": "./tools/*"
+  },
   "scripts": {
     "check": "pnpm run check:node && pnpm run check:dependencies && pnpm run check:format && pnpm run check:types && pnpm run check:lint && pnpm run check:copies && pnpm run check:unused && pnpm run check:borders && pnpm run check:tests && pnpm run check:secrets",
     "check:node": "node tools/check-node-version.ts",
@@ -14,7 +17,7 @@
     "check:lint": "oxlint",
     "check:copies": "jscpd",
     "check:unused": "knip",
-    "check:borders": "depcruise --config .dependency-cruiser.json packages tools",
+    "check:borders": "depcruise --config .dependency-cruiser.json .",
     "check:tests": "vitest run",
     "check:secrets": "gitleaks git --no-banner --redact && gitleaks git --no-banner --redact --pre-commit --staged",
     "check:own-code": "node tools/own-code/check-own-code.ts",

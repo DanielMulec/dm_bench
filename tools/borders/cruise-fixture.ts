@@ -1,13 +1,11 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { once } from "node:events";
 import path from "node:path";
-import { spawn } from "node:child_process";
-import { text } from "node:stream/consumers";
+import { runCommand } from "#tools/run-command.ts";
 import { tmpdir } from "node:os";
 import { z } from "zod";
 
-// A source tree to check: each key is a path below the tree's root, each value the file's content.
+// A test names its files by their path below the root of the tree, so that it reads like the folder it stands for.
 type SourceTree = Readonly<Record<string, string>>;
 
 const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -76,19 +74,20 @@ const writeTree = async (root: string, tree: SourceTree): Promise<void> => {
 };
 
 const cruise = async (root: string): Promise<string> => {
-  const command = path.join(repositoryRoot, "node_modules", ".bin", "depcruise");
-  const settings = path.join(repositoryRoot, ".dependency-cruiser.json");
-
-  const child = spawn(command, ["--config", settings, "--output-type", "json", "packages"], {
-    cwd: root,
-    stdio: ["ignore", "pipe", "inherit"],
+  const cruiser = await runCommand({
+    folder: root,
+    parameters: [
+      "--config",
+      path.join(repositoryRoot, ".dependency-cruiser.json"),
+      "--output-type",
+      "json",
+      ".",
+    ],
+    program: path.join(repositoryRoot, "node_modules", ".bin", "depcruise"),
   });
 
-  const output = await text(child.stdout);
-
-  await once(child, "close");
-
-  return output;
+  // When the rules themselves are broken, dependency-cruiser writes no report, only an error.
+  return cruiser.output || cruiser.errors;
 };
 
 /* Runs the repository's border rules over the given source tree and returns what they refuse,

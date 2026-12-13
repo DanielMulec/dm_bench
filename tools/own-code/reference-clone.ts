@@ -1,8 +1,6 @@
-import { once } from "node:events";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
-import { spawn } from "node:child_process";
-import { text } from "node:stream/consumers";
+import { runCommand } from "#tools/run-command.ts";
 import { z } from "zod";
 
 // The commit a clone has checked out is `found`. It is empty when the folder holds no clone.
@@ -41,17 +39,17 @@ const judgeClone = ({ found, name, pinned }: CloneState): CloneVerdict => {
   };
 };
 
-// Asks git which commit a clone has checked out. For a folder that is no clone, git prints nothing.
+/* Asks git which commit a clone has checked out. The clone's own .git folder is named, so that
+   git does not answer for another repository when it runs this from a hook. For a folder that
+   is no clone, git prints nothing. */
 const commitOf = async (clone: string): Promise<string> => {
-  const child = spawn("git", ["-C", clone, "rev-parse", "HEAD"], {
-    stdio: ["ignore", "pipe", "ignore"],
+  const git = await runCommand({
+    folder: import.meta.dirname,
+    parameters: ["--git-dir", path.join(clone, ".git"), "rev-parse", "HEAD"],
+    program: "git",
   });
 
-  const output = await text(child.stdout);
-
-  await once(child, "close");
-
-  return output.trim();
+  return git.succeeded ? git.output.trim() : "";
 };
 
 /* Compares the clones of T3 Code and Orca below the given folder with the commits that
@@ -69,4 +67,4 @@ const judgeClones = async (referenceRoot: string): Promise<readonly CloneVerdict
   return Promise.all(verdicts);
 };
 
-export { judgeClone, judgeClones, referenceNames };
+export { judgeClones, referenceNames };

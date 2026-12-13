@@ -14,7 +14,7 @@
     },
     {
       "name": "host-and-client-meet-only-in-the-contract",
-      "comment": "The same border, seen from the Client.",
+      "comment": "The Client must not reach the Host either: a Client is a view that knows the Host only by the messages of the contract (ADR 0002, ADR 0009).",
       "severity": "error",
       "from": {
         "path": "^packages/client/"
@@ -68,30 +68,30 @@
     },
     {
       "name": "no-rpc-library",
-      "comment": "The protocol between Host and Client is RPC in style, and we write that layer ourselves (ADR 0009). No RPC library is used: every package with 'rpc' in its name is refused, and the libraries below that do not carry it in their name.",
+      "comment": "The protocol between Host and Client is RPC in style, and we write that layer ourselves (ADR 0009). No RPC library is used. A rule can only know a library by its name: every package with 'rpc' in its name is refused, and the libraries named in the last pattern. A new RPC library with another name is for the review, and is added here when it is met.",
       "severity": "error",
       "from": {},
       "to": {
         "path": [
-          "(^|node_modules/)[^/@.]*rpc[^/]*(/|$)",
+          "(^|node_modules/)[^/@]*rpc[^/]*(/|$)",
           "(^|node_modules/)@[^/]*rpc[^/]*/",
           "(^|node_modules/)@[^/]+/[^/]*rpc[^/]*(/|$)",
-          "(^|node_modules/)(comlink|jayson)(/|$)"
+          "(^|node_modules/)(capnweb|capnp-es|capnp-ts|comlink|jayson|telefunc)(/|$)"
         ],
         "dependencyTypesNot": ["local", "core"]
       }
     },
     {
       "name": "only-the-sqlite-built-into-node",
-      "comment": "The Host reaches SQLite through node:sqlite, with plain SQL and no ORM or query builder (ADR 0007). Every other SQLite library is refused: each package with 'sqlite' or 'libsql' in its name, and the drivers, ORMs and query builders below.",
+      "comment": "The Host reaches SQLite through node:sqlite, with plain SQL and no ORM or query builder (ADR 0007). A rule can only know a library by its name: every package with 'sqlite' or 'libsql' in its name is refused, and the drivers, ORMs and query builders named in the last pattern. A new one with another name is for the review, and is added here when it is met.",
       "severity": "error",
       "from": {},
       "to": {
         "path": [
-          "(^|node_modules/)[^/@.]*(sqlite|libsql)[^/]*(/|$)",
+          "(^|node_modules/)[^/@]*(sqlite|libsql)[^/]*(/|$)",
           "(^|node_modules/)@[^/]*(sqlite|libsql)[^/]*/",
           "(^|node_modules/)@[^/]+/[^/]*(sqlite|libsql)[^/]*(/|$)",
-          "(^|node_modules/)(sql\\.js|drizzle-orm|kysely|knex|typeorm|sequelize|prisma|@prisma/client|@mikro-orm/[^/]+)(/|$)"
+          "(^|node_modules/)(absurd-sql|sql\\.js|drizzle-orm|kysely|knex|typeorm|sequelize|prisma|@prisma/client|@mikro-orm/[^/]+|@tursodatabase/[^/]+)(/|$)"
         ],
         "dependencyTypesNot": ["local", "core"]
       }

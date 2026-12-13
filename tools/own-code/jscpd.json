@@ -1,6 +1,6 @@
 {
-  "format": ["typescript", "tsx"],
-  "ignore": ["**/node_modules/**", "**/.repos/**", "**/*.d.ts", "tools/oxlint/anti-slop/**"],
+  "format": ["typescript", "tsx", "javascript", "jsx"],
+  "ignore": ["**/node_modules/**", "**/.repos/**", "tools/oxlint/anti-slop/**"],
   "minTokens": 50,
   "minLines": 5,
   "skipLocal": true,

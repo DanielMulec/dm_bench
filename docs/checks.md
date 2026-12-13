@@ -6,7 +6,9 @@ A ticket's issue number on GitHub is its number plus 23.
 
 ## One command
 
-`pnpm check` runs every check that is on, one after the other, and stops at the first that fails. The same command runs before each commit (the git hook `.githooks/pre-commit`) and on GitHub for every pushed commit (`.github/workflows/check.yml`).
+`pnpm check` runs every check that is on, one after the other, and stops at the first that fails. The same command runs before each commit (the git hook `.githooks/pre-commit`) and on GitHub for the newest commit of every push (`.github/workflows/check.yml`).
+
+The checks read the files in the folder, and git commits what is staged. So the hook first refuses a commit while the two differ: while a changed file is not staged, or the folder holds a file that git does not know.
 
 | Step                 | What it runs                                    | What it refuses                                                                                                       | Settings                                 |
 | -------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
@@ -17,7 +19,7 @@ A ticket's issue number on GitHub is its number plus 23.
 | `check:lint`         | Oxlint with `tsrs` for the rules that need types | Any report of any rule: every rule is an error and a warning fails too. The six limits and the 18 anti-slop rules are here | `.oxlintrc.json`                         |
 | `check:copies`       | jscpd                                           | Any copied block of 5 lines and 50 tokens or more in `packages/` and `tools/`                                         | `.jscpd.json`                            |
 | `check:unused`       | Knip                                            | Any unused file, export or dependency                                                                                 | `knip.jsonc`                             |
-| `check:borders`      | dependency-cruiser                              | An import across a border, a banned package, a circular import. An import of a type counts                            | `.dependency-cruiser.json`               |
+| `check:borders`      | dependency-cruiser, over the whole repository    | An import across a border, a banned package, a circular import. An import of a type counts                            | `.dependency-cruiser.json`               |
 | `check:tests`        | Vitest                                          | A failing test, a run on a wrong Node, less than 90% of the Host's code covered                                       | `vitest.config.ts`                       |
 | `check:secrets`      | gitleaks                                        | A secret in any commit of the history or in the staged changes                                                        | gitleaks' own rules                      |
 
@@ -65,8 +67,8 @@ The border rules have tests of their own (`tools/borders/borders.test.ts`): each
 | The contract package uses nothing except Zod                                            | Not yet | 2      |                                                                                                                                                   |
 | A test of the Host reaches only the contract, the Host's entry point and the stand-ins  | Not yet | 2      | Ticket 2 writes the rule; the Host it guards comes with ticket 3.                                                                                 |
 | Banned packages: Effect                                                                 | On      | 1      | Rule `no-effect`.                                                                                                                                 |
-| Banned packages: any RPC library                                                        | On      | 1      | Rule `no-rpc-library`: every package with "rpc" in its name, and `comlink` and `jayson`.                                                          |
-| Banned packages: any SQLite library other than Node's own                               | On      | 1      | Rule `only-the-sqlite-built-into-node`: every package with "sqlite" or "libsql" in its name, and the ORMs and query builders it lists.            |
+| Banned packages: any RPC library                                                        | On      | 1      | Rule `no-rpc-library`: every package with "rpc" in its name, and the libraries the rule names. A rule knows a library only by its name; another one is for the review.                                                          |
+| Banned packages: any SQLite library other than Node's own                               | On      | 1      | Rule `only-the-sqlite-built-into-node`: every package with "sqlite" or "libsql" in its name, and the drivers, ORMs and query builders the rule names. Another one is for the review.            |
 | Imports of types count for every border rule                                            | On      | 1      | `tsPreCompilationDeps` in `.dependency-cruiser.json`. Each test of a border rule uses an import of a type.                                        |
 | The Client's state module does not import React                                         | On      | 1      | Rule `client-state-module-imports-no-react`. The state module is `packages/client/src/state/`.                                                    |
 | The Host imports nothing from Electron                                                  | On      | 1      | Rule `host-imports-nothing-from-electron`.                                                                                                        |
@@ -103,14 +105,14 @@ The border rules have tests of their own (`tools/borders/borders.test.ts`): each
 
 ## The one check that runs on GitHub only: `own-code`
 
-ADR 0001 says that no code is taken from T3 Code or Orca. Agents write the Bench's code, and agents read those two repositories as prior art in every ticket, so a copied block is a likely mistake. The job `own-code` in `.github/workflows/check.yml` runs the copy detector over `packages/` and `tools/` together with the sources of both repositories, and fails on any block that our code shares with one of them.
+ADR 0001 says that no code is taken from T3 Code or Orca. Agents write the Bench's code, and agents read those two repositories as prior art in every ticket, so a copied block is a likely mistake. The job `own-code` in `.github/workflows/check.yml` runs the copy detector over our repository together with the sources of both repositories, and fails on any block that our code shares with one of them.
 
 - **Why not before each commit.** The run needs both repositories on the machine (about 1.1 GB) and about 8 GB of memory. A fresh clone has neither. GitHub's Linux runner has 16 GB; its macOS runner has 7 GB, so this job runs on Linux and every other check on macOS.
-- **A commit that changes no code does not pay for it.** The job's first step compares the commit with `main`. When nothing under `packages/`, `tools/` or `.github/workflows/` changed, and neither `package.json` nor the lockfile, the job ends green in a few seconds.
+- **A branch that changes no code does not pay for it.** The job's first step compares the pushed commit with `main`, so it sees everything the branch changes. When nothing under `packages/`, `tools/` or `.github/workflows/` changed, and neither `package.json` nor the lockfile, the job ends green in a few seconds.
 - **The pin.** `tools/own-code/reference-pins.json` names one commit of each repository: the commit that the clones in `~/Projekte/dm_bench-reference/` have, because those are the files agents read. Whoever pulls those clones moves the pin in the same change.
 - **By hand on the Mac.** `pnpm check:own-code` runs the same comparison against `~/Projekte/dm_bench-reference/`. It says so when a clone is at another commit than the pin.
 - **The threshold.** A block counts from 5 lines and 50 tokens, the same as for copies inside our own code and jscpd's standard. A smaller threshold reports lines that any two TypeScript projects share, such as a list of imports.
-- **What it does not see.** A block copied from a version newer than the pin. A copy that was reworded: jscpd compares the code as written. A block under the threshold. A file that does not parse: jscpd finds nothing in it, but such a file fails the type check. Only TypeScript is compared, the `.ts` and `.tsx` files. For these, the review still holds ADR 0001 (`CODING_STANDARDS.md`, "Our own code").
+- **What it does not see.** A block copied from a version newer than the pin. A copy that was reworded: jscpd compares the code as written. A block under the threshold. A file that does not parse: jscpd finds nothing in it, but such a file fails the type check. Only TypeScript and JavaScript files are compared. Inside T3 Code's repository, the folder `.repos/` is left out: it holds copies of other projects, which are not T3 Code's code. For these, the review still holds ADR 0001 (`CODING_STANDARDS.md`, "Our own code").
 - **Its tests.** `tools/own-code/own-code.test.ts` runs the detector against a stand-in for the two repositories: a file of ours that one of them also holds is reported, also when they hold it several times, and a block that only the two of them share is not.
 
 ## What a later ticket has to know

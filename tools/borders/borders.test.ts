@@ -54,10 +54,13 @@ describe("the border around the Claude Code SDK and around Electron", () => {
         'import { query } from "@anthropic-ai/claude-agent-sdk";\nexport const run = query;\n',
       "packages/host/src/sessions/session.ts":
         'import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";\nexport type Stored = SDKMessage;\n',
+      "record.ts":
+        'import type { Options } from "@anthropic-ai/claude-agent-sdk";\nexport type Used = Options;\n',
     });
 
     expect(refusals).toStrictEqual([
       "only-the-harness-module-imports-the-claude-code-sdk: packages/host/src/sessions/session.ts -> node_modules/@anthropic-ai/claude-agent-sdk/index.js",
+      "only-the-harness-module-imports-the-claude-code-sdk: record.ts -> node_modules/@anthropic-ai/claude-agent-sdk/index.js",
     ]);
   });
 
@@ -119,13 +122,15 @@ describe("the bans on RPC libraries and on other SQLite libraries", () => {
         'import type { ORPCError } from "@orpc/client";\nexport type Failure = ORPCError;\n',
       "packages/contract/src/rpc.ts": "export const kinds = 5;\n",
       "packages/host/src/index.ts":
-        'import { initTRPC } from "@trpc/server";\nimport { kinds } from "@dm-bench/contract/src/rpc.ts";\nimport { JSONRPCServer } from "json-rpc-2.0";\nexport const used = [initTRPC, JSONRPCServer, kinds];\n',
+        'import { initTRPC } from "@trpc/server";\nimport { kinds } from "@dm-bench/contract/src/rpc.ts";\nimport { JSONRPCServer } from "json-rpc-2.0";\nimport { connect } from "socket.io-rpc";\nimport { newWebSocketRpcSession } from "capnweb";\nexport const used = [initTRPC, JSONRPCServer, connect, kinds, newWebSocketRpcSession];\n',
     });
 
     expect(refusals).toStrictEqual([
       "no-rpc-library: packages/client/src/index.ts -> @orpc/client",
+      "no-rpc-library: packages/host/src/index.ts -> capnweb",
       "no-rpc-library: packages/host/src/index.ts -> json-rpc-2.0",
       "no-rpc-library: packages/host/src/index.ts -> node_modules/@trpc/server/index.js",
+      "no-rpc-library: packages/host/src/index.ts -> socket.io-rpc",
     ]);
   });
 
@@ -134,11 +139,13 @@ describe("the bans on RPC libraries and on other SQLite libraries", () => {
 
     const refusals = await refusalsIn({
       "packages/host/src/store/database.ts":
-        'import Database from "better-sqlite3";\nimport { DatabaseSync } from "node:sqlite";\nimport type { Client } from "@libsql/client";\nimport type { Kysely } from "kysely";\nexport const used = [Database, DatabaseSync];\nexport type Others = Client | Kysely<object>;\n',
+        'import Database from "better-sqlite3";\nimport { DatabaseSync } from "node:sqlite";\nimport type { Client } from "@libsql/client";\nimport type { Kysely } from "kysely";\nimport type { Driver } from "expo.sqlite";\nimport type { SQLiteFS } from "absurd-sql";\nexport const used = [Database, DatabaseSync];\nexport type Others = Client | Driver | Kysely<object> | SQLiteFS;\n',
     });
 
     expect(refusals).toStrictEqual([
       "only-the-sqlite-built-into-node: packages/host/src/store/database.ts -> @libsql/client",
+      "only-the-sqlite-built-into-node: packages/host/src/store/database.ts -> absurd-sql",
+      "only-the-sqlite-built-into-node: packages/host/src/store/database.ts -> expo.sqlite",
       "only-the-sqlite-built-into-node: packages/host/src/store/database.ts -> kysely",
       "only-the-sqlite-built-into-node: packages/host/src/store/database.ts -> node_modules/better-sqlite3/index.js",
     ]);

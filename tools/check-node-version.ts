@@ -1,4 +1,4 @@
-import { checkRunningNode } from "./node-version.ts";
+import { checkRunningNode } from "./running-node.ts";
 import { stderr } from "node:process";
 
 const verdict = await checkRunningNode();

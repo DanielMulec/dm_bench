@@ -1,4 +1,15 @@
 #!/bin/sh
 # Runs every check before a commit (CODING_STANDARDS.md, "Enforced by tooling").
 # `pnpm install` points git at this folder: it sets core.hooksPath to .githooks.
+
+# The checks read the files in the folder, and git commits what is staged. When the two differ,
+# the checks would pass or fail for something that is not this commit. So the commit is refused
+# until every change in the folder is staged, stashed or removed.
+if ! git diff --quiet || [ -n "$(git ls-files --others --exclude-standard)" ]; then
+  echo "The checks read the files in this folder, and they differ from what is staged." >&2
+  echo "Stage, stash or remove these first:" >&2
+  git status --short >&2
+  exit 1
+fi
+
 exec pnpm check

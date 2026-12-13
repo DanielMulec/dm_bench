@@ -1,5 +1,7 @@
-# Runs the one command that runs every check, on every pushed commit of every branch.
+# Runs the one command that runs every check, on the newest commit of every push to every branch.
 # It follows the README's steps for a fresh clone, so each run also shows that they still work.
+# No run is cancelled when a newer commit arrives: main accepts a commit only with its own green
+# checks, so each pushed commit keeps its run.
 name: check
 
 on:
@@ -7,10 +9,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   check:
