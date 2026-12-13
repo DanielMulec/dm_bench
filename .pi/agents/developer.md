@@ -18,7 +18,7 @@ Read the ticket, the passages of the spec it names, and the lead's plan. Then an
 
 ## Build
 
-Build the ticket test-first with the `tdd` skill, at the agreed seams. Code that fails a check is fixed until it passes. When no code can satisfy a rule of `CODING_STANDARDS.md`, stop on that point and bring the lead the request that the standard describes: the concrete code, the version that satisfies the check, and why that version is worse.
+Build the ticket test-first with the `tdd` skill, at the agreed seams. Code that fails a check is fixed until it passes. When no code can satisfy a rule of `CODING_STANDARDS.md`, write the request into the ticket's file of requests (`docs/agents/building-a-ticket.md`, "Requests to Daniel") and go on with work that does not depend on it.
 
 ## Review
 

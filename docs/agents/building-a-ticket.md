@@ -12,6 +12,11 @@ A ticket is built by a tandem: a **lead** and a **developer**. The lead is the s
 - **The developer has its work reviewed.** When the code is written, the developer runs the `code-review` skill. Both of its reviewers run on `openai/gpt-6.2-sol:medium`, every time. The developer fixes what they find, or says why it leaves a finding as it is.
 - **The lead reads** the finished work and the review's findings, and reports to Daniel.
 
+## Requests to Daniel
+
+- **One file for a ticket's requests.** The developer writes every request the ticket needs into one file, `/tmp/t<issue number>/requests-to-daniel.md`, numbered through. Each has the form of `CODING_STANDARDS.md`, "Asking for a loosening", and its recommendation. The developer goes on with the work that does not depend on the answers.
+- **The lead checks the file and sends it to Daniel in full, in one message.** He answers "yes to all" or names numbers. Each answer goes into `docs/rule-decisions.md`, with his words and the date, before the setting changes.
+
 ## Into `main`
 
 - **A ticket is built on its own branch.**

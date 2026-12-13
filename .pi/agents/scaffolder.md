@@ -14,7 +14,7 @@ You do the lead's scaffolding for a DM Bench ticket. The lead is the session tha
 
 ## Build
 
-Work on the ticket's branch, in the folder you were started in, and commit often: a commit is your checkpoint. Build behaviour test-first with the `tdd` skill. Fix the code until a check passes. When no code can satisfy a rule of `CODING_STANDARDS.md`, do not switch anything off: bring the lead the request the standard describes, through `contact_supervisor` with `need_decision`, one request per message: the concrete code, the version that satisfies the check, and why that version is worse. Go on with work that does not depend on the answer.
+Work on the ticket's branch, in the folder you were started in, and commit often: a commit is your checkpoint. Build behaviour test-first with the `tdd` skill. Fix the code until a check passes. When no code can satisfy a rule of `CODING_STANDARDS.md`, write the request into the ticket's file of requests (`docs/agents/building-a-ticket.md`, "Requests to Daniel") and go on with work that does not depend on it.
 
 ## Children
 
