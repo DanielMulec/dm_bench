@@ -257,11 +257,11 @@ The stories are those of the spec, issue 1 on GitHub ("Milestone 1 - Claude Code
 
 - [ ] **66.** As Daniel, I want nothing in Milestone 1 to block the rest of the vision, so that later milestones add to this base instead of replacing it.
   - Tickets: 2, 3, 36.
-  - Evidence: none yet.
+  - Evidence, ticket 2: on 13 December 2026 the contract was built so that later steps add to it. Every message about a Session names it. A prompt is a list of content blocks, of which `text` is the first kind. The answer to a permission request is an object with the field `decision`. A Client is brought up to date in parts that stay at or below any size limit from 4,096 bytes up; a test generates Sessions and limits and checks every message (`packages/contract/test/parts.test.ts`). The contract imports nothing except Zod, and a border rule holds that (`pnpm check:borders`, rule `the-contract-uses-nothing-except-zod`). Open: the Host that speaks it (ticket 3) and the check at the end of the milestone (ticket 36).
 
 - [ ] **67.** As Daniel, I want the desktop window to be only one Client of the Host, so that the phone can become a second Client in a later milestone.
   - Tickets: 2, 3.
-  - Evidence: none yet.
+  - Evidence, ticket 2: on 13 December 2026 a Client that is not the window spoke the contract over a real WebSocket: the test Client, against a scripted peer that reads with the Host's own reader (`packages/host/test/test-client/`, run with `pnpm check:tests`). It sends requests and gets the one response with each id, attaches to a Session at any time, and ends with the same view as a Client that was there from the start (`sessions.test.ts`). An invalid message is refused on each side. Open: a Host on the other end, which comes with ticket 3.
 
 - [ ] **68.** As Daniel, I want what is specific to Claude Code separated from what holds for every Harness, each part with one job and a clear border, so that adding a second Harness later starts from a few known places instead of a search through the whole Bench.
   - Ticket: 4.
