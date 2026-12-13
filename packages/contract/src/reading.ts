@@ -1,7 +1,7 @@
-import type { ClientMessage, HostMessage, Response } from "./messages.ts";
-import type { Failure, Result } from "./failure.ts";
-import type { FailureCode, MethodName, Value } from "./methods.ts";
-import { clientMessageSchema, hostMessageSchema } from "./messages.ts";
+import type { AttachFailureCode, ClientMessage, HostMessage, Response } from "./messages.ts";
+import type { Failure, ProtocolFailureCode, Result } from "./failure.ts";
+import type { FailureCode, MethodName, Params, Value } from "./methods.ts";
+import { attachFailureCodes, clientMessageSchema, hostMessageSchema } from "./messages.ts";
 import { largestFailureMessageLength, protocolFailureCodes } from "./failure.ts";
 import { idSchema } from "./ids.ts";
 import { methods } from "./methods.ts";
@@ -12,6 +12,13 @@ import { z } from "zod";
 interface Refusal {
   readonly failure: Failure<"invalidMessage">;
   readonly id?: string;
+}
+
+interface Request<Method extends MethodName> {
+  readonly id: string;
+  readonly kind: "request";
+  readonly method: Method;
+  readonly params: Params<Method>;
 }
 
 type Reading<Message> =
@@ -71,11 +78,8 @@ type MethodsByName = {
 
 const methodsByName: MethodsByName = methods;
 
-const isFailureCodeOf = <Method extends MethodName>(
-  method: Method,
-  code: string,
-): code is FailureCode<Method> =>
-  [...methodsByName[method].failures, ...protocolFailureCodes].some((known) => known === code);
+const isOneOf = <Code extends string>(codes: readonly Code[], code: string): code is Code =>
+  codes.some((known) => known === code);
 
 /* The second step of reading a response, on the side that sent the request: its value, or its
    failure's code, must be the ones the request's method declares. */
@@ -86,7 +90,7 @@ const readResponseValue = <Method extends MethodName>(
   if (!response.ok) {
     const { code, message } = response.failure;
 
-    return isFailureCodeOf(method, code)
+    return isOneOf([...methodsByName[method].failures, ...protocolFailureCodes], code)
       ? { failure: { code, message }, ok: false }
       : { ...refusalFor(`The method ${method} has no failure ${code}.`), ok: false };
   }
@@ -98,13 +102,42 @@ const readResponseValue = <Method extends MethodName>(
     : { ...refusalFor(z.prettifyError(value.error)), ok: false };
 };
 
+/* An attach is answered by snapshot parts, or by one response with a failure. Its code must be
+   one an attach can fail with. */
+const readAttachFailure = (
+  response: Response,
+): Failure<AttachFailureCode | ProtocolFailureCode> => {
+  if (response.ok) {
+    return refusalFor("An attach is answered by a snapshot, not by a value.").failure;
+  }
+
+  const { code, message } = response.failure;
+
+  return isOneOf([...attachFailureCodes, ...protocolFailureCodes], code)
+    ? { code, message }
+    : refusalFor(`An attach has no failure ${code}.`).failure;
+};
+
 // The text of a message, as one frame holds it.
 const writeMessage = (message: ClientMessage | HostMessage): string => JSON.stringify(message);
+
+/* The text of a request for one method. The compiler checks its params against that method,
+   which it cannot do for a request whose method is only known as any of them. */
+const writeRequest = <Method extends MethodName>(request: Request<Method>): string =>
+  JSON.stringify(request);
 
 // The Host's answer to a message it refused.
 const writeRefusal = (refusal: Refusal): string =>
   writeMessage({ ...refusal, kind: "response", ok: false });
 
-export { readClientMessage, readHostMessage, readResponseValue, writeMessage, writeRefusal };
+export {
+  readAttachFailure,
+  readClientMessage,
+  readHostMessage,
+  readResponseValue,
+  writeMessage,
+  writeRefusal,
+  writeRequest,
+};
 
 export type { Reading, Refusal };

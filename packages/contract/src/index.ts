@@ -7,14 +7,31 @@ export type { Failure, ProtocolFailureCode, Result } from "./failure.ts";
 
 export type { FailureCode, MethodName, Params, Value } from "./methods.ts";
 
-export type { ClientMessage, HostMessage, Response } from "./messages.ts";
+export type {
+  AttachFailureCode,
+  ClientMessage,
+  Event,
+  HostMessage,
+  Response,
+  Snapshot,
+} from "./messages.ts";
 
 export {
+  readAttachFailure,
   readClientMessage,
   readHostMessage,
   readResponseValue,
   writeMessage,
   writeRefusal,
+  writeRequest,
 } from "./reading.ts";
 
 export type { Reading, Refusal } from "./reading.ts";
+
+export { followSession, takeEvent, takeSnapshotPart, viewOf } from "./session-view.ts";
+
+export type { Following, SessionView } from "./session-view.ts";
+
+export type { Item, Slice } from "./items.ts";
+
+export type { SessionState } from "./session-state.ts";

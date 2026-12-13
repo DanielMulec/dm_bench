@@ -1,0 +1,192 @@
+import type { Event, Item, Slice, Snapshot } from "./index.ts";
+import { describe, expect, it } from "vitest";
+import { followSession, takeEvent, takeSnapshotPart, viewOf } from "./index.ts";
+
+const prompt: Item = {
+  content: [{ text: "Say hello.", type: "text" }],
+  itemId: "item-1",
+  position: 0,
+  type: "prompt",
+};
+
+const answer: Item = { complete: false, itemId: "item-2", position: 1, text: "Hel", type: "text" };
+
+// The sequence number of the last event the snapshots of these tests hold.
+const snapshotSequence = 4;
+
+const firstPartNumber = 1;
+
+const noEvent = 0;
+
+const lastPart = (slices: readonly Slice[]): Snapshot => ({
+  id: "attach-1",
+  kind: "snapshot",
+  last: true,
+  part: firstPartNumber,
+  sequence: snapshotSequence,
+  sessionId: "session-1",
+  slices,
+  state: "running",
+});
+
+// The events after the snapshot, numbered on from its sequence as the Host numbers them.
+const eventsOf = (changes: readonly Event["event"][]): readonly Event[] =>
+  changes.map((event, index) => ({
+    event,
+    kind: "event",
+    sequence: snapshotSequence + firstPartNumber + index,
+    sessionId: "session-1",
+  }));
+
+// Follows a Session through the parts of a snapshot and the given events, as a Client does.
+const viewAfterParts = (
+  parts: readonly Snapshot[],
+  events: readonly Event[],
+): ReturnType<typeof viewOf> => {
+  let following: ReturnType<typeof takeEvent> = { ok: true, value: followSession() };
+
+  for (const part of parts) {
+    following = following.ok ? takeSnapshotPart(following.value, part) : following;
+  }
+
+  for (const event of events) {
+    following = following.ok ? takeEvent(following.value, event) : following;
+  }
+
+  return following.ok ? viewOf(following.value) : following;
+};
+
+const viewAfter = (snapshot: Snapshot, events: readonly Event[]): ReturnType<typeof viewOf> =>
+  viewAfterParts([snapshot], events);
+
+const refused = { failure: { code: "invalidMessage" }, ok: false };
+
+const ready: Event["event"] = { state: "ready", type: "stateChanged" };
+
+describe("following a Session", () => {
+  it("show the items of a snapshot in the order of their position, whatever order they came in", () => {
+    expect.hasAssertions();
+
+    const view = viewAfter(lastPart([{ item: answer }, { item: prompt }]), []);
+
+    expect(view).toStrictEqual({
+      ok: true,
+      value: { items: [prompt, answer], sequence: snapshotSequence, state: "running" },
+    });
+  });
+
+  it("change the state, replace an item under its id and append streamed text", () => {
+    expect.hasAssertions();
+
+    const answered: Item = { ...answer, complete: true, text: "Hello." };
+
+    const events = eventsOf([
+      { itemId: "item-2", text: "lo", type: "textAppended" },
+      { slice: { item: answered }, type: "itemPut" },
+      ready,
+    ]);
+
+    const view = viewAfter(lastPart([{ item: prompt }, { item: answer }]), events);
+
+    expect(view).toMatchObject({ ok: true, value: { items: [prompt, answered], state: "ready" } });
+  });
+
+  it("refuse an event that leaves a gap after the snapshot, and one that repeats a number", () => {
+    expect.hasAssertions();
+
+    const events = eventsOf([ready, ready]);
+    const first = events.slice(noEvent, firstPartNumber);
+
+    const gap = viewAfter(lastPart([]), events.slice(firstPartNumber));
+    const repeat = viewAfter(lastPart([]), [...first, ...first]);
+
+    expect([gap, repeat]).toMatchObject([refused, refused]);
+  });
+
+  it("refuse streamed text for an item that is not a text", () => {
+    expect.hasAssertions();
+
+    const events = eventsOf([{ itemId: "item-1", text: "more", type: "textAppended" }]);
+
+    expect(viewAfter(lastPart([{ item: prompt }]), events)).toMatchObject(refused);
+  });
+});
+
+const answerText = JSON.stringify(answer);
+
+const middle = answerText.indexOf("Hel");
+
+const firstPortion = {
+  itemId: "item-2",
+  last: false,
+  portion: 1,
+  text: answerText.slice(noEvent, middle),
+};
+
+const lastPortion = { itemId: "item-2", last: true, portion: 2, text: answerText.slice(middle) };
+
+describe("an item in portions", () => {
+  it("join the portions of one item that came as consecutive events", () => {
+    expect.hasAssertions();
+
+    const events = eventsOf([
+      { slice: firstPortion, type: "itemPut" },
+      { slice: lastPortion, type: "itemPut" },
+    ]);
+
+    expect(viewAfter(lastPart([]), events)).toMatchObject({ ok: true, value: { items: [answer] } });
+  });
+
+  it("refuse another event of the Session between two portions of one item", () => {
+    expect.hasAssertions();
+
+    const events = eventsOf([
+      { slice: firstPortion, type: "itemPut" },
+      ready,
+      { slice: lastPortion, type: "itemPut" },
+    ]);
+
+    expect(viewAfter(lastPart([]), events)).toMatchObject(refused);
+  });
+
+  it("refuse a portion that does not continue the one before", () => {
+    expect.hasAssertions();
+
+    const events = eventsOf([{ slice: lastPortion, type: "itemPut" }]);
+
+    expect(viewAfter(lastPart([]), events)).toMatchObject(refused);
+  });
+});
+
+describe("a snapshot in parts", () => {
+  const firstPart: Snapshot = {
+    id: "attach-1",
+    kind: "snapshot",
+    last: false,
+    part: firstPartNumber,
+    sessionId: "session-1",
+    slices: [{ item: prompt }, firstPortion],
+  };
+
+  const secondPart = { ...lastPart([lastPortion]), part: firstPartNumber + firstPartNumber };
+
+  it("join the portions of an item across the parts of a snapshot", () => {
+    expect.hasAssertions();
+
+    const view = viewAfterParts([firstPart, secondPart], []);
+
+    expect(view).toMatchObject({ ok: true, value: { items: [prompt, answer] } });
+  });
+
+  it("refuse a snapshot that ends between the portions of an item", () => {
+    expect.hasAssertions();
+
+    expect(takeSnapshotPart(followSession(), lastPart([firstPortion]))).toMatchObject(refused);
+  });
+
+  it("refuse a snapshot part that does not follow the part before it", () => {
+    expect.hasAssertions();
+
+    expect(takeSnapshotPart(followSession(), secondPart)).toMatchObject(refused);
+  });
+});

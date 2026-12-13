@@ -1,29 +1,7 @@
 import type { RequestResult, TestClient } from "./test-client.ts";
-import type { Script, ScriptedPeer } from "./scripted-peer.ts";
 import { describe, expect, it } from "vitest";
-import { connectTestClient } from "./test-client.ts";
-import { startScriptedPeer } from "./scripted-peer.ts";
-
-/* Connects a test Client to a scripted peer, lets the test act, and closes both afterwards. The
-   test Client's close fails when the peer sent something it refused and the test did not take. */
-const talkTo = async <Seen>(
-  script: Script,
-  act: (client: TestClient, peer: ScriptedPeer) => Promise<Seen>,
-): Promise<Seen> => {
-  const peer = await startScriptedPeer(script);
-
-  try {
-    const client = await connectTestClient(peer.url);
-
-    try {
-      return await act(client, peer);
-    } finally {
-      await client.close();
-    }
-  } finally {
-    await peer.stop();
-  }
-};
+import type { Script } from "./scripted-peer.ts";
+import { talkTo } from "./talk-to.ts";
 
 // The fields of a response besides its id and its kind, as a test writes them, valid or not.
 interface Answer {

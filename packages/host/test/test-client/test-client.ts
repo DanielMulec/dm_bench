@@ -1,13 +1,31 @@
-import type { Arrival, OwnerlessRefusal } from "./inbox.ts";
-import type { FailureCode, MethodName, Params, Response, Result, Value } from "@dm-bench/contract";
-import { createInbox, noOwner } from "./inbox.ts";
+import type { Arrival, Listener, OwnerlessRefusal } from "./inbox.ts";
+import type {
+  FailureCode,
+  MethodName,
+  Params,
+  Response,
+  Result,
+  SessionView,
+  Value,
+} from "@dm-bench/contract";
+import { Inbox, noOwner } from "./inbox.ts";
 import { on, once } from "node:events";
-import { readClientMessage, readResponseValue, writeMessage } from "@dm-bench/contract";
+import {
+  readClientMessage,
+  readResponseValue,
+  writeMessage,
+  writeRequest,
+} from "@dm-bench/contract";
+import type { AttachResult } from "./sessions.ts";
+import type { Heard } from "./hearing.ts";
+import { Sessions } from "./sessions.ts";
+import { hear } from "./hearing.ts";
 import { z } from "zod";
 
 /* The Client that every test of the Host acts through. It speaks the contract over a real
-   WebSocket, with the WebSocket that Node and the browser both have built in, and checks every
-   message from the Host with the Client's reader from the contract.
+   WebSocket, with the WebSocket that Node and the browser both have built in, checks every
+   message from the Host with the Client's reader from the contract, and follows each Session it
+   attached to with the contract's own code.
 
    A refused message that belongs to one call ends only that call. A refused message that belongs
    to no call fails every call that waits and every call after it, and `close` fails while the
@@ -22,17 +40,6 @@ type RequestResult<Method extends MethodName> = Result<
   ClientFailureCode | FailureCode<Method>
 >;
 
-interface TestClient {
-  readonly close: () => Promise<void>;
-  readonly request: <Method extends MethodName>(
-    method: Method,
-    params: Params<Method>,
-  ) => Promise<RequestResult<Method>>;
-  // Sends any text as one frame, valid or not, and returns the Host's response to it.
-  readonly sendText: (text: string) => Promise<Response>;
-  readonly takeRefusals: () => readonly OwnerlessRefusal[];
-}
-
 const frameSchema = z.tuple([z.looseObject({ data: z.string() })]);
 
 const resultOf = <Method extends MethodName>(
@@ -40,7 +47,9 @@ const resultOf = <Method extends MethodName>(
   arrival: Arrival,
 ): RequestResult<Method> => {
   if (arrival.arrived === "message") {
-    return readResponseValue(method, arrival.message);
+    return arrival.message.kind === "response"
+      ? readResponseValue(method, arrival.message)
+      : { failure: { code: "invalidMessage", message: "A request got a snapshot." }, ok: false };
   }
 
   if (arrival.arrived === "refusal") {
@@ -53,6 +62,11 @@ const resultOf = <Method extends MethodName>(
   };
 };
 
+const resultHeard = <Method extends MethodName>(
+  method: Method,
+  arrival: Arrival,
+): Heard<RequestResult<Method>> => ({ heard: "value", value: resultOf(method, arrival) });
+
 // The id the Host will find in a text, read the way the Host reads it.
 const readableIdOf = (text: string): string => {
   const reading = readClientMessage(text);
@@ -60,72 +74,166 @@ const readableIdOf = (text: string): string => {
   return (reading.ok ? reading.value.id : reading.refusal.id) ?? noOwner;
 };
 
-const connectTestClient = async (url: string): Promise<TestClient> => {
-  const socket = new WebSocket(url);
-  const inbox = createInbox();
+const responseTo =
+  (text: string) =>
+  (arrival: Arrival): Heard<Response> =>
+    arrival.arrived === "message" && arrival.message.kind === "response"
+      ? { heard: "value", value: arrival.message }
+      : {
+          description: `The Host's answer to this text was no response: ${text}`,
+          heard: "failure",
+        };
 
-  const listen = async (): Promise<void> => {
-    for await (const frame of on(socket, "message", { close: ["close"] })) {
-      const [{ data }] = frameSchema.parse(frame);
+interface TestClient {
+  readonly attach: (sessionId: string) => Promise<AttachResult>;
+  readonly close: () => Promise<void>;
+  readonly request: <Method extends MethodName>(
+    method: Method,
+    params: Params<Method>,
+  ) => Promise<RequestResult<Method>>;
+  // Sends any text as one frame, valid or not, and returns the Host's response to it.
+  readonly sendText: (text: string) => Promise<Response>;
+  readonly takeRefusals: () => readonly OwnerlessRefusal[];
+  readonly view: (sessionId: string) => Result<SessionView, "invalidMessage">;
+  // Waits until the view of a Session the test Client follows meets the condition.
+  readonly waitForView: (
+    sessionId: string,
+    condition: (view: SessionView) => boolean,
+  ) => Promise<SessionView>;
+}
 
-      inbox.deliver(data);
+class WebSocketTestClient implements TestClient {
+  readonly #inbox: Inbox;
+
+  readonly #listening: Promise<void>;
+
+  readonly #sessions = new Sessions();
+
+  readonly #socket: WebSocket;
+
+  public constructor(socket: Readonly<WebSocket>) {
+    this.#socket = socket;
+    this.#inbox = new Inbox((event) => this.#sessions.takeEvent(event));
+    this.#listening = this.#listen();
+  }
+
+  public async attach(sessionId: string): Promise<AttachResult> {
+    const id = crypto.randomUUID();
+    const attached = hear(this.#listenFor(id), this.#sessions.attaching(sessionId));
+
+    this.#socket.send(writeMessage({ id, kind: "attach", sessionId }));
+
+    const result = await attached;
+
+    return result;
+  }
+
+  public async close(): Promise<void> {
+    try {
+      await this.#settle();
+    } finally {
+      this.#socket.close();
+      await this.#listening;
     }
 
-    inbox.close();
-  };
+    this.#inbox.failOnUntakenRefusals();
+  }
+
+  public async request<Method extends MethodName>(
+    method: Method,
+    params: Params<Method>,
+  ): Promise<RequestResult<Method>> {
+    const id = crypto.randomUUID();
+    const answered = hear(this.#listenFor(id), (arrival) => resultHeard(method, arrival));
+
+    this.#socket.send(writeRequest({ id, kind: "request", method, params }));
+
+    const result = await answered;
+
+    return result;
+  }
+
+  public async sendText(text: string): Promise<Response> {
+    const answer = hear(this.#listenFor(readableIdOf(text)), responseTo(text));
+
+    this.#socket.send(text);
+
+    const response = await answer;
+
+    return response;
+  }
+
+  public takeRefusals(): readonly OwnerlessRefusal[] {
+    return this.#inbox.takeRefusals();
+  }
+
+  public view(sessionId: string): Result<SessionView, "invalidMessage"> {
+    return this.#sessions.view(sessionId);
+  }
+
+  public async waitForView(
+    sessionId: string,
+    condition: (view: SessionView) => boolean,
+  ): Promise<SessionView> {
+    const meetsCondition = (): Heard<SessionView> => {
+      const now = this.view(sessionId);
+
+      return now.ok && condition(now.value)
+        ? { heard: "value", value: now.value }
+        : { heard: "nothing yet" };
+    };
+
+    const view = await hear(
+      (listener) => {
+        this.#inbox.failOnUntakenRefusals();
+
+        if (listener({ arrived: "event" }) === "more") {
+          this.#inbox.listenToEvents(listener);
+        }
+      },
+      (arrival) =>
+        arrival.arrived === "closed"
+          ? { description: "The connection closed before the view met it.", heard: "failure" }
+          : meetsCondition(),
+    );
+
+    return view;
+  }
+
+  async #listen(): Promise<void> {
+    for await (const frame of on(this.#socket, "message", { close: ["close"] })) {
+      const [{ data }] = frameSchema.parse(frame);
+
+      this.#inbox.deliver(data);
+    }
+
+    this.#inbox.close();
+  }
+
+  #listenFor(owner: string): (listener: Listener) => void {
+    return (listener) => {
+      this.#inbox.listenFor(owner, listener);
+    };
+  }
 
   /* Waits until every frame the Host sent so far has arrived. The Host answers a message it
      refuses by its id and keeps its order, so when the answer to a message of an unknown kind
      comes, nothing sent before it is still on the way. */
-  const settle = async (): Promise<void> => {
+  async #settle(): Promise<void> {
     const id = crypto.randomUUID();
-    const answer = inbox.wait(id);
+    const settled = hear(this.#listenFor(id), () => ({ heard: "value", value: id }));
 
-    socket.send(JSON.stringify({ id, kind: "settle" }));
-    await answer;
-  };
+    this.#socket.send(JSON.stringify({ id, kind: "settle" }));
+    await settled;
+  }
+}
+
+const connectTestClient = async (url: string): Promise<TestClient> => {
+  const socket = new WebSocket(url);
 
   await once(socket, "open");
 
-  const listening = listen();
-
-  return {
-    close: async (): Promise<void> => {
-      try {
-        await settle();
-      } finally {
-        socket.close();
-        await listening;
-      }
-
-      inbox.failOnUntakenRefusals();
-    },
-    request: async <Method extends MethodName>(
-      method: Method,
-      params: Params<Method>,
-    ): Promise<RequestResult<Method>> => {
-      const id = crypto.randomUUID();
-      const arrival = inbox.wait(id);
-
-      socket.send(writeMessage({ id, kind: "request", method, params }));
-
-      return resultOf(method, await arrival);
-    },
-    sendText: async (text: string): Promise<Response> => {
-      const arrival = inbox.wait(readableIdOf(text));
-
-      socket.send(text);
-
-      const answer = await arrival;
-
-      if (answer.arrived !== "message") {
-        throw new Error(`The Host's answer to this text did not arrive as a message: ${text}`);
-      }
-
-      return answer.message;
-    },
-    takeRefusals: inbox.takeRefusals,
-  };
+  return new WebSocketTestClient(socket);
 };
 
 export { connectTestClient };
