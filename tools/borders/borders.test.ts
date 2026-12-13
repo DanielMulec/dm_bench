@@ -109,6 +109,7 @@ describe("the border around React, and the ban on Effect", () => {
     expect(refusals).toStrictEqual([
       "no-effect: packages/contract/src/index.ts -> node_modules/effect/index.js",
       "no-effect: packages/host/src/index.ts -> @effect/schema",
+      "the-contract-uses-nothing-except-zod: packages/contract/src/index.ts -> node_modules/effect/index.js",
     ]);
   });
 });
@@ -165,6 +166,56 @@ describe("the ban on circular imports", () => {
 
     expect(refusals).toStrictEqual([
       "no-circular-imports: packages/contract/src/request.ts -> packages/contract/src/response.ts",
+    ]);
+  });
+});
+
+describe("the border around the contract", () => {
+  it("refuse a contract file that imports anything but Zod, also an import of a type", async () => {
+    expect.hasAssertions();
+
+    const refusals = await refusalsIn({
+      "packages/client/src/index.ts": "export interface Sidebar { readonly width: number }\n",
+      "packages/contract/src/index.ts":
+        'import { z } from "zod";\nimport type { ZodMiniType } from "zod/mini";\nimport { readFile } from "node:fs/promises";\nimport type { RawData } from "ws";\nimport type { Sidebar } from "../../client/src/index.ts";\nimport { kinds } from "./kinds.ts";\nexport const used = [z, readFile, kinds];\nexport type Seen = RawData | Sidebar | ZodMiniType;\n',
+      "packages/contract/src/kinds.test.ts":
+        'import { expect, it } from "vitest";\nimport fc from "fast-check";\nimport { kinds } from "./kinds.ts";\nit("counts", () => { expect(kinds).toBe(5); fc.assert(fc.property(fc.nat(), () => true)); });\n',
+      "packages/contract/src/kinds.ts": "export const kinds = 5;\n",
+    });
+
+    expect(refusals).toStrictEqual([
+      "the-contract-uses-nothing-except-zod: packages/contract/src/index.ts -> fs/promises",
+      "the-contract-uses-nothing-except-zod: packages/contract/src/index.ts -> packages/client/src/index.ts",
+      "the-contract-uses-nothing-except-zod: packages/contract/src/index.ts -> ws",
+    ]);
+  });
+});
+
+describe("the border around the Host's tests", () => {
+  it("refuse a test of the Host that reaches past the contract, the entry point and the stand-ins", async () => {
+    expect.hasAssertions();
+
+    const refusals = await refusalsIn({
+      "packages/contract/src/index.ts": "export interface Prompt { readonly text: string }\n",
+      "packages/host/src/index.ts": "export interface Harness { readonly name: string }\n",
+      "packages/host/src/sessions/session.ts": "export interface Session { readonly id: string }\n",
+      "packages/host/src/store/rows.test.ts":
+        'import { rows } from "./rows.ts";\nexport const seen = rows;\n',
+      "packages/host/src/store/rows.ts": "export const rows = 0;\n",
+      "packages/host/test/sessions.test.ts":
+        'import type { Harness } from "@dm-bench/host";\nimport type { Prompt } from "@dm-bench/contract";\nimport { standIn } from "./stand-ins/harness.ts";\nimport { session } from "../src/sessions/session.ts";\nimport { runCommand } from "../../../tools/run-command.ts";\nimport { expect } from "vitest";\nexport const used = [standIn, session, runCommand, expect];\nexport type Seen = Harness | Prompt;\n',
+      "packages/host/test/stand-ins/harness.ts":
+        'import type { Harness } from "../../src/index.ts";\nexport const standIn: Harness = { name: "stand-in" };\n',
+      "packages/host/test/test-client/view.ts":
+        'import type { Session } from "../../src/sessions/session.ts";\nexport type Viewed = Session;\n',
+      "tools/run-command.ts": "export const runCommand = (): void => {};\n",
+    });
+
+    expect(refusals).toStrictEqual([
+      "a-host-test-reaches-only-the-contract-the-entry-point-and-the-stand-ins: packages/host/src/store/rows.test.ts -> packages/host/src/store/rows.ts",
+      "a-host-test-reaches-only-the-contract-the-entry-point-and-the-stand-ins: packages/host/test/sessions.test.ts -> packages/host/src/sessions/session.ts",
+      "a-host-test-reaches-only-the-contract-the-entry-point-and-the-stand-ins: packages/host/test/sessions.test.ts -> tools/run-command.ts",
+      "a-host-test-reaches-only-the-contract-the-entry-point-and-the-stand-ins: packages/host/test/test-client/view.ts -> packages/host/src/sessions/session.ts",
     ]);
   });
 });

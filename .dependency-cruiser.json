@@ -57,6 +57,30 @@
       }
     },
     {
+      "name": "the-contract-uses-nothing-except-zod",
+      "comment": "The contract runs in the Host, in the window and later on the phone, so it carries nothing with it but Zod (spec, the note of 13 December 2026 on issue 1). A file of the contract imports only other files of the contract, and Zod. Every other package, every Node module and every file of the Host, the Client or the tools is refused. The contract's own tests may use their test tools.",
+      "severity": "error",
+      "from": {
+        "path": "^packages/contract/",
+        "pathNot": "\\.test\\.ts$"
+      },
+      "to": {
+        "pathNot": ["^packages/contract/", "(^|node_modules/)zod(/|$)"]
+      }
+    },
+    {
+      "name": "a-host-test-reaches-only-the-contract-the-entry-point-and-the-stand-ins",
+      "comment": "A test of the Host acts as a Client or as the stand-in for Claude Code, and does not reach into the Host's internals (CODING_STANDARDS.md, 'From the outside'). The test side of the Host is every file under packages/host/test/ (the tests, the test Client, the stand-ins) and every test file anywhere under packages/host/. Of our own code it reaches only the contract, the Host's entry point packages/host/src/index.ts, and the test side itself. A new seam for tests is a request to Daniel.",
+      "severity": "error",
+      "from": {
+        "path": ["^packages/host/test/", "^packages/host/.+\\.test\\.ts$"]
+      },
+      "to": {
+        "path": "^(packages|tools)/",
+        "pathNot": ["^packages/contract/", "^packages/host/src/index\\.ts$", "^packages/host/test/"]
+      }
+    },
+    {
       "name": "no-effect",
       "comment": "The Host and the contract are written in plain TypeScript, without Effect (ADR 0009). The Bench uses Effect nowhere.",
       "severity": "error",
