@@ -25,3 +25,4 @@ A ticket is built by a tandem: a **lead** and a **developer**. The lead is the s
 3. Where there is nothing to click: the output of the checks, or a screenshot.
 4. What changed where: every changed file with one line on what changed in it, grouped by package, and the commits, so that Daniel can open them in VS Code.
 5. What the review found and what was done about it, and where lead and developer disagreed.
+6. Which stories the ticket delivered. Each goes into the milestone's checklist in the repo, with its evidence.
