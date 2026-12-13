@@ -25,7 +25,9 @@ interface OpenRun {
 }
 
 /* Either the snapshot is still being assembled, or the view is complete and follows events.
-   `run` holds the portions of the item that is arriving in portions. */
+   While it is assembled, `items` holds the items in the order they arrived; they are put in the
+   order of their positions once, when the last part has come. `run` holds the portions of the
+   item that is arriving in portions. */
 type Following =
   | {
       readonly items: readonly Item[];
@@ -37,8 +39,9 @@ type Following =
 
 type Step<Value> = Result<Value, "invalidMessage">;
 
+// What one slice did: the run of portions after it, and the item it completed, if any.
 interface Taken {
-  readonly items: readonly Item[];
+  readonly completed: readonly Item[];
   readonly run: OpenRun;
 }
 
@@ -55,11 +58,28 @@ const noRun: OpenRun = { itemId: "", portion: nothingOpen, text: "" };
 
 const nextAfter = (number: number): number => number + oneMore;
 
-// Puts an item in its place by position, or in the place of the item with its id.
-const put = (items: readonly Item[], item: Item): readonly Item[] =>
-  [...items.filter(({ itemId }) => itemId !== item.itemId), item].toSorted(
-    (first, second) => first.position - second.position,
-  );
+const byPosition = (first: Item, second: Item): number => first.position - second.position;
+
+/* Puts an item under its id while the view follows events. An item that keeps its place, or
+   that comes after the last one, costs no sort: that is every piece of a streaming answer and
+   almost every new item. Any other item puts the list in order again. */
+const put = (items: readonly Item[], item: Item): readonly Item[] => {
+  const index = items.findLastIndex(({ itemId }) => itemId === item.itemId);
+
+  if (index > -oneMore && items[index]?.position === item.position) {
+    return items.with(index, item);
+  }
+
+  const lastPosition = items[items.length - oneMore]?.position ?? -oneMore;
+
+  return index === -oneMore && item.position > lastPosition
+    ? [...items, item]
+    : [...items.filter(({ itemId }) => itemId !== item.itemId), item].toSorted(byPosition);
+};
+
+// The items of a complete snapshot in the order of their positions, a repeated id once, the last.
+const inOrder = (arrived: readonly Item[]): readonly Item[] =>
+  [...new Map(arrived.map((item) => [item.itemId, item])).values()].toSorted(byPosition);
 
 // The item that the joined portions spell, which must be the item they were sent for.
 const joinedItem = (itemId: string, text: string): Step<Item> => {
@@ -79,7 +99,7 @@ const joinedItem = (itemId: string, text: string): Step<Item> => {
 };
 
 const takePortion = (
-  { items, run }: Taken,
+  run: OpenRun,
   { itemId, last, portion, text }: Extract<Slice, { readonly portion: number }>,
 ): Step<Taken> => {
   const continued = run.portion === nothingOpen ? { ...run, itemId } : run;
@@ -89,36 +109,41 @@ const takePortion = (
   }
 
   if (!last) {
-    return { ok: true, value: { items, run: { itemId, portion, text: run.text + text } } };
+    return { ok: true, value: { completed: [], run: { itemId, portion, text: run.text + text } } };
   }
 
   const item = joinedItem(itemId, run.text + text);
 
-  return item.ok ? { ok: true, value: { items: put(items, item.value), run: noRun } } : item;
+  return item.ok ? { ok: true, value: { completed: [item.value], run: noRun } } : item;
 };
 
-const takeSlice = (taken: Taken, slice: Slice): Step<Taken> => {
+const takeSlice = (run: OpenRun, slice: Slice): Step<Taken> => {
   if ("item" in slice) {
-    return taken.run.portion > nothingOpen
+    return run.portion > nothingOpen
       ? refuse(`Item ${slice.item.itemId} came between the portions of another item.`)
-      : { ok: true, value: { items: put(taken.items, slice.item), run: noRun } };
+      : { ok: true, value: { completed: [slice.item], run: noRun } };
   }
 
-  return takePortion(taken, slice);
+  return takePortion(run, slice);
 };
 
-const takeSlices = (taken: Taken, slices: readonly Slice[]): Step<Taken> => {
-  let sofar: Step<Taken> = { ok: true, value: taken };
+// The items one part completes, in the order they arrived, and the run left open after it.
+const takeSlices = (run: OpenRun, slices: readonly Slice[]): Step<Taken> => {
+  const completed: Item[] = [];
+  let open = run;
 
   for (const slice of slices) {
-    if (!sofar.ok) {
-      return sofar;
+    const taken = takeSlice(open, slice);
+
+    if (!taken.ok) {
+      return taken;
     }
 
-    sofar = takeSlice(sofar.value, slice);
+    completed.push(...taken.value.completed);
+    open = taken.value.run;
   }
 
-  return sofar;
+  return { ok: true, value: { completed, run: open } };
 };
 
 // A Client starts to follow a Session when it attaches, before the first part arrives.
@@ -129,49 +154,90 @@ const followSession = (): Following => ({
   run: noRun,
 });
 
+// The view a complete snapshot gives, its items put in order once.
+const finished = (
+  items: readonly Item[],
+  run: OpenRun,
+  { sequence, state }: Extract<Snapshot, { readonly last: true }>,
+): Step<Following> => {
+  if (run.portion > nothingOpen) {
+    return refuse("The snapshot ended between the portions of an item.");
+  }
+
+  return {
+    ok: true,
+    value: { phase: "following", run: noRun, view: { items: inOrder(items), sequence, state } },
+  };
+};
+
 const takeSnapshotPart = (following: Following, snapshot: Snapshot): Step<Following> => {
   if (following.phase !== "assembling" || snapshot.part !== nextAfter(following.part)) {
     return refuse(`Snapshot part ${snapshot.part} does not follow the parts before it.`);
   }
 
-  const taken = takeSlices(following, snapshot.slices);
+  const taken = takeSlices(following.run, snapshot.slices);
 
-  if (!taken.ok || !snapshot.last) {
-    return taken.ok
-      ? { ok: true, value: { ...taken.value, part: snapshot.part, phase: "assembling" } }
-      : taken;
+  if (!taken.ok) {
+    return taken;
   }
 
-  if (taken.value.run.portion > nothingOpen) {
-    return refuse("The snapshot ended between the portions of an item.");
-  }
+  const { completed, run } = taken.value;
+  const items = [...following.items, ...completed];
 
-  const view = { items: taken.value.items, sequence: snapshot.sequence, state: snapshot.state };
-
-  return { ok: true, value: { phase: "following", run: noRun, view } };
+  return snapshot.last
+    ? finished(items, run, snapshot)
+    : { ok: true, value: { items, part: snapshot.part, phase: "assembling", run } };
 };
 
+// A piece of a streaming answer, for a text that still streams.
 const appendText = (
   items: readonly Item[],
   itemId: string,
   text: string,
 ): Step<readonly Item[]> => {
-  const item = items.find((candidate) => candidate.itemId === itemId);
+  const item = items.findLast((candidate) => candidate.itemId === itemId);
 
-  return item?.type === "text"
-    ? { ok: true, value: put(items, { ...item, text: item.text + text }) }
-    : refuse(`There is no text item ${itemId} to append to.`);
+  if (item?.type !== "text") {
+    return refuse(`There is no text item ${itemId} to append to.`);
+  }
+
+  return item.complete
+    ? refuse(`The text of item ${itemId} is complete; nothing more is appended to it.`)
+    : { ok: true, value: put(items, { ...item, text: item.text + text }) };
+};
+
+// The items after an itemPut event: the item it completed put in its place, if any.
+const putSlice = (
+  items: readonly Item[],
+  run: OpenRun,
+  slice: Slice,
+): Step<Taken & { readonly items: readonly Item[] }> => {
+  const taken = takeSlice(run, slice);
+
+  if (!taken.ok) {
+    return taken;
+  }
+
+  const [item] = taken.value.completed;
+
+  return { ok: true, value: { ...taken.value, items: item ? put(items, item) : items } };
 };
 
 const changedView = (
   view: SessionView,
   run: OpenRun,
   change: Event["event"],
-): Step<Taken & { readonly state: SessionState }> => {
+): Step<{
+  readonly items: readonly Item[];
+  readonly run: OpenRun;
+  readonly state: SessionState;
+}> => {
   if (change.type === "itemPut") {
-    const taken = takeSlice({ items: view.items, run }, change.slice);
+    const taken = putSlice(view.items, run, change.slice);
 
-    return taken.ok ? { ok: true, value: { ...taken.value, state: view.state } } : taken;
+    return taken.ok
+      ? { ok: true, value: { items: taken.value.items, run: taken.value.run, state: view.state } }
+      : taken;
   }
 
   if (run.portion > nothingOpen) {

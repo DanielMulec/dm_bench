@@ -2,6 +2,9 @@ import { z } from "zod";
 
 const largestFailureMessageLength = 500;
 
+// A failure's code is one word of a closed list, such as "unknownSession".
+const largestFailureCodeLength = 100;
+
 // Two failures that any request can meet, besides the ones its method names.
 const protocolFailureCodes = ["invalidMessage", "internalError"] as const;
 
@@ -9,7 +12,7 @@ const protocolFailureCodes = ["invalidMessage", "internalError"] as const;
    list is the method's own plus the protocol's two; the reader of a response checks which. */
 const failureSchema = z
   .strictObject({
-    code: z.string().nonempty().max(largestFailureMessageLength),
+    code: z.string().nonempty().max(largestFailureCodeLength),
     message: z.string().max(largestFailureMessageLength),
   })
   .readonly();

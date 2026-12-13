@@ -93,6 +93,26 @@ describe("following a Session", () => {
 
     expect(viewAfter(lastPart([{ item: prompt }]), events)).toMatchObject(refused);
   });
+
+  it("put an item that comes before the last one in its place", () => {
+    expect.hasAssertions();
+
+    const events = eventsOf([{ slice: { item: prompt }, type: "itemPut" }]);
+
+    expect(viewAfter(lastPart([{ item: answer }]), events)).toMatchObject({
+      ok: true,
+      value: { items: [prompt, answer] },
+    });
+  });
+
+  it("refuse streamed text for a text that is complete", () => {
+    expect.hasAssertions();
+
+    const complete: Item = { ...answer, complete: true };
+    const events = eventsOf([{ itemId: "item-2", text: "lo", type: "textAppended" }]);
+
+    expect(viewAfter(lastPart([{ item: complete }]), events)).toMatchObject(refused);
+  });
 });
 
 const answerText = JSON.stringify(answer);
