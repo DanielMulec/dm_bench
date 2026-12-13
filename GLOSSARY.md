@@ -16,6 +16,9 @@ _Avoid_: Chat, chat session, thread
 A coding agent CLI that runs a **Session**, such as Claude Code or Codex.
 _Avoid_: Coding agent, CLI, backend, provider
 
+**Harness session**:
+What a **Harness** itself keeps as one conversation, under an id of its own. A **Session** refers to it.
+
 **Model**:
 The LLM a **Harness** uses in a **Session**.
 
