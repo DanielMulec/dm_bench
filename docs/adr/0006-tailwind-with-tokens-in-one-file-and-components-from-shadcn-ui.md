@@ -23,3 +23,7 @@ T3 Code and Orca both use Tailwind 4 with tokens as CSS custom properties, and b
 - `@pierre/diffs` draws inside a closed-off part of the page that Tailwind's classes do not reach. It reads its colours from custom properties, which can point at our tokens. This is not tested yet.
 
 The research behind this is in `docs/research/client-stack.md`, sections 2 and 3.
+
+## Note, 13 December 2026
+
+Since ADR 0011 the Host sends each Client ready items and not Claude Code's own messages. Where this record says "we map the Host's messages to a view model of our own", read: the view model is built from those items. The decision itself is unchanged.
