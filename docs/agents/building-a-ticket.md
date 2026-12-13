@@ -11,6 +11,13 @@ A ticket is built by a tandem: a **lead** and a **developer**. The lead is the s
 - **The developer has its work reviewed.** When the code is written, the developer runs the `code-review` skill. Both of its reviewers run on `openai/gpt-6.2-sol:medium`, every time. The developer fixes what they find, or says why it leaves a finding as it is.
 - **The lead reads** the finished work and the review's findings, and reports to Daniel.
 
+## Into `main`
+
+- **A ticket is built on its own branch.**
+- **The lead merges it** when every check is green and every finding of the review is settled: fixed, or left as it is with the reason in the report. The report to Daniel follows the merge.
+- **Before the merge, Daniel decides** a disagreement the tandem brings to him, and every request that `AGENTS.md` or `CODING_STANDARDS.md` reserves for him.
+- **Daniel starts each ticket's session.** The lead's work on a ticket ends with the report.
+
 ## The report at the end of a ticket
 
 1. What is new, with a picture, and one thing to try in the Bench.
