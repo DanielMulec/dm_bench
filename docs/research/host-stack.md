@@ -143,6 +143,7 @@ The same `host.ts` ran unchanged under plain Node 26.11.1 and under Electron 45'
 **Recommendation:** the Host is a package with a plain Node entry point (`main.ts`: open the store, start the WebSocket server, report port and token to its parent). It must not import `electron`; dependency-cruiser can enforce that. Electron's main process forks it as a `utilityProcess` and passes port and token to the window. Tests start the same entry point under plain Node. When the later milestone needs a Host that outlives the app, only the launcher changes.
 **Reversibility:** easy, as long as the Host never imports Electron. No ADR now; write one when the background Host arrives.
 **Note (Inferred):** an app started from Finder gets launchd's minimal `PATH`, so `claude` may not be found. T3 does a shell-environment discovery for this (`T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING`). Milestone 1 runs from a terminal, so this matters at the installer milestone.
+**Changed on 13 December 2026:** Daniel starts the Bench from the Dock in Milestone 1, so Milestone 1 solves this (issue 1, story 81 and the decision "Started from the Dock"). Observed that day on his Mac: an app started through the Finder got `PATH=/usr/bin:/bin:/usr/sbin:/sbin` and did not find `claude`; `/bin/zsh -ilc env` from inside it returned the terminal's `PATH` in 39 to 51 ms (10 runs, Low Power Mode off).
 
 ## 6. Repository layout and package manager
 
