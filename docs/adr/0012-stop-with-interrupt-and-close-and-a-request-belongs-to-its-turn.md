@@ -4,13 +4,13 @@ The Host stops a turn with the SDK's `interrupt` and ends a Claude Code process 
 
 Every permission request belongs to the turn that asked for it. When Claude Code withdraws a request, the Host drops it and its card disappears. A request that arrives when no turn is running, or after a stop has begun, is refused at once and is never shown. An answer to a request never sets a Session to running by itself.
 
-Daniel agreed to both rules on 12 December 2026. Claude Code can ask in the moment after a stop. The SDK drops such a request itself only after `close`, so the Host itself must tie each request to its turn. In a test Host from the spike, a request that arrived after a stop was never cancelled. Answering it set the idle Session to running with no turn behind it, and the Session was stuck until the Host restarted. Filling the Host's lifecycle as a table found this defect; the tests and a model checker had missed it.
+Daniel agreed to both rules on 12 December 2026. Claude Code can ask in the moment after a stop. After `interrupt` the SDK does not drop such a request; it does so only after `close` or `return`. So the Host itself must tie each request to its turn. In a test Host from the spike, a request that arrived after a stop was never cancelled. Answering it set the idle Session to running with no turn behind it, and the Session was stuck until the Host restarted. Filling the Host's lifecycle as a table found this defect; the tests and a model checker had missed it.
 
 ## What was measured
 
 A probe ran on Daniel's Mac on 12 December 2026, with Agent SDK 0.3.346 and Claude Code 2.1.346, on Haiku 5.5 and with the Write tool only, in 214 runs.
 
-- A stop that came between Claude Code's tool call and its permission request did not prevent the request: it arrived in 22 of 22 runs with `interrupt` and in 21 of 21 runs with the abort signal. With `close`, or with `return` (what a `break` out of the message loop does), it reached the Host in 0 of 86 runs: the SDK dropped it.
+- A stop that came between Claude Code's tool call and its permission request did not prevent the request: it arrived in 22 of 22 runs with `interrupt` and in 21 of 21 runs with the abort signal. With `close`, or with `return` (what a `break` out of the message loop does), it reached the Host in none of the 24 runs stopped at that same moment, and in 0 of 86 runs over all four moments at which the test stopped: the SDK dropped it.
 - After `interrupt`, the late request arrived 3 to 18 ms after the call. Claude Code then withdrew it: its signal aborted 0 to 2 ms after the request arrived.
 - After an abort, the late request arrived 2 to 17 ms later, and Claude Code never withdrew it. Its signal aborted only 1,988 to 2,000 ms after it arrived. The SDK kept delivering messages for about 2 s, and the process exited about 2.5 s after the abort.
 - No request of an old turn arrived in the next turn (0 of 64 runs). A late answer to the old turn's request changed nothing.

@@ -8,7 +8,7 @@ T3 Code and Orca also translate in the process that owns the sessions. In T3 Cod
 
 ## Considered options
 
-- **The Client translates.** Until 11 December no document said where Claude Code's messages become what the window shows. The Client research recommended to "map the Host's Claude Code messages to our own view model" in the Client, and ADR 0006 says that the Client maps the Host's messages to a view model of its own. The contract would then carry Claude Code's message shapes, and every Client, the phone included, would depend on them. The spec asks for the opposite: knowledge of Claude Code sits in a part named for it and is not spread through general code (story 68).
+- **The Client translates.** Until 11 December the spec did not say where Claude Code's messages become what the window shows, and the research pointed two ways. The Host research recommended view items "computed in the Host" (`docs/research/host-stack.md`, section 2). The Client research recommended to "map the Host's Claude Code messages to our own view model" in the Client, and ADR 0006 says that the Client maps the Host's messages to a view model of its own. The contract would then carry Claude Code's message shapes, and every Client, the phone included, would depend on them. The spec asks for the opposite: knowledge of Claude Code sits in a part named for it and is not spread through general code (story 68).
 
 The sources name no other option for the place of the translation.
 
@@ -18,7 +18,7 @@ The sources name no other option for the place of the translation.
 - The translation sits on the path of every streamed piece. The spec limits that path: a piece is on screen at most 40 ms after the Host received it from Claude Code, and the Host passes each piece on at once. On 11 December a stand-in, not the Bench, measured the way through a second program and a WebSocket on `127.0.0.1`: it added 0.3 ms as the typical value and under 1 ms for 99 of 100 pieces. The time of the translation itself is not measured.
 - A Client draws from the items. The view model of ADR 0006 is built from them, not from Claude Code's messages.
 - Some knowledge of Claude Code can still be needed outside the Host, for example to draw a file edit. It sits in a part named for it.
-- What a Client was shown live must equal what it gets from the store after a restart. A test checks this for every recording.
+- The completed content and the past decisions that a Client was shown live must equal what it gets from the store after a restart. Lines that only exist while a turn runs are not compared. A test checks this for every recording (#35).
 - Milestone 1 designs no generic interface for several Harnesses; that waits for the second Harness. A bounded refactor when it comes is known and accepted.
 
 The research behind this is in `docs/research/host-stack.md`, section 2, and `docs/research/client-stack.md`, section 3.

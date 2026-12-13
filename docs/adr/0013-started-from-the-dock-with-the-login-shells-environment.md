@@ -2,7 +2,7 @@
 
 In Milestone 1, one documented command builds the Bench as a Mac app in a fixed place on the user's Mac, and the same command replaces it with a newer build. The user starts that app from the Dock. Daniel decided this on 13 December 2026: he starts the Bench from the Dock and never by a command.
 
-An app that macOS starts from the Dock or the Finder does not get the environment of the user's terminal. The environment is the set of variables a program receives at its start, among them `PATH`, the list of folders in which programs are looked up. So at every start the Bench asks the user's login shell for its environment, and Claude Code runs with that environment. The login shell is the shell that a terminal opens, with the user's own setup files. This is how the Bench finds the Claude Code that the terminal finds (ADR 0003, story 57), and how the user's hooks and MCP servers get the variables they have in the terminal.
+An app that macOS starts from the Dock or the Finder does not get the environment of the user's terminal. The environment is the set of variables a program receives at its start, among them `PATH`, the list of folders in which programs are looked up. So at every start the Bench asks the user's login shell for its environment, and Claude Code runs with that environment. The login shell is the shell set for the user's account, started so that it reads the user's own setup files. On Daniel's Mac it is zsh. This is how the Bench finds the Claude Code that the terminal finds (ADR 0003, story 57), and how the user's hooks and MCP servers get the variables they have in the terminal.
 
 The window does not wait for the shell. If the shell does not answer, the Bench says so and starts no Session. It does not guess where Claude Code is.
 
