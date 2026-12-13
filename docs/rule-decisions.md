@@ -1,0 +1,154 @@
+# Decisions on rules and checks
+
+`CODING_STANDARDS.md` says that a rule or check is switched off, loosened or worked around only after Daniel's go-ahead for that one case, and that the reason is recorded. This file is that record. Each entry in a settings file that switches something off carries the number of its request here.
+
+A new entry needs a new request to Daniel, made before the entry. It is added to this file with his answer and the date.
+
+## Ticket 1, 13 December 2026: 22 requests, all granted
+
+The toolchain ticket (issue 24) switched on every check. 22 things could not stay as they were. Daniel got the 22 requests below in full and answered on 13 December 2026:
+
+> When this is only about old browser comp ability for those oxc/ rules, then yes to all 22.
+
+His condition concerns requests 8, 12 and 13, which switch off the three rules `oxc/no-async-await`, `oxc/no-optional-chaining` and `oxc/no-rest-spread-properties`. It holds. Oxlint's own page for each rule says so (https://oxc.rs/docs/guide/usage/linter/rules/oxc/ and the rule's name, read on 13 December 2026):
+
+- **`oxc/no-async-await`:** "This rule should generally not be used in modern JavaScript/TypeScript codebases without good reason." It is "useful for environments that don't support `async`/`await` syntax, or when you want to enforce the use of promises or other asynchronous patterns instead."
+- **`oxc/no-optional-chaining`:** "You may want to use this rule if you need to maintain compatibility with older environments." "In most codebases at this point, you should not use this rule."
+- **`oxc/no-rest-spread-properties`:** It "helps maintain compatibility with older environments by preventing the use of these modern syntax features."
+
+Two notes that he was given with the requests:
+
+- All three `oxc/` rules are in Oxlint's category "restriction": "Lints which prevent the use of language and library features" (`oxlint --help`, version 1.97.0).
+- In request 12 the rule that stays on, `typescript/prefer-optional-chain`, is in the category "nursery": "New lints that are still under development". If it ever reports nonsense, that is a request of its own.
+
+**What the 22 decisions come to.** Of Oxlint's 889 rules, 12 are off (requests 1 to 8, 11 to 13 and 20), 4 have a setting of their own (9, 10, 14 and 21), and 2 are off in named places only (15 and 17). The other 871 are on as errors. The copied anti-slop code is left out of four checks (16), Knip has two entries (18 and 19), and the formatter leaves out Markdown (22).
+
+**Where each decision is in the settings.** Requests 1 to 15, 17, 20 and 21 are in `.oxlintrc.json`. Request 16 is in `.oxlintrc.json`, `.oxfmtrc.json`, `.jscpd.json` and `knip.jsonc`. Requests 18 and 19 are in `knip.jsonc`. Request 22 is in `.oxfmtrc.json`. Each entry has a comment with its number, except in `.jscpd.json`: jscpd does not read a settings file that holds a comment.
+
+**Needed by the code of ticket 1:** requests 1, 2, 3, 7, 8, 10, 11, 15, 16, 17, 18, 19 and 22. With every rule on, the linter reported 76 errors in our own 7 files, from nine rules, and 2,373 in the copied anti-slop code. The other nine requests are for code that later tickets write; each was tried on a small sample.
+
+### The requests as Daniel read them
+
+In them, "I" is the agent that built ticket 1, and "you" is Daniel. "Today" is 13 December 2026.
+
+Words used below. The **linter** (Oxlint) is the program that reads our code and reports each pattern we forbid. A **rule** is one such pattern. **"Needed today"** means: code that is in the repository now breaks the rule. The other requests are for code that the next tickets write; I tried each on a small sample.
+
+---
+
+#### Requests 1 to 14: two rules that demand opposite things
+
+Oxlint collects rules from many sources, and some were written as opposites: one team wants a thing always, another team wants it never. "Every rule as an error" switches both on. Then one of the two reports an error, whatever the code looks like.
+
+**One worked example (request 1).** This file is in the repository today:
+
+```ts
+const compareNodeVersions = (versions) => { /* ... */ };
+
+export { compareNodeVersions };
+```
+
+The rule `import/no-named-export` reports: "Named exports are not allowed", and tells me to write `export default`. The version that satisfies it:
+
+```ts
+export default compareNodeVersions;
+```
+
+Now the rule `import/no-default-export` reports: "Prefer named exports". Together the two rules forbid every export, and a file that another file uses must export something. No code satisfies both. One of the two has to go.
+
+For each pair below: what each rule wants, and my recommendation. "Yes" switches off the rule I name and keeps the other. In three pairs (9, 10 and 14) a setting of one rule ends the contradiction, and no rule is switched off.
+
+1. **`import/no-named-export` against `import/no-default-export`.** One forbids `export { name }`, the other forbids `export default`. **Off: `no-named-export`.** A named export keeps one name for a thing in every file. *Needed today.*
+2. **`import/prefer-default-export` against `import/no-default-export`.** For a file with one export, one demands `export default` and the other forbids it. **Off: `prefer-default-export`**, for the same reason. *Needed today.*
+3. **`vitest/no-importing-vitest-globals` against `vitest/prefer-importing-vitest-globals`.** A test uses `describe`, `it` and `expect`. One rule forbids importing them, the other demands it. **Off: `no-importing-vitest-globals`.** With the import, the file says where the names come from, and the type check knows them. *Needed today.*
+4. **`vitest/prefer-to-be-truthy` against `vitest/prefer-strict-boolean-matchers`.** One rewrites `toBe(true)` to `toBeTruthy()`, the other rewrites it back. **Off: `prefer-to-be-truthy`.** `toBe(true)` accepts only `true`; `toBeTruthy()` also accepts `1` or `"x"`.
+5. **`vitest/prefer-to-be-falsy` against `vitest/prefer-strict-boolean-matchers`.** The same for `toBe(false)`. **Off: `prefer-to-be-falsy`.**
+6. **`eslint/no-ternary` against `unicorn/prefer-ternary`.** A ternary is the short form `open ? "Close" : "Open"`. One rule forbids every ternary, the other demands one in place of a simple `if`/`else`. Code can avoid both with an early `return`, so this pair is not impossible, only awkward. **Off: `no-ternary`.** The short form is easier to read than five lines of `if`/`else`, and inside JSX (the HTML-like part of a React file) an `if` cannot be written at all. A ternary inside a ternary stays forbidden by two other rules. The spike had kept `no-ternary` and switched off the other; this is the one pair where I recommend the opposite. *A "no" costs work in every Client file.*
+7. **`node/no-top-level-await` against `unicorn/prefer-top-level-await`.** A program's start file must wait for its work somehow. One rule forbids `await` at the top of a file, the other demands exactly that. **Off: `no-top-level-await`.** It exists for libraries that others load in an old way; the Bench is a program, not a library. *Needed today.*
+8. **`oxc/no-async-await` against `promise/prefer-await-to-then`.** Work that takes time (reading a file, waiting for Claude Code) is written with `await` or with `.then(...)`. One rule forbids the first, the other forbids the second. **Off: `no-async-await`.** `await` reads top to bottom. *Needed today. A "no" means the whole Host is written with `.then` chains.*
+9. **`eslint/no-duplicate-imports` against `import/consistent-type-specifier-style`.** A file needs a function and a type from the same file. One rule demands two import lines (one marked `import type`), the other reports two lines from one file as a duplicate. **No rule off: `no-duplicate-imports` gets the setting "a separate `import type` line is allowed".** It stays on and still reports a real duplicate, two ordinary import lines from one file; I tried both cases.
+10. **`eslint/sort-vars` against `eslint/one-var`.** `one-var` in its standard setting demands that all `const` of a file are one long statement, separated by commas. `sort-vars` demands alphabetical order inside it, and a value can only use names declared before it, so often no order works. **No rule off: `one-var` gets the setting "one `const` per statement".** Then both stay on, and the code is the normal one-line-per-name form. *Needed today. A "no" means I switch off `sort-vars` instead, and every file is one long comma list.*
+11. **`vitest/require-test-timeout` against `eslint/no-magic-numbers`.** One demands a time limit as a plain number on every test, `}, 1000);`. The other forbids a plain number and wants a named constant, which the first rule does not accept. I tried both forms. **Off: `require-test-timeout`.** Vitest already stops every test after 5 seconds, and its settings file can change that in one place. *Needed today.*
+12. **`oxc/no-optional-chaining` against `typescript/prefer-optional-chain`.** `reply.error?.code` reads a field that may be missing. One rule forbids the `?.`, the other demands it in place of the long form `reply.error && reply.error.code`. **Off: `no-optional-chaining`.**
+13. **`oxc/no-rest-spread-properties` against `eslint/prefer-object-spread`.** `{ ...settings, token }` copies an object and changes one field. One rule forbids the `...`, the other demands it in place of `Object.assign({}, settings, { token })`. **Off: `no-rest-spread-properties`.**
+14. **`react/function-component-definition` against `eslint/func-style`.** For a React component, one rule demands `function Greeting() {}`, the other demands `const Greeting = () => {}` for every function. **No rule off: `function-component-definition` gets the setting "arrow function".** Then both stay on and a component is written like every other function. For the Client; there is no React code yet.
+
+---
+
+#### Requests 15 to 22: each stands alone
+
+##### 15. Vitest's settings file may use `export default` (that one file only) — *needed today*
+
+Vitest is the test runner. It reads its settings from a file that must end like this:
+
+```ts
+// vitest.config.ts
+export default defineConfig({ test: { /* the Node check before any test, the Host's 90% coverage */ } });
+```
+
+The rule `import/no-default-export` forbids it. **The version that satisfies the rule** is no settings file at all, with every setting as an option on the command line. I tried it: Vitest answers `Unknown option --globalSetup`, so the step that refuses a wrong Node version before the tests cannot be set that way. No code satisfies the rule.
+
+**Recommendation:** the rule is off for the file `vitest.config.ts` and stays on everywhere else.
+
+##### 16. The copied anti-slop code is not checked by our linter, formatter, copy detector and unused-code check — *needed today; a "no" costs the most work of all 22*
+
+`CODING_STANDARDS.md` asks for the 18 anti-slop rules "copied into the repository". The copy is 29 files with 4,078 lines of Dillon Mulroy's code, in `tools/oxlint/anti-slop/`. It was written to his rules, not to ours. Our linter reports 2,373 errors in it, from 72 rules, for example 336 times "Parameter should be a readonly type". The formatter would rewrite its files, and Knip (the check for unused code) reports 3 unused exports.
+
+**The version that satisfies the checks** is to rewrite those 4,078 lines to our rules. That is worse: it is a second project, the code is then ours to maintain alone, and a fix from his repository no longer fits. His own instructions say to leave the folder out of the linter.
+
+**Recommendation:** the folder `tools/oxlint/anti-slop/` is left out of those four checks. The type check does cover it: I changed two lines so that it passes our strictest type check, and wrote them down beside the copy.
+
+##### 17. Node's own modules may be imported in the Host and in `tools/` — *needed today; a "no" weakens a border rule*
+
+```ts
+import { readFile } from "node:fs/promises";
+```
+
+The rule `import/no-nodejs-modules` forbids this line. It is meant for code that runs in a browser. The Host is a Node program: it must read files, open a socket and use Node's SQLite. **The version that satisfies the rule:**
+
+```ts
+const { readFile } = process.getBuiltinModule("node:fs/promises");
+```
+
+That is worse for a reason beyond looks. dependency-cruiser, which holds our borders, reads `import` lines. It would not see this form, and the planned rule "only the store module uses Node's SQLite" would check nothing.
+
+**Recommendation:** the rule is off in `packages/host/` and in `tools/` (our own check scripts). It stays on in the contract and in the Client, where it is right: both run in the window.
+
+##### 18. Knip is told that `tsrs` is in use — *needed today*
+
+`tsrs` is the program that gives the linter its knowledge of types; `CODING_STANDARDS.md` names it. Oxlint finds it by itself once it is installed. No file of ours names it, so Knip reports: `Unused devDependencies: tsrs`. **The version that satisfies Knip** is to uninstall `tsrs`; then every rule that needs types (all the rules against unsafe `any`) stops working. No code satisfies both.
+
+**Recommendation:** one line in Knip's settings says that `tsrs` is used.
+
+##### 19. Knip is told that `gitleaks` is a program on the machine — *needed today*
+
+The secret scan is `gitleaks`, installed on the Mac with Homebrew and named in the README. It is one step of `pnpm check`. Knip reports: `Unlisted binaries: gitleaks`, because it comes from no npm package. **The version that satisfies Knip** is to call `gitleaks` from the git hook and from CI, outside `pnpm check`. Then the one command no longer runs every check. The other way is a gitleaks wrapper from npm by a third party, which is one more package to trust.
+
+**Recommendation:** one line in Knip's settings names `gitleaks` as a program from outside npm.
+
+##### 20. `react/react-in-jsx-scope` is off — for the Client; no React code yet
+
+```tsx
+const Greeting = ({ name }: GreetingProps): ReactElement => <p>{name}</p>;
+```
+
+The rule reports: "`React` must be in scope when using JSX". It was right for React up to version 16. **The version that satisfies it** adds `import React from "react";` to every such file. With React 19's way of building, nothing uses that import, so the type check reports it as unused. To make it used, the Client would have to be built in the old way. ADR 0005 already expects this request. Tried: the rule's report on the sample. Not tried: the import itself, because React is not installed before the Client ticket.
+
+**Recommendation:** the rule is off.
+
+##### 21. `react/jsx-filename-extension` is set to `.tsx` — for the Client; no React code yet
+
+The rule reports for the same line: "JSX not allowed in files with extension '.tsx'", and wants the file renamed to `.jsx`. TypeScript accepts JSX only in a `.tsx` file. No file satisfies both.
+
+**Recommendation:** no rule off. The rule gets the setting "JSX belongs in `.tsx` files". It stays on and still refuses JSX in a `.ts` file.
+
+##### 22. The formatter checks code and settings files, not Markdown documents — *needed today*
+
+`oxfmt`, the formatter, can also rewrite Markdown. I tried it: it would change 14 documents that are in the repository, among them your `docs/VISION.md` (every `*` of a list becomes `-`) and the research reports. **The version that satisfies the check** is to let it rewrite them once. That is worse: `AGENTS.md` says that `VISION.md` is your text, and from then on every document that an agent writes must pass the formatter before a commit.
+
+**Recommendation:** the formatter covers every code and settings file and leaves out `*.md`.
+
+### Told to Daniel with the requests, and not a request
+
+- **The seed of the stress test** (the ticket says: find another way or ask). I found a way without the environment: fast-check prints the seed of a failure, and the standard already demands that each failure is kept as a test of its own, with that seed in the code. The number of runs is a constant in the test. So `node/no-process-env` stays on. The stress test itself comes with ticket 3.
+- **No library failed `skipLibCheck: false`.** The type files of everything installed pass the strictest type check.
+- **`@fast-check/vitest` and one rule.** Its form `test.prop(...)` is not known to the rule `no-standalone-expect`, so a property written with it cannot use `expect` inside; it returns true or false instead. This works for the one property in the repository. If the stress test needs `expect` there, that is a request in ticket 3.

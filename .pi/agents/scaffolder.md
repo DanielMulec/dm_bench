@@ -22,7 +22,7 @@ Name the model in every launch and give every launch a `timeoutMs`. Prior art an
 
 ## Review
 
-When the work is written, run the `code-review` skill against the commit you started from. Start both reviewers with `model: "openai/gpt-6.2-sol:medium"` and confirm the model each one ran on: in the run's status where it names one, otherwise in the reviewer's session file (`provider` and `modelId`). Fix each finding, or say why you leave it as it is.
+When the work is written, run the `code-review` skill against the commit you started from. Start both reviewers as the agent `code-reviewer` with `model: "openai/gpt-6.2-sol:medium"` and confirm the model each one ran on: in the run's status where it names one, otherwise in the reviewer's session file (`provider` and `modelId`). Fix each finding, or say why you leave it as it is.
 
 ## Report
 

@@ -37,3 +37,61 @@ jobs:
 
       - name: Run every check
         run: pnpm check
+
+  own-code:
+    name: own-code
+    # Holds ADR 0001: no block of our code is a copy from T3 Code or Orca. The copy detector
+    # needs about 8 GB of memory for the two repositories. GitHub's Linux runner has 16 GB and
+    # its macOS runner 7 GB, so this one job runs on Linux. It is the one check that does not
+    # run before each commit: docs/checks.md says why.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository with its whole history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: See whether this commit changes code against main
+        id: changes
+        # A commit that changes only documents ends here, green, without the two repositories.
+        run: |
+          if git diff --quiet origin/main...HEAD -- packages tools .github/workflows; then
+            echo "This commit changes nothing under packages/, tools/ or .github/workflows/ against main. There is no code to compare."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore the reference repositories from the cache
+        id: references
+        if: steps.changes.outputs.code == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/references
+          key: references-${{ hashFiles('tools/own-code/reference-pins.json') }}
+
+      - name: Clone the reference repositories at their pinned commits
+        if: steps.changes.outputs.code == 'true' && steps.references.outputs.cache-hit != 'true'
+        run: |
+          for name in t3code orca; do
+            folder="$RUNNER_TEMP/references/$name"
+            repository="$(jq --raw-output ".$name.repository" tools/own-code/reference-pins.json)"
+            commit="$(jq --raw-output ".$name.commit" tools/own-code/reference-pins.json)"
+            git init --quiet "$folder"
+            git -C "$folder" fetch --quiet --depth 1 "$repository" "$commit"
+            git -C "$folder" checkout --quiet FETCH_HEAD
+          done
+
+      - name: Install pnpm in the version that package.json pins
+        if: steps.changes.outputs.code == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Install the pinned Node and the tools
+        if: steps.changes.outputs.code == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Compare our code with T3 Code and Orca
+        if: steps.changes.outputs.code == 'true'
+        run: pnpm check:own-code "$RUNNER_TEMP/references"

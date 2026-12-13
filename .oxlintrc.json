@@ -1,4 +1,8 @@
 {
+  // Every Oxlint rule is an error (CODING_STANDARDS.md). Each rule that is off, has a setting of
+  // its own or is off in a named place is here by a decision of Daniel's. The number beside it
+  // is its request in docs/rule-decisions.md, which holds the reason. A new entry needs a new
+  // request to him, made before the entry.
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": [
     "eslint",
@@ -21,6 +25,8 @@
     { "name": "anti-slop", "specifier": "./tools/oxlint/anti-slop/index.ts" },
     { "name": "sonarjs", "specifier": "eslint-plugin-sonarjs" }
   ],
+  // Request 16: the copied anti-slop code is someone else's and is not held to our rules.
+  "ignorePatterns": ["tools/oxlint/anti-slop/**"],
   "categories": {
     "correctness": "error",
     "suspicious": "error",
@@ -51,6 +57,33 @@
     "eslint/max-depth": ["error", { "max": 3 }],
     "eslint/max-params": ["error", { "max": 3 }],
 
+    // Off: one rule of a pair that demands opposite things (requests 1 to 8 and 11 to 13).
+    "import/no-named-export": "off", // 1
+    "import/prefer-default-export": "off", // 2
+    "vitest/no-importing-vitest-globals": "off", // 3
+    "vitest/prefer-to-be-truthy": "off", // 4
+    "vitest/prefer-to-be-falsy": "off", // 5
+    "eslint/no-ternary": "off", // 6
+    "node/no-top-level-await": "off", // 7
+    "oxc/no-async-await": "off", // 8
+    "vitest/require-test-timeout": "off", // 11
+    "oxc/no-optional-chaining": "off", // 12
+    "oxc/no-rest-spread-properties": "off", // 13
+
+    // Off: it is written for React up to version 16 (request 20).
+    "react/react-in-jsx-scope": "off",
+
+    // A setting that ends a contradiction, so that both rules of the pair stay on.
+    "eslint/no-duplicate-imports": ["error", { "allowSeparateTypeImports": true }], // 9
+    "eslint/one-var": ["error", "never"], // 10
+    "react/function-component-definition": [
+      "error",
+      { "namedComponents": "arrow-function", "unnamedComponents": "arrow-function" }
+    ], // 14
+
+    // A setting: JSX belongs in .tsx files, the only place where TypeScript accepts it (request 21).
+    "react/jsx-filename-extension": ["error", { "extensions": [".tsx"] }],
+
     "anti-slop/no-array-filter-map": "error",
     "anti-slop/no-reduce-accumulator-copy": "error",
     "anti-slop/no-chained-type-assertions": "error",
@@ -69,5 +102,18 @@
     "anti-slop/no-widen-then-assert": "error",
     "anti-slop/require-readable-spacing": "error",
     "anti-slop/require-safety-comment-for-type-assertion": "error"
-  }
+  },
+  "overrides": [
+    {
+      // Request 15: Vitest reads its settings from a default export.
+      "files": ["vitest.config.ts"],
+      "rules": { "import/no-default-export": "off" }
+    },
+    {
+      // Request 17: the Host and our check scripts are Node programs. The rule stays on in the
+      // contract and in the Client, which run in the window.
+      "files": ["tools/**", "packages/host/**"],
+      "rules": { "import/no-nodejs-modules": "off" }
+    }
+  ]
 }
