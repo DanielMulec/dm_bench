@@ -15,3 +15,11 @@ strictDepBuilds: true
 savePrefix: ""
 # pnpm refuses to install on a Node version outside "engines".
 engineStrict: true
+
+# dependency-cruiser 18 reads TypeScript files with the TypeScript compiler it finds, and it
+# accepts 6.x or 7.1 and later, not the 7.0 that checks our types. It gets TypeScript 6 as a
+# dependency of its own, as a parser only. This entry goes when TypeScript 7.1 is stable.
+packageExtensions:
+  dependency-cruiser@18.9.1:
+    dependencies:
+      typescript: 6.0.3

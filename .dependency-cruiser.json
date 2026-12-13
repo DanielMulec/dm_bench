@@ -1,0 +1,145 @@
+{
+  "$schema": "./node_modules/dependency-cruiser/src/schema/configuration.schema.json",
+  "forbidden": [
+    {
+      "name": "host-and-client-meet-only-in-the-contract",
+      "comment": "The Host and the Client reach each other only through the contract package (ADR 0002, ADR 0009). A Host file that imports from the Client, or a Client file that imports from the Host, breaks this.",
+      "severity": "error",
+      "from": {
+        "path": "^packages/host/"
+      },
+      "to": {
+        "path": "^(packages/client/|@dm-bench/client(/|$))"
+      }
+    },
+    {
+      "name": "host-and-client-meet-only-in-the-contract",
+      "comment": "The same border, seen from the Client.",
+      "severity": "error",
+      "from": {
+        "path": "^packages/client/"
+      },
+      "to": {
+        "path": "^(packages/host/|@dm-bench/host(/|$))"
+      }
+    },
+    {
+      "name": "only-the-harness-module-imports-the-claude-code-sdk",
+      "comment": "The Host's Harness module (packages/host/src/harness/) is the only way to Claude Code: it alone imports the Claude Code SDK (ADR 0003, CODING_STANDARDS.md).",
+      "severity": "error",
+      "from": {
+        "pathNot": "^packages/host/src/harness/"
+      },
+      "to": {
+        "path": "(^|node_modules/)@anthropic-ai/claude-agent-sdk(/|$)"
+      }
+    },
+    {
+      "name": "host-imports-nothing-from-electron",
+      "comment": "The Host is a plain Node program that something other than the app can start later (spec, 'Where the Host runs'). It imports nothing from Electron.",
+      "severity": "error",
+      "from": {
+        "path": "^packages/host/"
+      },
+      "to": {
+        "path": "(^|node_modules/)electron(/|$)"
+      }
+    },
+    {
+      "name": "client-state-module-imports-no-react",
+      "comment": "The Client's state and its handling of Host messages live in one module (packages/client/src/state/) that does not import React (ADR 0005). React is confined to the files that draw.",
+      "severity": "error",
+      "from": {
+        "path": "^packages/client/src/state/"
+      },
+      "to": {
+        "path": "(^|node_modules/)react(-dom)?(/|$)"
+      }
+    },
+    {
+      "name": "no-effect",
+      "comment": "The Host and the contract are written in plain TypeScript, without Effect (ADR 0009). The Bench uses Effect nowhere.",
+      "severity": "error",
+      "from": {},
+      "to": {
+        "path": [
+          "(^|node_modules/)effect(/|$)",
+          "(^|node_modules/)@effect/"
+        ],
+        "dependencyTypesNot": [
+          "local",
+          "core"
+        ]
+      }
+    },
+    {
+      "name": "no-rpc-library",
+      "comment": "The protocol between Host and Client is RPC in style, and we write that layer ourselves (ADR 0009). No RPC library is used: every package with 'rpc' in its name is refused, and the libraries below that do not carry it in their name.",
+      "severity": "error",
+      "from": {},
+      "to": {
+        "path": [
+          "(^|node_modules/)[^/@.]*rpc[^/]*(/|$)",
+          "(^|node_modules/)@[^/]*rpc[^/]*/",
+          "(^|node_modules/)@[^/]+/[^/]*rpc[^/]*(/|$)",
+          "(^|node_modules/)(comlink|jayson)(/|$)"
+        ],
+        "dependencyTypesNot": [
+          "local",
+          "core"
+        ]
+      }
+    },
+    {
+      "name": "only-the-sqlite-built-into-node",
+      "comment": "The Host reaches SQLite through node:sqlite, with plain SQL and no ORM or query builder (ADR 0007). Every other SQLite library is refused: each package with 'sqlite' or 'libsql' in its name, and the drivers, ORMs and query builders below.",
+      "severity": "error",
+      "from": {},
+      "to": {
+        "path": [
+          "(^|node_modules/)[^/@.]*(sqlite|libsql)[^/]*(/|$)",
+          "(^|node_modules/)@[^/]*(sqlite|libsql)[^/]*/",
+          "(^|node_modules/)@[^/]+/[^/]*(sqlite|libsql)[^/]*(/|$)",
+          "(^|node_modules/)(sql\\.js|drizzle-orm|kysely|knex|typeorm|sequelize|prisma|@prisma/client|@mikro-orm/[^/]+)(/|$)"
+        ],
+        "dependencyTypesNot": [
+          "local",
+          "core"
+        ]
+      }
+    },
+    {
+      "name": "no-circular-imports",
+      "comment": "No file imports itself through a chain of other files (CODING_STANDARDS.md). An import of a type counts.",
+      "severity": "error",
+      "from": {},
+      "to": {
+        "circular": true
+      }
+    }
+  ],
+  "options": {
+    "tsPreCompilationDeps": true,
+    "doNotFollow": {
+      "path": "node_modules"
+    },
+    "enhancedResolveOptions": {
+      "exportsFields": [
+        "exports"
+      ],
+      "conditionNames": [
+        "import",
+        "require",
+        "node",
+        "default",
+        "types"
+      ],
+      "mainFields": [
+        "module",
+        "main",
+        "types",
+        "typings"
+      ]
+    }
+  }
+}

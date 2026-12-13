@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import { refusalsIn } from "./cruise-fixture.ts";
+
+describe("the border rules", () => {
+  it("refuse a Host file that imports a type from the Client", async () => {
+    expect.hasAssertions();
+
+    const refusals = await refusalsIn({
+      "packages/client/src/index.ts": "export interface Sidebar { readonly width: number }\n",
+      "packages/host/src/index.ts": 'import type { Sidebar } from "@dm-bench/client";\nexport type Seen = Sidebar;\n',
+    });
+
+    expect(refusals).toStrictEqual([
+      "host-and-client-meet-only-in-the-contract: packages/host/src/index.ts -> packages/client/src/index.ts",
+    ]);
+  });
+
+  it("refuse a Client file that imports from the Host", async () => {
+    expect.hasAssertions();
+
+    const refusals = await refusalsIn({
+      "packages/client/src/index.ts": 'import { startHost } from "../../host/src/index.ts";\nstartHost();\n',
+      "packages/host/src/index.ts": "export const startHost = (): void => {};\n",
+    });
+
+    expect(refusals).toStrictEqual([
+      "host-and-client-meet-only-in-the-contract: packages/client/src/index.ts -> packages/host/src/index.ts",
+    ]);
+  });
+
+  it("accept a Host and a Client that both import the contract", async () => {
+    expect.hasAssertions();
+
+    const refusals = await refusalsIn({
+      "packages/client/src/index.ts": 'import type { Prompt } from "@dm-bench/contract";\nexport type Sent = Prompt;\n',
+      "packages/contract/src/index.ts": "export interface Prompt { readonly text: string }\n",
+      "packages/host/src/index.ts": 'import type { Prompt } from "@dm-bench/contract";\nexport type Received = Prompt;\n',
+    });
+
+    expect(refusals).toStrictEqual([]);
+  });
+
+  it("refuse an import of a type from the Claude Code SDK outside the Host's Harness module", async () => {
+    expect.hasAssertions();
+
+    const refusals = await refusalsIn({
+      "packages/host/src/harness/claude-code.ts":
+        'import { query } from "@anthropic-ai/claude-agent-sdk";\nexport const run = query;\n',
+      "packages/host/src/sessions/session.ts":
+        'import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";\nexport type Stored = SDKMessage;\n',
+    });
+
+    expect(refusals).toStrictEqual([
+      "only-the-harness-module-imports-the-claude-code-sdk: packages/host/src/sessions/session.ts -> node_modules/@anthropic-ai/claude-agent-sdk/index.js",
+    ]);
+  });
+
+  it("refuse a Host file that imports a type from Electron", async () => {
+    expect.hasAssertions();
+
+    const refusals = await refusalsIn({
+      "packages/client/src/main-process.ts": 'import { app } from "electron";\nexport const quit = app;\n',
+      "packages/host/src/keep-awake.ts":
+        'import type { PowerSaveBlocker } from "electron";\nexport type Blocker = PowerSaveBlocker;\n',
+    });
+
+    expect(refusals).toStrictEqual([
+      "host-imports-nothing-from-electron: packages/host/src/keep-awake.ts -> node_modules/electron/index.js",
+    ]);
+  });
+
+  it("refuse a file of the Client's state module that imports a type from React", async () => {
+    expect.hasAssertions();
+
+    const refusals = await refusalsIn({
+      "packages/client/src/conversation/answer.ts":
+        'import type { ReactElement } from "react";\nexport type Drawn = ReactElement;\n',
+      "packages/client/src/state/session-store.ts":
+        'import type { Dispatch } from "react";\nimport { createStore } from "zustand/vanilla";\nexport type Send = Dispatch<string>;\nexport const store = createStore;\n',
+    });
+
+    expect(refusals).toStrictEqual([
+      "client-state-module-imports-no-react: packages/client/src/state/session-store.ts -> node_modules/react/index.js",
+    ]);
+  });
+
+  it("refuse Effect anywhere, also when it is not installed", async () => {
+    expect.hasAssertions();
+
+    const refusals = await refusalsIn({
+      "packages/contract/src/index.ts": 'import type { Effect } from "effect";\nexport type Work = Effect.Effect<string>;\n',
+      "packages/host/src/index.ts": 'import { Schema } from "@effect/schema";\nexport const schema = Schema;\n',
+    });
+
+    expect(refusals).toStrictEqual([
+      "no-effect: packages/contract/src/index.ts -> node_modules/effect/index.js",
+      "no-effect: packages/host/src/index.ts -> @effect/schema",
+    ]);
+  });
+
+  it("refuse an RPC library, which is any package with rpc in its name", async () => {
+    expect.hasAssertions();
+
+    const refusals = await refusalsIn({
+      "packages/client/src/index.ts": 'import type { ORPCError } from "@orpc/client";\nexport type Failure = ORPCError;\n',
+      "packages/contract/src/rpc.ts": "export const kinds = 5;\n",
+      "packages/host/src/index.ts":
+        'import { initTRPC } from "@trpc/server";\nimport { kinds } from "@dm-bench/contract/src/rpc.ts";\nimport { JSONRPCServer } from "json-rpc-2.0";\nexport const used = [initTRPC, JSONRPCServer, kinds];\n',
+    });
+
+    expect(refusals).toStrictEqual([
+      "no-rpc-library: packages/client/src/index.ts -> @orpc/client",
+      "no-rpc-library: packages/host/src/index.ts -> json-rpc-2.0",
+      "no-rpc-library: packages/host/src/index.ts -> node_modules/@trpc/server/index.js",
+    ]);
+  });
+
+  it("refuse every SQLite library except the one built into Node", async () => {
+    expect.hasAssertions();
+
+    const refusals = await refusalsIn({
+      "packages/host/src/store/database.ts":
+        'import Database from "better-sqlite3";\nimport { DatabaseSync } from "node:sqlite";\nimport type { Client } from "@libsql/client";\nimport type { Kysely } from "kysely";\nexport const used = [Database, DatabaseSync];\nexport type Others = Client | Kysely<object>;\n',
+    });
+
+    expect(refusals).toStrictEqual([
+      "only-the-sqlite-built-into-node: packages/host/src/store/database.ts -> @libsql/client",
+      "only-the-sqlite-built-into-node: packages/host/src/store/database.ts -> kysely",
+      "only-the-sqlite-built-into-node: packages/host/src/store/database.ts -> node_modules/better-sqlite3/index.js",
+    ]);
+  });
+
+  it("refuse two files that import each other, also when one import is of a type only", async () => {
+    expect.hasAssertions();
+
+    const refusals = await refusalsIn({
+      "packages/contract/src/request.ts":
+        'import type { Response } from "./response.ts";\nexport interface Request { readonly answeredBy?: Response }\n',
+      "packages/contract/src/response.ts":
+        'import { type Request } from "./request.ts";\nexport interface Response { readonly answers: Request }\nexport const kind = "response";\n',
+    });
+
+    expect(refusals).toStrictEqual([
+      "no-circular-imports: packages/contract/src/request.ts -> packages/contract/src/response.ts",
+    ]);
+  });
+});
