@@ -9,8 +9,9 @@
     "#tools/*": "./tools/*"
   },
   "scripts": {
-    "check": "pnpm run check:node && pnpm run check:dependencies && pnpm run check:format && pnpm run check:types && pnpm run check:lint && pnpm run check:copies && pnpm run check:unused && pnpm run check:borders && pnpm run check:tests && pnpm run check:secrets",
+    "check": "pnpm run check:node && pnpm run check:decisions && pnpm run check:dependencies && pnpm run check:format && pnpm run check:types && pnpm run check:lint && pnpm run check:copies && pnpm run check:unused && pnpm run check:borders && pnpm run check:tests && pnpm run check:secrets",
     "check:node": "node tools/check-node-version.ts",
+    "check:decisions": "node tools/decisions/check-decisions.ts",
     "check:dependencies": "pnpm install --frozen-lockfile --offline && pnpm audit",
     "check:format": "oxfmt --check",
     "check:types": "tsc --noEmit -p tsconfig.json",
@@ -36,6 +37,7 @@
     "knip": "6.55.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
+    "strip-json-comments": "5.0.3",
     "tsrs": "7.1.0-rc.3",
     "typescript": "7.0.2",
     "vitest": "5.1.2",

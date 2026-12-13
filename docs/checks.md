@@ -13,6 +13,7 @@ The checks read the files in the folder, and git commits what is staged. So the 
 | Step                 | What it runs                                    | What it refuses                                                                                                       | Settings                                 |
 | -------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | `check:node`         | `tools/check-node-version.ts`                   | A Node of another major version than the pinned one, which is the one inside Electron                                  | `package.json`, `devEngines`             |
+| `check:decisions`    | `tools/decisions/check-decisions.ts`            | An entry in the checks' settings or a comment in the code that switches a check off, when the list at the end of `docs/rule-decisions.md` does not name it with Daniel's request | `docs/rule-decisions.md`                 |
 | `check:dependencies` | `pnpm install --frozen-lockfile`, `pnpm audit`  | A package version younger than one day, a lockfile that does not fit `package.json`, a known vulnerability            | `pnpm-workspace.yaml`                    |
 | `check:format`       | oxfmt                                           | A code or settings file that is not formatted                                                                         | `.oxfmtrc.json`                          |
 | `check:types`        | TypeScript 7 (`tsc`)                            | Any type error, in the strictest configuration, library type files included                                           | `tsconfig.base.json`, `tsconfig.json`    |
@@ -24,6 +25,8 @@ The checks read the files in the folder, and git commits what is staged. So the 
 | `check:secrets`      | gitleaks                                        | A secret in any commit of the history or in the staged changes                                                        | gitleaks' own rules                      |
 
 One check is not a step of `pnpm check`: `own-code`, which compares our code with T3 Code and Orca. It runs on GitHub only. The section "The one check that runs on GitHub only" below says why.
+
+`check:decisions` reads the rules, overrides, left-out files, categories and options of `.oxlintrc.json`, every entry of `.oxfmtrc.json`, `.jscpd.json` and `knip.jsonc`, and every comment in a file that is not Markdown which switches off the linter, the type check, the coverage count, the copy detector, the secret scan or the formatter. It does not read Oxlint's plugin lists, the compiler's settings, `.dependency-cruiser.json`, `vitest.config.ts` or `pnpm-workspace.yaml`: a change there that loosens a check is for the review. It has tests of its own (`tools/decisions/check-decisions.test.ts`).
 
 The border rules have tests of their own (`tools/borders/borders.test.ts`): each test writes a small source tree with one forbidden import and runs the rules over it. A rule that no longer refuses its import fails `check:tests`.
 

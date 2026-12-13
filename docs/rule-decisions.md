@@ -4,6 +4,8 @@
 
 A new entry needs a new request to Daniel, made before the entry. It is added to this file with his answer and the date.
 
+The list at the end of this file names every entry of the checks' settings that switches something off or sets how much is allowed, and every comment in the code that switches a check off. `pnpm check:decisions` refuses a commit while the settings or the code hold one that the list does not name, while the list names one that is gone, or while a line of it names a request that this file does not hold.
+
 ## Ticket 1, 13 December 2026: 22 requests, all granted
 
 The toolchain ticket (issue 24) switched on every check. 22 things could not stay as they were. Daniel got the 22 requests below in full and answered on 13 December 2026:
@@ -174,3 +176,53 @@ The version that satisfies the check: change the research document so that it no
 Recommendation: the copy detector reads every code and settings file in the repository (TypeScript, JavaScript, JSON, YAML and whatever kind comes later, such as CSS), and leaves out `*.md`. This is the same line as your decision 22 for the formatter: documents are prose. Without Markdown the detector finds 0 copies today.
 
 What stays strict: zero copies in all code and all settings, now also in files at the top of the repository. The copied anti-slop folder stays left out as you decided (16).
+
+## Every switch-off, as the check reads it
+
+One line for each switch-off, in the form that `pnpm check:decisions` prints it, after its reason. The reason is `request` and the number of Daniel's request above, or `standard` for a setting that `CODING_STANDARDS.md` makes or a tool's own default written out. A line comes in with Daniel's yes and goes out when its switch-off is gone.
+
+```text
+standard: .oxlintrc.json rules: eslint/complexity ["error",{"max":10}]
+standard: .oxlintrc.json rules: sonarjs/cognitive-complexity ["error",10]
+standard: .oxlintrc.json rules: eslint/max-lines-per-function ["error",{"max":50,"skipBlankLines":true,"skipComments":true}]
+standard: .oxlintrc.json rules: eslint/max-lines ["error",{"max":300,"skipBlankLines":true,"skipComments":true}]
+standard: .oxlintrc.json rules: eslint/max-depth ["error",{"max":3}]
+standard: .oxlintrc.json rules: eslint/max-params ["error",{"max":3}]
+request 1: .oxlintrc.json rules: import/no-named-export "off"
+request 2: .oxlintrc.json rules: import/prefer-default-export "off"
+request 3: .oxlintrc.json rules: vitest/no-importing-vitest-globals "off"
+request 4: .oxlintrc.json rules: vitest/prefer-to-be-truthy "off"
+request 5: .oxlintrc.json rules: vitest/prefer-to-be-falsy "off"
+request 6: .oxlintrc.json rules: eslint/no-ternary "off"
+request 7: .oxlintrc.json rules: node/no-top-level-await "off"
+request 8: .oxlintrc.json rules: oxc/no-async-await "off"
+request 11: .oxlintrc.json rules: vitest/require-test-timeout "off"
+request 12: .oxlintrc.json rules: oxc/no-optional-chaining "off"
+request 13: .oxlintrc.json rules: oxc/no-rest-spread-properties "off"
+request 20: .oxlintrc.json rules: react/react-in-jsx-scope "off"
+request 9: .oxlintrc.json rules: eslint/no-duplicate-imports ["error",{"allowSeparateTypeImports":true}]
+request 10: .oxlintrc.json rules: eslint/one-var ["error","never"]
+request 14: .oxlintrc.json rules: react/function-component-definition ["error",{"namedComponents":"arrow-function","unnamedComponents":"arrow-function"}]
+request 21: .oxlintrc.json rules: react/jsx-filename-extension ["error",{"extensions":[".tsx"]}]
+request 15: .oxlintrc.json overrides ./vitest.config.ts: import/no-default-export "off"
+request 17: .oxlintrc.json overrides ./tools/**, ./packages/host/**: import/no-nodejs-modules "off"
+request 16: .oxlintrc.json ignorePatterns: tools/oxlint/anti-slop/**
+standard: .oxlintrc.json options: typeAware true
+standard: .oxlintrc.json options: typeCheck true
+standard: .oxlintrc.json options: denyWarnings true
+standard: .oxlintrc.json options: reportUnusedDisableDirectives "error"
+request 22: .oxfmtrc.json ignorePatterns: **/*.md
+request 16: .oxfmtrc.json ignorePatterns: tools/oxlint/anti-slop/**
+standard: .jscpd.json path: .
+standard: .jscpd.json ignore: **/node_modules/**
+request 23: .jscpd.json ignore: **/*.md
+request 16: .jscpd.json ignore: tools/oxlint/anti-slop/**
+standard: .jscpd.json minTokens: 50
+standard: .jscpd.json minLines: 5
+standard: .jscpd.json threshold: 0
+standard: .jscpd.json exitCode: 1
+standard: .jscpd.json reporters: console
+request 16: knip.jsonc ignore: tools/oxlint/anti-slop/**
+request 18: knip.jsonc ignoreDependencies: tsrs
+request 19: knip.jsonc ignoreBinaries: gitleaks
+```
