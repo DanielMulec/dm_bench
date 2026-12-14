@@ -23,7 +23,8 @@
   ],
   "jsPlugins": [
     { "name": "anti-slop", "specifier": "./tools/oxlint/anti-slop/index.ts" },
-    { "name": "sonarjs", "specifier": "eslint-plugin-sonarjs" }
+    { "name": "sonarjs", "specifier": "eslint-plugin-sonarjs" },
+    { "name": "dm-bench", "specifier": "./tools/oxlint/dm-bench/index.ts" }
   ],
   // Request 16: the copied anti-slop code is someone else's and is not held to our rules.
   "ignorePatterns": ["tools/oxlint/anti-slop/**"],
@@ -114,6 +115,30 @@
       // contract and in the Client, which run in the window.
       "files": ["./tools/**", "./packages/host/**"],
       "rules": { "import/no-nodejs-modules": "off" }
+    },
+    {
+      // Request 25: Oxlint loads a plugin, here our own, only from the default export of its file.
+      "files": ["./tools/oxlint/dm-bench/index.ts"],
+      "rules": { "import/no-default-export": "off" }
+    },
+    {
+      // Our own rules for the Host (CODING_STANDARDS.md, "In the Host"; docs/checks.md).
+      "files": ["./packages/host/src/**"],
+      "rules": {
+        "dm-bench/host-background-work-in-one-place": [
+          "error",
+          {
+            "edges": [
+              "packages/host/src/harness/",
+              "packages/host/src/main.ts",
+              "packages/host/src/program.ts",
+              "packages/host/src/start.ts"
+            ],
+            "owner": ["packages/host/src/background/"]
+          }
+        ],
+        "dm-bench/host-no-throw": "error"
+      }
     }
   ]
 }

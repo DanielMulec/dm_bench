@@ -138,4 +138,4 @@ const settingsSwitchOffs = async (root: string): Promise<readonly string[]> => {
   return [...linter, ...others.flat()];
 };
 
-export { settingsSwitchOffs };
+export { setting, settingsSwitchOffs };

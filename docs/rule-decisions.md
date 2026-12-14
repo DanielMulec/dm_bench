@@ -177,6 +177,60 @@ Recommendation: the copy detector reads every code and settings file in the repo
 
 What stays strict: zero copies in all code and all settings, now also in files at the top of the repository. The copied anti-slop folder stays left out as you decided (16).
 
+## Ticket 3, 14 December 2026: request 25, granted
+
+Our own lint plugin, `dm-bench`, hands Oxlint its rules through a default export, which `import/no-default-export` refuses. The lead of ticket 3 sent the request below as request 2 of that ticket; here it has the next number of this file, 25. Daniel answered on 14 December 2026:
+
+> This was adorable. Thank you, now I got it. If GPT-6.3 Astra already agreed to this, then A it is
+
+His condition holds: the retro session's second view, GPT-6.3 Astra, had tried every other form itself and recommended the same switch-off for the same one file, with the readonly rule kept on. The last paragraph of the request below says what it ran.
+
+**Where it is in the settings:** an override in `.oxlintrc.json` for the one file `./tools/oxlint/dm-bench/index.ts`, with its comment naming request 25. It switches off `import/no-default-export` there and nothing else. The rule stays on everywhere else, also in the plugin's other files, and every other rule stays on in that file.
+
+**It covers the whole plugin.** `tools/oxlint/dm-bench/` is the one plugin for every lint rule of our own, and `index.ts` is the one file that hands all of them to Oxlint. A rule that joins the plugin later, such as `dm-bench/property-time-limit` after ticket 3, is handed over by the same file and needs no request of its own.
+
+### The request as Daniel read it
+
+In it, "I" is the third lead of ticket 3, and "you" is Daniel. "Today" is 14 December 2026. It names the plugin's first, abandoned name, `host`, where its first paragraph says to read the new ones.
+
+**25. Our own lint plugin may hand Oxlint a default export (that one file only).** (Sent to Daniel as request 2 of ticket 3.)
+
+**Changed on 14 December, 15:55, agreed with the retro session (01a273fa):** there is one plugin for all rules of our own, named `dm-bench`, in `tools/oxlint/dm-bench/`. The Host's two rules are `dm-bench/host-no-throw` and `dm-bench/host-background-work-in-one-place`; the retro's `dm-bench/property-time-limit` joins it after ticket 3 has landed. The one file this request is about is therefore `tools/oxlint/dm-bench/index.ts`. Where the text below says `tools/oxlint/host/` and `host/...`, read the new names. The retro puts the same single request to Daniel.
+
+**The rule.** `import/no-default-export` forbids `export default`; a module names what it exports.
+
+**Where it cannot be met.** The two Host rules that a check can hold (`host/no-throw` and `host/background-work-in-one-place`, plan section 9) are lint rules of our own, in a small Oxlint plugin, `tools/oxlint/host/`. Oxlint loads a plugin only from the default export of its file: `node_modules/oxlint/dist/lint.js`, line 15861, reads `(await import(url)).default` and nothing else. So the plugin's entry file must end like this:
+
+```ts
+// tools/oxlint/host/index.ts
+const hostPlugin = definePlugin({
+  meta: { name: "host" },
+  rules: { "background-work-in-one-place": backgroundWorkInOnePlace, "no-throw": noThrow },
+});
+
+export default hostPlugin;
+```
+
+**The version that satisfies the rule.** There is none. A named export is not loaded, and the other way to write a default export, `export { hostPlugin as default }`, is refused by the same rule (run: `import(no-default-export): Prefer named exports`). It is the same case as request 15 (Vitest's settings file), where a tool reads a default export.
+
+**The possible solutions.**
+- **A. The rule is off for the one file `tools/oxlint/host/index.ts`**, as for `vitest.config.ts` (request 15). It stays on everywhere else, also in the plugin's other files.
+- **B. No plugin of our own:** the two Host rules are held by the review alone, as the plan's section 9 says for what no check can see.
+
+**Recommendation: A.** One file, one rule, the same reason as request 15; B gives up the only check that holds two of the Host's rules.
+
+**The explanation Daniel answered, sent to him on 14 December 2026 at about 16:10, after he had asked twice what the plugin is:**
+
+1. *What checks our code today.* Every time an agent wants to save a change, a set of programs reads the code first. If one of them objects, the change is refused. One of these programs is Oxlint. It works like the spell checker in a word processor: it knows a list of mistakes and marks them. Oxlint knows about 900 kinds of mistakes in code, and in ticket 1 you decided that all of them are on.
+2. *The Host has two rules that are ours alone.* They are in `CODING_STANDARDS.md` and came from the Host's design. **No `throw`.** In code, `throw` means: stop here, jump out, and hope that some other part catches it. If no part catches it, the program dies. The Host must never die that way. So a part of the Host that fails says so in its answer, and the part that asked must look at the answer. **Waiting starts in one place.** Everything in the Host that waits (for a timer, for an answer from Claude Code) starts in one folder. When the Host stops, it then has one list of everything that still runs, and it can end all of it. A wait that starts somewhere else is forgotten, and the Host hangs or leaves something behind.
+3. *The spell checker does not know these two rules.* No other project has them, so Oxlint has no rule for them. Today only the reviewers check them, and reviewers are models that read code and can miss things. Each later ticket also brings a new agent that writes Host code and may never have read the two rules.
+4. *So we taught the spell checker two more mistakes.* Oxlint lets a project add rules of its own. You write a small file that says, for example: "when you see the word `throw` in a file of the Host, object." Oxlint calls such a set of added rules a "plugin". That is all the word means here. Ours has two rules and 14 tests that show each rule objects when it must and stays quiet when it must.
+5. *What we get.* A change that breaks one of the two rules is refused by the machine, every time, in every later ticket. T3 Code has 40 added rules of this kind, and Orca has its own too.
+6. *Why I need you.* I need you for one detail only. The file that hands our added rules to Oxlint must be written in one fixed form, called `export default`; Oxlint accepts no other. One of the 900 rules forbids exactly that form in our code. So this one file cannot satisfy both, and only you may switch a rule off, even for one file. You decided the same case in ticket 1 for the settings file of our test runner (request 15).
+7. *Your choice.* **A:** that one rule is off for that one file, `tools/oxlint/dm-bench/index.ts`. It stays on everywhere else. **B:** no added rules. Only reviewers check the Host's two rules. I recommend A.
+
+**Daniel's answer, 14 December 2026:** "This was adorable. Thank you, now I got it. If GPT-6.3 Astra already agreed to this, then A it is". His condition holds: the retro's second view, GPT-6.3 Astra at medium, ran the alternatives itself (a named export is not loaded; `export { x as default }` and a re-export are refused by the same rule; CommonJS is refused by `import/no-commonjs`; JSON is not loaded) and decided: "Allow the default export only in `tools/oxlint/dm-bench/index.ts`; keep readonly on." Its text: `/tmp/t26/rules/astra-positions-on-the-plugin.md`. Where the Astra differed: it recommended two plugins as long as the plan and ADR 0009 name the rules `host/...`; the ticket 3 lead gave those names up (nothing that carried them was committed), the retro agreed to one plugin, and Daniel was told so before he answered.
+
 ## Every switch-off, as the check reads it
 
 One line for each switch-off, in the form that `pnpm check:decisions` prints it, after its reason. The reason is `request` and the number of Daniel's request above, or `standard` for a setting that `CODING_STANDARDS.md` makes or a tool's own default written out. A line comes in with Daniel's yes and goes out when its switch-off is gone.
@@ -224,6 +278,9 @@ request 14: .oxlintrc.json rules: react/function-component-definition ["error",{
 request 21: .oxlintrc.json rules: react/jsx-filename-extension ["error",{"extensions":[".tsx"]}]
 request 15: .oxlintrc.json overrides ./vitest.config.ts: import/no-default-export "off"
 request 17: .oxlintrc.json overrides ./tools/**, ./packages/host/**: import/no-nodejs-modules "off"
+request 25: .oxlintrc.json overrides ./tools/oxlint/dm-bench/index.ts: import/no-default-export "off"
+standard: .oxlintrc.json overrides ./packages/host/src/**: dm-bench/host-background-work-in-one-place ["error",{"edges":["packages/host/src/harness/","packages/host/src/main.ts","packages/host/src/program.ts","packages/host/src/start.ts"],"owner":["packages/host/src/background/"]}]
+standard: .oxlintrc.json overrides ./packages/host/src/**: dm-bench/host-no-throw "error"
 request 16: .oxlintrc.json ignorePatterns: tools/oxlint/anti-slop/**
 standard: .oxlintrc.json plugins: eslint
 standard: .oxlintrc.json plugins: typescript
@@ -240,7 +297,7 @@ standard: .oxlintrc.json plugins: react-perf
 standard: .oxlintrc.json plugins: promise
 standard: .oxlintrc.json plugins: node
 standard: .oxlintrc.json plugins: vue
-standard: .oxlintrc.json jsPlugins: [{"name":"anti-slop","specifier":"./tools/oxlint/anti-slop/index.ts"},{"name":"sonarjs","specifier":"eslint-plugin-sonarjs"}]
+standard: .oxlintrc.json jsPlugins: [{"name":"anti-slop","specifier":"./tools/oxlint/anti-slop/index.ts"},{"name":"sonarjs","specifier":"eslint-plugin-sonarjs"},{"name":"dm-bench","specifier":"./tools/oxlint/dm-bench/index.ts"}]
 standard: .oxlintrc.json options: {"typeAware":true,"typeCheck":true,"denyWarnings":true,"reportUnusedDisableDirectives":"error"}
 standard: .oxlintrc.json env: {"builtin":true,"node":true}
 request 22: .oxfmtrc.json ignorePatterns: **/*.md

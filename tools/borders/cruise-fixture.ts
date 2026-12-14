@@ -1,13 +1,12 @@
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
+import { writeSourceFile, writeSourceTree } from "#tools/source-tree.ts";
+import type { SourceTree } from "#tools/source-tree.ts";
 import { cruise } from "dependency-cruiser";
 import extractDepcruiseOptions from "dependency-cruiser/config-utl/extract-depcruise-options";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { z } from "zod";
-
-// A test names its files by their path below the root of the tree, so that it reads like the folder it stands for.
-type SourceTree = Readonly<Record<string, string>>;
 
 const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -35,11 +34,6 @@ const installedPackages = [
 ];
 
 const workspacePackages = ["client", "contract", "host"];
-
-const writeSourceFile = async (file: string, content: string): Promise<void> => {
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, content);
-};
 
 const installPackage = async (root: string, name: string): Promise<void> => {
   const folder = path.join(root, "node_modules", name);
@@ -69,11 +63,7 @@ const writeTree = async (root: string, tree: SourceTree): Promise<void> => {
     await linkWorkspacePackage(root, name);
   });
 
-  const sources = Object.entries(tree).map(async ([file, content]: readonly [string, string]) => {
-    await writeSourceFile(path.join(root, file), content);
-  });
-
-  await Promise.all([...installs, ...links, ...sources]);
+  await Promise.all([...installs, ...links, writeSourceTree(root, tree)]);
 };
 
 // The repository's own settings, read once for every tree a test cruises.

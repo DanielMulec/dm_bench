@@ -34,7 +34,7 @@ The agent that measured the spike recommended plain TypeScript. The session that
 
 ## Consequences
 
-- Where a resource is opened and closed (a Harness process, a socket, the database), plain TypeScript rests on discipline and on the stress test. Effect would have given a guarantee there. The three rules above are the answer. How far a check can enforce rule 2 is settled in the first Host ticket.
+- Where a resource is opened and closed (a Harness process, a socket, the database), plain TypeScript rests on discipline and on the stress test. Effect would have given a guarantee there. The three rules above are the answer. The first Host ticket settled how far a check enforces rules 2 and 3: two lint rules of our own, in our plugin `dm-bench`, hold them in the Host's code. `dm-bench/host-background-work-in-one-place` lets only `background/` start work that takes time, and lets only the edges that hand a promise to their caller (the start of the Host, the program and the Harness module) await it; `dm-bench/host-no-throw` refuses every `throw` and every `Promise.reject`. What the two rules cannot see is held by the review and by the stress test, and `docs/checks.md` names it.
 - Zod is in the Host in any case: the Claude Agent SDK requires it.
 - The protocol is a few hundred lines that can be read in full. What a framework would bring (cancellation, the handling of streams, typed errors) is ours to write.
 - The phone milestone builds on this path. How a phone reaches a Host that listens on `127.0.0.1` only is decided in the phone's spec; the protocol stays the same.
