@@ -44,6 +44,6 @@ export { MessageLimit, smallestMessageLimit } from "./message-limit.ts";
 
 export type { ItemPut, SessionNow, TextAppended } from "./parts.ts";
 
-export { jsonValueSchema, largestJsonNesting } from "./json.ts";
+export { jsonValueSchema, largestJsonNesting, largestJsonText, largestJsonValues } from "./json.ts";
 
 export type { JsonValue } from "./json.ts";

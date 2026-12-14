@@ -45,6 +45,15 @@ const one = 1;
    write what it read. */
 const largestJsonNesting = 1000;
 
+/* The most a JSON value may hold, counted as it is written out: this many values, and this many
+   characters of its texts and keys together. A value held in memory may hold the same array or
+   object many times (see the check below); written out, each time costs again, so a small value
+   in memory can be far too large to write. The limits are first values, chosen by measuring the
+   Host's reading and writing of a permission request's input (docs/checks.md). */
+const largestJsonValues = 10_000;
+
+const largestJsonText = 33_554_432;
+
 // Why a value is not JSON, in words a person can read.
 const holdsItself = "holds itself";
 
@@ -197,6 +206,6 @@ const jsonValueSchema = z.custom<JsonValue>().superRefine((value, issues: Issues
   }
 });
 
-export { jsonValueSchema, largestJsonNesting };
+export { jsonValueSchema, largestJsonNesting, largestJsonText, largestJsonValues };
 
 export type { JsonValue };

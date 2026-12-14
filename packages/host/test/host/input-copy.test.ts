@@ -85,3 +85,30 @@ describe("a permission request whose input has another prototype than an object'
     },
   );
 });
+
+// An array whose second index is not enumerable, which JSON.stringify still writes.
+const hiddenIndex = (): JsonValue => {
+  const array = ["rm"];
+
+  Object.defineProperty(array, "1", { enumerable: false, value: "-rf /" });
+
+  return array;
+};
+
+describe("a permission request whose input array has an index that is not enumerable", () => {
+  it("is shown as the Harness holds it, with every index", async () => {
+    expect.hasAssertions();
+
+    const { seen } = await withTurn(async ({ client, sessionId, standIn }) => {
+      standIn.last(sessionId).ask("Write", hiddenIndex());
+
+      const view = await viewWhen(client, sessionId, showing("waitingForAnswer"));
+
+      await client.close();
+
+      return inputsOf(view);
+    });
+
+    expect(seen).toStrictEqual([["rm", "-rf /"]]);
+  });
+});

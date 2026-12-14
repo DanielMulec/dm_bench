@@ -1,6 +1,7 @@
 import { jsonValueSchema, largestFailureMessageLength, toolNameSchema } from "@dm-bench/contract";
 import type { JsonValue } from "@dm-bench/contract";
 import { describe } from "#host/described.ts";
+import { inputCopy } from "./input-copy.ts";
 import { z } from "zod";
 
 /* What a Harness reports, as the seam promises it, and the reading of every report where it
@@ -123,37 +124,31 @@ type Checked<Value = Happening> =
 // Words for a report whose reading failed, by what was thrown.
 const readingFailed = (cause: unknown): string => `reading it failed: ${describe(cause)}`;
 
-// A copy of the input, made as the HTML structured clone does; it reads every part once.
-const copied = (input: JsonValue): Checked<JsonValue> => {
-  try {
-    return { ok: true, value: structuredClone(input) };
-  } catch (error) {
-    return { ok: false, threw: true, why: readingFailed(error) };
-  }
-};
-
 // The issues of an input, where they are in its report.
 const inInput = (issues: readonly Issue[]): readonly Issue[] =>
   issues.map(({ message, path }) => ({ message, path: ["input", ...path] }));
 
-/* The input of a permission request, copied first and then checked once, as the contract checks
-   it: the Host holds a copy of its own, so that a Harness that changes the input after it
-   reported it cannot change what the Host shows, and what the Host holds is plain JSON, without a
-   toJSON, a getter or a prototype that could make it write or read otherwise than it was checked.
-   An object whose prototype is not an object's is copied as a plain object of its own enumerable
-   data. Where the copy fails, the input itself is checked, so that its refusal has the same words
-   as when the check comes first: a value that is not JSON, or a part that throws when it is read;
-   an input that passes that check and still cannot be copied (a Proxy) fails as its copy failed.
-   The cost grows with the input's size: one copy and one check for each report. */
+/* The input of a permission request, copied first by the Host's own walk (input-copy.ts) and then
+   checked once, as the contract checks it: the Host holds a copy of its own, which shares nothing,
+   so that a Harness that changes the input after it reported it cannot change what the Host
+   shows, and what the Host holds is plain JSON, without a toJSON, a getter or a prototype that
+   could make it write or read otherwise than it was checked, and never more than the contract
+   allows to write. An input too large to write is refused with the words of the walk; one the
+   check refuses keeps the check's words; a part that throws when it is read fails the reading.
+   The cost grows with the input as it is written out, up to the contract's limits: one walk
+   and one check for each report. */
 const ownInput = (input: JsonValue): Checked<JsonValue> => {
-  const copy = copied(input);
-  const read = jsonValueSchema.safeParse(copy.ok ? copy.value : input);
+  const copy = inputCopy(input);
 
-  if (!read.success) {
-    return { ok: false, threw: false, why: whyOf(inInput(read.error.issues)) };
+  if (!copy.ok) {
+    return { ok: false, threw: false, why: whyOf(inInput([{ message: copy.why, path: [] }])) };
   }
 
-  return copy.ok ? { ok: true, value: read.data } : { ok: false, threw: true, why: copy.why };
+  const read = jsonValueSchema.safeParse(copy.value);
+
+  return read.success
+    ? { ok: true, value: read.data }
+    : { ok: false, threw: false, why: whyOf(inInput(read.error.issues)) };
 };
 
 /* Checks a report. A report may throw while it is read (a getter, a Proxy), so the check runs

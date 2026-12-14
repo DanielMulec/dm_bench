@@ -1,4 +1,6 @@
+import { largestJsonText, largestJsonValues } from "@dm-bench/contract";
 import type { Happening } from "@dm-bench/host";
+import type { JsonValue } from "@dm-bench/contract";
 import { z } from "zod";
 
 /* Reports that do not fit what the seam promises, as a Harness module that breaks its types could
@@ -71,6 +73,12 @@ const noKind = "The Harness reported something that the Host could not read (no 
 
 const notJson = "input: is not JSON";
 
+const tooLargeToShow = `too large to show: written out, it holds more than ${largestJsonValues} values or ${largestJsonText} characters`;
+
+const none = 0;
+
+const one = 1;
+
 const receivedObject = "Invalid input: expected string, received object";
 
 const receivedUndefined = "Invalid input: expected string, received undefined";
@@ -105,8 +113,28 @@ const askedWithItself: BadReport = {
   words: denied("input: holds itself"),
 };
 
+// Arrays each holding the next one twice: in memory 26 arrays, written out 2^25 texts.
+const sharedLevels = 25;
+
+const sharedManyTimes = (): JsonValue => {
+  let shared: JsonValue = "shared text";
+
+  for (let level = none; level < sharedLevels; level += one) {
+    shared = [shared, shared];
+  }
+
+  return shared;
+};
+
 const askedBadly: readonly BadReport[] = [
   askedWithItself,
+  {
+    denies: true,
+    endsTurn: false,
+    name: "a permission request whose input shares one array many times, too large to write",
+    report: () => passedOff.parse({ ...fitting, input: sharedManyTimes() }),
+    words: denied(`input: ${tooLargeToShow}`),
+  },
   {
     denies: true,
     endsTurn: false,
