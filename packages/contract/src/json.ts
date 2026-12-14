@@ -13,9 +13,13 @@ const jsonPrimitiveSchema = z.union([z.boolean(), z.number(), z.string(), z.null
 
 const noValue = 0;
 
+/* Any object but an array: built once, for the check asks it of every value, and building a
+   schema costs far more than using one. */
+const anyObject = z.looseObject({});
+
 // An object that JSON.parse could have made, and not an array, a Map or a Date.
 const isPlainObject = (value: unknown): value is object => {
-  if (!z.looseObject({}).safeParse(value).success) {
+  if (!anyObject.safeParse(value).success) {
     return false;
   }
 
