@@ -1,11 +1,12 @@
 import type { Item, SessionNow } from "@dm-bench/contract";
-import { describe, expect, it } from "vitest";
 import {
+  MessageLimit,
   itemPutEvents,
   smallestMessageLimit,
   snapshotParts,
   writeMessage,
 } from "@dm-bench/contract";
+import { describe, expect, it } from "vitest";
 import type { AttachResult } from "./sessions.ts";
 import type { Script } from "./scripted-peer.ts";
 import type { TestClient } from "./test-client.ts";
@@ -31,9 +32,9 @@ const snapshotsOf =
       ];
     }
 
-    const parts = snapshotParts(message.id, session, smallestMessageLimit);
-
-    return parts.ok ? parts.value.map((part) => writeMessage(part)) : [];
+    return snapshotParts(message.id, session, MessageLimit.smallest).map((part) =>
+      writeMessage(part),
+    );
   };
 
 // Attaches the test Client to one Session and gives the result.
@@ -72,9 +73,7 @@ const sessionTwo: SessionNow = { items: [], sequence: 9, sessionId: "session-2",
 
 const onePart = 1;
 
-const partsOfSessionOne = snapshotParts("attach-1", sessionOne, smallestMessageLimit);
-
-const partCountOfSessionOne = partsOfSessionOne.ok ? partsOfSessionOne.value.length : onePart;
+const partCountOfSessionOne = snapshotParts("attach-1", sessionOne, MessageLimit.smallest).length;
 
 const stateChanged = (sessionId: string, sequence: number): string =>
   writeMessage({
@@ -205,15 +204,12 @@ const laterAnswer: Item = { ...longAnswer, itemId: "item-3", position: 2 };
 
 const putLaterAnswer = itemPutEvents(
   { item: laterAnswer, sequence: nextAfter(sessionOne), sessionId: "session-1" },
-  smallestMessageLimit,
+  MessageLimit.smallest,
 );
 
 const eventsAfterSessionOne = [
-  ...(putLaterAnswer.ok ? putLaterAnswer.value.map((message) => writeMessage(message)) : []),
-  stateChanged(
-    "session-1",
-    nextAfter(sessionOne) + (putLaterAnswer.ok ? putLaterAnswer.value.length : onePart),
-  ),
+  ...putLaterAnswer.map((message) => writeMessage(message)),
+  stateChanged("session-1", nextAfter(sessionOne) + putLaterAnswer.length),
 ];
 
 describe("a late Client", () => {

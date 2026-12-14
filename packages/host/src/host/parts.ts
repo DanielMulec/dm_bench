@@ -1,6 +1,6 @@
 import type { Background } from "#host/background/background.ts";
 import type { Harness } from "#host/harness/harness.ts";
-import type { Limits } from "#host/limits.ts";
+import type { HostLimits } from "#host/limits.ts";
 import type { Line } from "#host/line.ts";
 
 // What a Host is built from when it starts.
@@ -8,7 +8,7 @@ interface HostParts {
   readonly allowedOrigins: readonly string[];
   readonly background: Readonly<Background>;
   readonly harness: Harness;
-  readonly limits: Limits;
+  readonly limits: HostLimits;
   readonly line: Readonly<Line>;
   readonly report: (message: string) => void;
   readonly token: string;

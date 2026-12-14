@@ -1,6 +1,6 @@
+import { MessageLimit, snapshotParts, writeMessage } from "@dm-bench/contract";
 import type { Reading, SessionNow, SessionView } from "@dm-bench/contract";
 import { describe, expect, it } from "vitest";
-import { smallestMessageLimit, snapshotParts, writeMessage } from "@dm-bench/contract";
 import type { Script } from "./scripted-peer.ts";
 import { talkTo } from "./talk-to.ts";
 import { within } from "#test/host/steps.ts";
@@ -45,11 +45,10 @@ describe("a call after the test Client broke on a message no call waited for", (
 
 const session: SessionNow = { items: [], sequence: 1, sessionId: "session-1", state: "running" };
 
-const snapshotOfTheSession: Script = (message) => {
-  const parts = snapshotParts(message.id, session, smallestMessageLimit);
-
-  return message.kind === "attach" && parts.ok ? parts.value.map((part) => writeMessage(part)) : [];
-};
+const snapshotOfTheSession: Script = (message) =>
+  message.kind === "attach"
+    ? snapshotParts(message.id, session, MessageLimit.smallest).map((part) => writeMessage(part))
+    : [];
 
 const nowReady = writeMessage({
   event: { state: "ready", type: "stateChanged" },

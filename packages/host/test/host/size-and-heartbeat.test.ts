@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readHostMessage, writeRequest } from "@dm-bench/contract";
+import { readHostMessage, smallestMessageLimit, writeRequest } from "@dm-bench/contract";
 import type { RawClient } from "./raw-client.ts";
 import type { RunningHost } from "@dm-bench/host";
 import { StandIn } from "#test/stand-ins/stand-in-harness.ts";
@@ -14,6 +14,8 @@ import { within } from "./steps.ts";
    without end. */
 
 const messageLimit = 4096;
+
+const oneByte = 1;
 
 const heartbeat = 40;
 
@@ -148,6 +150,44 @@ describe("the size of a message", () => {
     );
 
     expect(seen).toStrictEqual({ answer: "response", length: messageLimit });
+  });
+});
+
+describe("a message limit the contract cannot cut to", () => {
+  it("takes the contract's smallest limit when given one below it, or a number that is no limit", async () => {
+    expect.hasAssertions();
+
+    const tooSmall = [smallestMessageLimit - oneByte, Number.NaN];
+
+    const seen = await Promise.all(
+      tooSmall.map(async (message) => {
+        const { seen: answered } = await withHost(
+          { harness: new StandIn(), limits: { message } },
+          async (host: RunningHost) => {
+            const [atTheSmallest, aboveIt] = [
+              await openRawClient(host.url),
+              await openRawClient(host.url),
+            ];
+
+            atTheSmallest.send(requestOfLength(smallestMessageLimit));
+            aboveIt.send(requestOfLength(smallestMessageLimit + oneByte));
+
+            const answer = await answers(atTheSmallest);
+            const closed = await within(manyIntervals, aboveIt.closed, "still open");
+
+            await atTheSmallest.close();
+
+            return { answer, closed };
+          },
+        );
+
+        return answered;
+      }),
+    );
+
+    expect(seen).toStrictEqual(
+      tooSmall.map(() => ({ answer: "response", closed: { code: 1009, reason: "" } })),
+    );
   });
 });
 

@@ -1,4 +1,4 @@
-import { smallestMessageLimit } from "@dm-bench/contract";
+import { MessageLimit } from "@dm-bench/contract";
 
 /* How long the Host waits for each step of a stop, how often it checks that a connection is
    alive, and the largest message. These are first values; the stop ticket (#42) and the quit
@@ -19,6 +19,11 @@ interface Limits {
   readonly work: number;
 }
 
+// The limits a Host runs with: the message limit checked by the contract, so that it can cut to it.
+interface HostLimits extends Omit<Limits, "message"> {
+  readonly message: MessageLimit;
+}
+
 /* The SDK's own close ends the input, sends SIGTERM after 2 s and SIGKILL after 7 s, so the
    process limit lets that run to its end. T3 Code waits 10 s for an interrupt. */
 const defaultLimits: Limits = {
@@ -30,13 +35,15 @@ const defaultLimits: Limits = {
   work: 1000,
 };
 
-// The limits a Host runs with: the defaults, with those given instead, and a message limit the contract can cut to.
-const limitsOf = (given: Partial<Limits> = {}): Limits => {
+/* The limits a Host runs with: the defaults, with those given instead. A message limit the
+   contract cannot cut to, below its smallest or no number at all, gives the smallest. */
+const limitsOf = (given: Partial<Limits> = {}): HostLimits => {
   const merged = { ...defaultLimits, ...given };
+  const message = MessageLimit.read(merged.message);
 
-  return { ...merged, message: Math.max(merged.message, smallestMessageLimit) };
+  return { ...merged, message: message.ok ? message.value : MessageLimit.smallest };
 };
 
 export { limitsOf };
 
-export type { Limits };
+export type { HostLimits, Limits };
