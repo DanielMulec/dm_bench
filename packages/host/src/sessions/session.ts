@@ -8,14 +8,13 @@ import type {
   SessionOccurrence,
   StopOutcome,
 } from "./hands.ts";
+import type { OpenProcess, Opened } from "./open-process.ts";
 import type { OpenRequest, PermissionRequest } from "./requests.ts";
 import type { TextItem, Watcher } from "./conversation.ts";
 import { takeSessionEvent, takeWithoutProcess } from "./dispatch.ts";
 import { Conversation } from "./conversation.ts";
 import type { HostLimits } from "#host/limits.ts";
-import type { OpenProcess } from "./open-process.ts";
 import { Requests } from "./requests.ts";
-import type { Result } from "@dm-bench/contract";
 import type { SessionPhase } from "#host/lifecycle/session-phases.ts";
 import { clientStates } from "#host/lifecycle/session-phases.ts";
 import { openProcess } from "./open-process.ts";
@@ -165,7 +164,7 @@ class Session implements SessionHands {
     this.#turn = { runs: false, text: "none" };
   }
 
-  public openProcess(): Result<Readonly<OpenProcess>, "harnessUnavailable"> {
+  public openProcess(): Opened {
     const { background, harness, place, raise } = this.#context;
 
     const opened = openProcess(harness, place, {
@@ -190,8 +189,11 @@ class Session implements SessionHands {
       },
     });
 
+    // A process whose output cannot be read is held all the same: the Host must still close it.
     if (opened.ok) {
       this.#process = opened.value;
+    } else if ("unread" in opened) {
+      this.#process = opened.unread;
     }
 
     return opened;

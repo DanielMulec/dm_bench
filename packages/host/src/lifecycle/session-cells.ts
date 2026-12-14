@@ -99,8 +99,8 @@ const sessionCells = {
   },
   openProcessAndSend: {
     events: ["prompt"],
-    next: ["running", "ready", "stays"],
-    says: "Opens a Harness process for the Session, inside the failure handling, and hands it the prompt. Both worked: puts the prompt into the conversation and answers ok. Opening failed: a failure item with the reason, the answer harnessUnavailable, and the phase stays. The process opened but did not take the prompt: a failure item, harnessUnavailable, and the Session is ready.",
+    next: ["running", "ready", "closeNotConfirmed", "stays"],
+    says: "Opens a Harness process for the Session, inside the failure handling, and hands it the prompt. Both worked: puts the prompt into the conversation and answers ok. Opening failed: a failure item with the reason, the answer harnessUnavailable, and the phase stays. The process opened but did not take the prompt: a failure item, harnessUnavailable, and the Session is ready. The process opened but its output cannot be read (looking at it throws), so the Host can never learn that it ended: a failure item with the reason and harnessUnavailable; the Host asks the Harness to close the process, and a second failure item says that the process may still be running (or that the Harness did not take the close) and that this Session cannot go on, so that a new Session must be started. The Session is closeNotConfirmed and holds the process: a stopTurn and the Host's stop ask for the close again, and the stop's report names the Session.",
   },
   openRequest: {
     events: ["asked"],

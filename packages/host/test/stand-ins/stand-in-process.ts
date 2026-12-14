@@ -7,13 +7,14 @@ import type {
   Prompt,
   SessionPlace,
 } from "@dm-bench/host";
-import { failedWith, interruptFailing } from "./failures.ts";
+import { failedWith, interruptFailing, thrownFor } from "./failures.ts";
 import type { JsonValue } from "@dm-bench/contract";
 
 /* One process of the stand-in Harness, for one Session. The test pushes what the process reports;
    the Host reads it through `happenings`, which ends, or fails, only when the test ends the
    process. Each call the Host makes is recorded, and each can be made to fail as the stand-in
-   that opened the process planned. */
+   that opened the process planned, also the looks at the output: `happenings` itself and the
+   iterator it gives can throw, and then the Host can never read the output. */
 
 // What a process does when the Host interrupts its turn.
 type OnInterrupt = "askThenEndTurn" | "endTurn" | "nothing";
@@ -66,8 +67,6 @@ const pieceOf = (text: string): Next => ({
 });
 
 class StandInProcess implements HarnessProcess {
-  public readonly happenings: Readonly<AsyncIterable<Happening, "ended">>;
-
   public readonly place: SessionPlace;
 
   readonly #answers: { readonly askId: string; readonly decision: Decision }[] = [];
@@ -104,6 +103,9 @@ class StandInProcess implements HarnessProcess {
   // Whether the Host gave up reading the output before it ended.
   #givenUp = false;
 
+  // Whether a look at the output threw, as planned: then the Host can never read it.
+  #unreadable = false;
+
   // How many items of the output the Host has taken.
   #taken = none;
 
@@ -115,23 +117,18 @@ class StandInProcess implements HarnessProcess {
   public constructor(place: SessionPlace, owner: Owner) {
     this.place = place;
     this.#owner = owner;
-    this.happenings = {
-      [Symbol.asyncIterator]: (): AsyncIterator<Happening, "ended"> => ({
-        next: async (): Promise<IteratorResult<Happening, "ended">> => {
-          const result = await this.#next();
+  }
 
-          return result;
-        },
-        // The Host gives up reading the output; the stand-in notes it and hands over nothing more.
-        return: async (): Promise<IteratorResult<Happening, "ended">> => {
-          this.#givenUp = true;
+  // The output, unless a look at it fails as planned.
+  public get happenings(): Readonly<AsyncIterable<Happening, "ended">> {
+    this.#look("happenings");
 
-          const ended = await Promise.resolve({ done: true, value: "ended" } as const);
+    return { [Symbol.asyncIterator]: () => this.#iterator() };
+  }
 
-          return ended;
-        },
-      }),
-    };
+  // Whether a look at the output threw, so that the Host could never read it.
+  public get unreadable(): boolean {
+    return this.#unreadable;
   }
 
   public get answers(): readonly { readonly askId: string; readonly decision: Decision }[] {
@@ -298,6 +295,37 @@ class StandInProcess implements HarnessProcess {
 
   public withdraw(askId: string): void {
     this.#push({ happening: { askId, type: "withdrawn" }, kind: "happening" });
+  }
+
+  // The iterator of the output, unless it fails as planned.
+  #iterator(): AsyncIterator<Happening, "ended"> {
+    this.#look("iterate");
+
+    return {
+      next: async (): Promise<IteratorResult<Happening, "ended">> => {
+        const result = await this.#next();
+
+        return result;
+      },
+      // The Host gives up reading the output; the stand-in notes it and hands over nothing more.
+      return: async (): Promise<IteratorResult<Happening, "ended">> => {
+        this.#givenUp = true;
+
+        const ended = await Promise.resolve({ done: true, value: "ended" } as const);
+
+        return ended;
+      },
+    };
+  }
+
+  // A look at the output throws when the stand-in planned it to fail.
+  #look(look: "happenings" | "iterate"): void {
+    const injected = this.#owner.failure(look);
+
+    if (injected !== "works") {
+      this.#unreadable = true;
+      thrownFor(injected);
+    }
   }
 
   // The next thing the process reports, as soon as the test has pushed it.

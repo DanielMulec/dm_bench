@@ -66,6 +66,41 @@ const unreportedMisreports = (stage: Readonly<Stage>): readonly string[] => {
       ];
 };
 
+/* A Session whose last process's output the Host could not read can never take a prompt again,
+   by the table: the Host cannot learn that its process ended (ADR 0012). The first property lets
+   such a Session, and only such a one, end without a last turn, when it shows stopNotConfirmed
+   and says that it cannot go on, so that this exception hides no other way of getting stuck. */
+
+type Unread = { readonly problem: string; readonly unread: true } | { readonly unread: false };
+
+// The words with which a Session says that it cannot go on.
+const cannotGoOn = "This Session cannot go on; start a new Session.";
+
+const outputUnread = (
+  stage: Readonly<Stage>,
+  client: Named["client"],
+  sessionId: string,
+): Unread => {
+  const process = stage.parts.standIn.processes.findLast(
+    ({ place }) => place.sessionId === sessionId,
+  );
+
+  if (process?.unreadable !== true) {
+    return { unread: false };
+  }
+
+  const view = client.view(sessionId);
+  const shown = view.ok && view.value.state === "stopNotConfirmed";
+  const said = shown && failuresOf(view.value).some((message) => message.includes(cannotGoOn));
+
+  return {
+    problem: said
+      ? ""
+      : `Session ${sessionId}, whose output could not be read, does not say that it cannot go on: ${JSON.stringify(view)}`,
+    unread: true,
+  };
+};
+
 /* The findings common to both properties. `reports` holds what the Host reported beyond its
    failure report and the Clients, such as the reasons in a stop's report. */
 const findings = (
@@ -94,4 +129,4 @@ const findings = (
   ];
 };
 
-export { findings };
+export { findings, outputUnread };

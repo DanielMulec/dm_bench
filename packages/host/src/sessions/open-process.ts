@@ -8,9 +8,9 @@ import type {
   Prompt,
   SessionPlace,
 } from "#host/harness/harness.ts";
+import type { Failure, Result } from "@dm-bench/contract";
 import { guarded, interruptOf } from "#host/harness/guard.ts";
 import type { Misfit } from "#host/harness/reports.ts";
-import type { Result } from "@dm-bench/contract";
 import { reportSchema } from "#host/harness/reports.ts";
 
 /* The Harness process of a Session, while the Session has one. Every call to it is made inside
@@ -84,22 +84,36 @@ class OpenProcess {
   }
 }
 
-/* Opens a Harness process for a Session, inside the failure handling, and starts reading what it
-   reports until its output ends. */
-const openProcess = (
-  harness: Harness,
-  place: SessionPlace,
+/* A process that opened but whose output cannot be read: its `happenings`, or the iterator they
+   give, threw. The output is the one way the Host learns that a process ended (ADR 0012), so it
+   can never learn that this one did: the Session holds it, as a process to close. */
+interface Unread {
+  readonly failure: Failure<"harnessUnavailable">;
+  readonly ok: false;
+  readonly unread: Readonly<OpenProcess>;
+}
+
+// A process opened and read, one that could not be opened, or one whose output cannot be read.
+type Opened = Result<Readonly<OpenProcess>, "harnessUnavailable"> | Unread;
+
+// The iterator of a process's output, given; a Harness may fail to give it, by a throw.
+interface Output {
+  readonly ok: true;
+  readonly value: Readonly<AsyncIterator<Happening>>;
+}
+
+const outputOf = (process: HarnessProcess): Output => ({
+  ok: true,
+  value: process.happenings[Symbol.asyncIterator](),
+});
+
+/* Reads what the process reports until its output ends. It is heard as anything, and taken only
+   when it is what the seam promises. */
+const readOutput = (
+  items: Readonly<AsyncIterator<Happening>>,
+  sessionId: string,
   context: ProcessContext,
-): Result<Readonly<OpenProcess>, "harnessUnavailable"> => {
-  const opened = guarded(() => harness.open(place));
-
-  if (!opened.ok) {
-    return opened;
-  }
-
-  const process = opened.value;
-
-  // What the process reports is heard as anything, and taken only when it is what the seam promises.
+): void => {
   context.background.hear({
     each: (read) => {
       if (read.ok) {
@@ -111,14 +125,34 @@ const openProcess = (
     ended: (outcome) => {
       context.ended(outcome.ok ? {} : { error: outcome.reason });
     },
-    items: () => process.happenings,
-    name: `the output of Session ${place.sessionId}`,
+    items: () => ({ [Symbol.asyncIterator]: (): Readonly<AsyncIterator<Happening>> => items }),
+    name: `the output of Session ${sessionId}`,
     promised: reportSchema,
   });
+};
 
-  return { ok: true, value: new OpenProcess(process, context) };
+/* Opens a Harness process for a Session, inside the failure handling, and starts reading what it
+   reports until its output ends. Each look at the output is made inside the failure handling as
+   well. */
+const openProcess = (harness: Harness, place: SessionPlace, context: ProcessContext): Opened => {
+  const opened = guarded(() => harness.open(place));
+
+  if (!opened.ok) {
+    return opened;
+  }
+
+  const held = new OpenProcess(opened.value, context);
+  const output = guarded(() => outputOf(opened.value));
+
+  if (!output.ok) {
+    return { failure: output.failure, ok: false, unread: held };
+  }
+
+  readOutput(output.value, place.sessionId, context);
+
+  return { ok: true, value: held };
 };
 
 export { openProcess };
 
-export type { OpenProcess };
+export type { OpenProcess, Opened, Unread };

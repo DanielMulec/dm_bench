@@ -5,7 +5,9 @@ import { smallestMessageLimit } from "@dm-bench/contract";
 /* The failures the stand-in injects into the calls the Host makes to it: each is a throw of some
    kind, a failed result, or for an interrupt a rejection or a promise that does not settle. */
 
-type Call = "answer" | "close" | "interrupt" | "open" | "send";
+/* The calls the Host makes to the stand-in, and the two looks at a process's output: its
+   `happenings` and the iterator they give ([Symbol.asyncIterator]()). */
+type Call = "answer" | "close" | "happenings" | "interrupt" | "iterate" | "open" | "send";
 
 /* How a call fails: by a throw of an Error, of a text, of an object with the failure's words, of
    a value that holds itself, of one with words far longer than a failure's, of a function, which
@@ -104,6 +106,14 @@ const failing = {
 // A call that fails by a throw throws; any other way gives the failed result.
 const failedWith = ({ how, message }: Injected): Unavailable => failing[how](message);
 
+/* A look at the output that fails as planned: a throw, for a getter and an iterator have no
+   result to fail with; a way that is no throw throws an Error with the failure's words. */
+const thrownFor = (injected: Injected): never => {
+  failedWith(injected);
+
+  return throwValue(new Error(injected.message));
+};
+
 // An interrupt that fails as planned: it never settles, rejects, throws, or gives a failed result.
 const interruptFailing = async (injected: Injected): Promise<Done> => {
   if (injected.how === "hang") {
@@ -119,6 +129,6 @@ const interruptFailing = async (injected: Injected): Promise<Done> => {
   return failedWith(injected);
 };
 
-export { failedWith, interruptFailing };
+export { failedWith, interruptFailing, thrownFor };
 
 export type { Call, HowItFails, Injected };

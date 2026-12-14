@@ -184,12 +184,13 @@ class Stage {
     this.#failures.push(message);
   }
 
-  // The last process of a Session whose output goes on, if it has one.
+  /* The last process of a Session whose output goes on, if it has one; an output the Host could
+     not read does not go on for it. */
   public processOf(sessionId: string): Readonly<StandInProcess> | "none" {
     const process =
       this.parts.standIn.processes.findLast(({ place }) => place.sessionId === sessionId) ?? "none";
 
-    return process === "none" || process.ending ? "none" : process;
+    return process === "none" || process.ending || process.unreadable ? "none" : process;
   }
 
   // Lets every interrupt that waits to fail reject now.

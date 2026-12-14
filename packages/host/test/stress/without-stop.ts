@@ -1,10 +1,10 @@
 import type { Result, SessionState, SessionView } from "@dm-bench/contract";
+import { findings, outputUnread } from "./findings.ts";
 import type { Named } from "./slots.ts";
 import type { Stage } from "./stage.ts";
 import type { StandInProcess } from "#test/stand-ins/stand-in-process.ts";
 import type { TestClient } from "#test/test-client/test-client.ts";
 import { connectTestClient } from "#test/test-client/test-client.ts";
-import { findings } from "./findings.ts";
 import { hostLimits } from "./opening.ts";
 import { isDeepStrictEqual } from "node:util";
 import { outcomeOf } from "#test/outcome.ts";
@@ -92,6 +92,12 @@ const turnIn = async (
   client: TestClient,
   sessionId: string,
 ): Promise<string> => {
+  const unread = outputUnread(stage, client, sessionId);
+
+  if (unread.unread) {
+    return unread.problem;
+  }
+
   await free(client, sessionId, roundsToFree);
 
   const prompted = await waitAtEnd(client.request("sendPrompt", { prompt: lastPrompt, sessionId }));

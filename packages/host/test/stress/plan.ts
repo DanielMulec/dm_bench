@@ -98,13 +98,14 @@ const plain = { noNullPrototype: true };
 
 const two = 2;
 
-/* Every way a call of the stand-in can fail, also by a throw of a value whose description throws; an
+/* Every way a call of the stand-in can fail, also by a throw of a value whose description throws,
+   and a look at a process's output (its happenings, their iterator), which only throws; an
    interrupt also by a rejection or by never settling. */
 const failNext = oneof(
   record(
     {
       act: constant("failNext"),
-      call: constantFrom<Call>("answer", "close", "open", "send"),
+      call: constantFrom<Call>("answer", "close", "happenings", "iterate", "open", "send"),
       harness: constant(true),
       how: constantFrom<HowItFails>(
         "result",

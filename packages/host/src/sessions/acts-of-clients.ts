@@ -1,5 +1,5 @@
+import type { OpenProcess, Unread } from "./open-process.ts";
 import type { ProcessHands, Reply, SessionActs, SessionHands, SessionPayloads } from "./hands.ts";
-import type { OpenProcess } from "./open-process.ts";
 import type { OpenRequest } from "./requests.ts";
 
 /* The acts of the cells for what a Client asks of a Session: attaching, a prompt, an answer to
@@ -13,6 +13,33 @@ const notTaken = (
 ): void => {
   session.showFailure(`${what}: ${message}`);
   reply.fail("harnessUnavailable", message);
+};
+
+/* The process opened, but its output cannot be read, so the Host can never learn that it ended
+   (ADR 0012): the prompt is not taken, the Harness is asked to close the process, and the
+   Session holds it as a process whose close is not confirmed. */
+const cannotRead = (
+  session: SessionHands,
+  { failure, unread }: Unread,
+  reply: Reply<"sendPrompt">,
+): "closeNotConfirmed" => {
+  notTaken(session, reply, {
+    message: failure.message,
+    what: "The Harness's output could not be read",
+  });
+
+  const closed = unread.close();
+
+  const reason = closed.ok
+    ? "The Host asked the Harness to close its process, but cannot read its output, so it cannot learn whether the process ended: it may still be running."
+    : `The Harness did not take the close: ${closed.failure.message}. It may still be running, and the Host cannot read its output, so it cannot learn whether the process ended.`;
+
+  const words = `${reason} This Session cannot go on; start a new Session.`;
+
+  session.showFailure(words);
+  session.stopEnded({ ok: false, reason: words });
+
+  return "closeNotConfirmed";
 };
 
 // Hands the prompt to the open process, and says whether a turn now runs.
@@ -79,6 +106,10 @@ const clientActs: Pick<
   },
   openProcessAndSend: (session, { payload }) => {
     const opened = session.openProcess();
+
+    if (!opened.ok && "unread" in opened) {
+      return cannotRead(session, opened, payload.reply);
+    }
 
     if (!opened.ok) {
       notTaken(session, payload.reply, {
