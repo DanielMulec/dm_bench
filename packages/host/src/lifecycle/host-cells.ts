@@ -36,7 +36,7 @@ const hostCells = {
   answerUpgradeRequired: {
     events: ["plainRequest"],
     next: ["stays"],
-    says: "Answered with HTTP 426: the Host speaks only WebSocket.",
+    says: "Answered with HTTP 426 and the header Upgrade: websocket: the Host speaks only WebSocket.",
   },
   beginStop: {
     events: ["stopCalled"],

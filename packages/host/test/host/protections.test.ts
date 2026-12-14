@@ -138,4 +138,22 @@ describe("a request that is not a WebSocket", () => {
       status: 426,
     });
   });
+
+  it("names the protocol it speaks in the answer's Upgrade header, as HTTP asks of a 426", async () => {
+    expect.hasAssertions();
+
+    const { seen } = await withHost({ harness: new StandIn() }, async (host: RunningHost) => {
+      const response = await fetch(`http://127.0.0.1:${host.port}/`);
+
+      await response.body?.cancel();
+
+      return {
+        connection: response.headers.get("connection"),
+        status: response.status,
+        upgrade: response.headers.get("upgrade"),
+      };
+    });
+
+    expect(seen).toStrictEqual({ connection: "Upgrade", status: 426, upgrade: "websocket" });
+  });
 });

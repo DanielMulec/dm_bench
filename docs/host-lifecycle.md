@@ -152,7 +152,7 @@ The Host handles one event at a time, and handling an event never waits. For eve
 ## The Host, in the phase serving
 
 - **A connection asks to become a WebSocket (the HTTP upgrade).** Checks the Origin, then the token, before the WebSocket library sees the request. An Origin that is present and not allowed: HTTP 403. A missing or wrong token: HTTP 401. Nothing in the Host changes. Otherwise the WebSocket opens with the message limit, joins the Host's connections, and the heartbeat watches it. The phase stays. (`gateUpgrade`)
-- **A plain HTTP request arrives.** Answered with HTTP 426: the Host speaks only WebSocket. The phase stays. (`answerUpgradeRequired`)
+- **A plain HTTP request arrives.** Answered with HTTP 426 and the header Upgrade: websocket: the Host speaks only WebSocket. The phase stays. (`answerUpgradeRequired`)
 - **A valid request arrives on a connection.** addProject records the Project and answers its id. startSession answers unknownProject for an unknown Project, and otherwise starts a Session in the phase noProcess and answers its id. sendPrompt, answerPermission and stopTurn answer unknownSession for an unknown Session, and otherwise go to that Session's table. The phase stays. (`handleRequest`)
 - **A valid attach arrives on a connection.** Answers unknownSession for an unknown Session. Otherwise the Session's table takes it, and it sends the snapshot. The phase stays. (`routeAttach`)
 - **A frame arrives that is not a valid message.** Answered with invalidMessage, with the frame's id when one can be read (an id still open on the connection makes it a duplicateId), if the connection is still open. The connection stays open: one bad message ends only itself. The phase stays. (`refuseFrame`)
@@ -169,7 +169,7 @@ The Host handles one event at a time, and handling an event never waits. For eve
 ## The Host, in the phase closingSessions
 
 - **A connection asks to become a WebSocket (the HTTP upgrade).** Refused with HTTP 503: the Host is stopping. The socket was accepted before listening ended, and its upgrade came after; this cell is why such a socket can never hold the stop open. The phase stays. (`refuseUpgradeStopping`)
-- **A plain HTTP request arrives.** Answered with HTTP 426: the Host speaks only WebSocket. The phase stays. (`answerUpgradeRequired`)
+- **A plain HTTP request arrives.** Answered with HTTP 426 and the header Upgrade: websocket: the Host speaks only WebSocket. The phase stays. (`answerUpgradeRequired`)
 - **A valid request arrives on a connection; A valid attach arrives on a connection.** Answered with hostStopping if the connection is still open. Nothing changes. The phase stays. (`answerStopping`)
 - **A frame arrives that is not a valid message.** Answered with invalidMessage, with the frame's id when one can be read (an id still open on the connection makes it a duplicateId), if the connection is still open. The connection stays open: one bad message ends only itself. The phase stays. (`refuseFrame`)
 - **A frame, valid or not, carries an id still open on its connection.** Answered with invalidMessage in a response without an id, so that the open request still gets its one response with that id. The connection stays open. The phase stays. (`refuseDuplicateId`)
@@ -186,7 +186,7 @@ The Host handles one event at a time, and handling an event never waits. For eve
 ## The Host, in the phase closingConnections
 
 - **A connection asks to become a WebSocket (the HTTP upgrade).** Refused with HTTP 503: the Host is stopping. The socket was accepted before listening ended, and its upgrade came after; this cell is why such a socket can never hold the stop open. The phase stays. (`refuseUpgradeStopping`)
-- **A plain HTTP request arrives.** Answered with HTTP 426: the Host speaks only WebSocket. The phase stays. (`answerUpgradeRequired`)
+- **A plain HTTP request arrives.** Answered with HTTP 426 and the header Upgrade: websocket: the Host speaks only WebSocket. The phase stays. (`answerUpgradeRequired`)
 - **A valid request arrives on a connection; A valid attach arrives on a connection.** Answered with hostStopping if the connection is still open. Nothing changes. The phase stays. (`answerStopping`)
 - **A frame arrives that is not a valid message.** Answered with invalidMessage, with the frame's id when one can be read (an id still open on the connection makes it a duplicateId), if the connection is still open. The connection stays open: one bad message ends only itself. The phase stays. (`refuseFrame`)
 - **A frame, valid or not, carries an id still open on its connection.** Answered with invalidMessage in a response without an id, so that the open request still gets its one response with that id. The connection stays open. The phase stays. (`refuseDuplicateId`)
@@ -204,7 +204,7 @@ The Host handles one event at a time, and handling an event never waits. For eve
 ## The Host, in the phase finishingWork
 
 - **A connection asks to become a WebSocket (the HTTP upgrade).** Refused with HTTP 503: the Host is stopping. The socket was accepted before listening ended, and its upgrade came after; this cell is why such a socket can never hold the stop open. The phase stays. (`refuseUpgradeStopping`)
-- **A plain HTTP request arrives.** Answered with HTTP 426: the Host speaks only WebSocket. The phase stays. (`answerUpgradeRequired`)
+- **A plain HTTP request arrives.** Answered with HTTP 426 and the header Upgrade: websocket: the Host speaks only WebSocket. The phase stays. (`answerUpgradeRequired`)
 - **A valid request arrives on a connection; A valid attach arrives on a connection.** Answered with hostStopping if the connection is still open. Nothing changes. The phase stays. (`answerStopping`)
 - **A frame arrives that is not a valid message.** Answered with invalidMessage, with the frame's id when one can be read (an id still open on the connection makes it a duplicateId), if the connection is still open. The connection stays open: one bad message ends only itself. The phase stays. (`refuseFrame`)
 - **A frame, valid or not, carries an id still open on its connection.** Answered with invalidMessage in a response without an id, so that the open request still gets its one response with that id. The connection stays open. The phase stays. (`refuseDuplicateId`)

@@ -147,7 +147,12 @@ class HostServer {
 
         this.#events.plainRequest({
           answer: () => {
-            response.writeHead(plainRequestRefusal.status, { "Content-Type": "application/json" });
+            // HTTP asks that a 426 name the protocol to switch to (RFC 9110, 15.5.22).
+            response.writeHead(plainRequestRefusal.status, {
+              Connection: "Upgrade",
+              "Content-Type": "application/json",
+              Upgrade: "websocket",
+            });
             response.end(bodyOf(plainRequestRefusal));
           },
         });
