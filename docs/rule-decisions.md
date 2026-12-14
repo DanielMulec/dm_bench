@@ -177,6 +177,65 @@ Recommendation: the copy detector reads every code and settings file in the repo
 
 What stays strict: zero copies in all code and all settings, now also in files at the top of the repository. The copied anti-slop folder stays left out as you decided (16).
 
+## Ticket 3, 14 December 2026: request 24, granted
+
+The Host's two modules that receive connections take Node's own objects as parameters, which `typescript/prefer-readonly-parameter-types` refuses. The lead of ticket 3 sent the request below as request 1 of that ticket; here it has the next number of this file, 24. Daniel answered on 14 December 2026:
+
+> Request 1: A
+
+**Where it is in the settings:** an override in `.oxlintrc.json` for `./packages/host/src/connections/**` and `./packages/host/src/background/**`, with its comment naming request 24. It allows exactly five of Node's types as parameters there: `IncomingMessage` and `ServerResponse` from `http`, `Duplex` from `stream`, `Socket` from `net` and `Buffer` from `@types/node`. The rule stays on for every other type in those two folders and for every type everywhere else.
+
+The function wrapper that the request describes had been committed in `4f04758` before Daniel was asked; the commit that brings in this setting removes it, and the Host hands each checked item over as itself.
+
+### The request as Daniel read it
+
+In it, "I" is the third lead of ticket 3, and "you" is Daniel. "Today" is 14 December 2026.
+
+**24. Node's own objects as parameters, in the two Host modules that receive connections.** (Sent to Daniel as request 1 of ticket 3.)
+
+**The rule.** `typescript/prefer-readonly-parameter-types` refuses a function parameter whose type can be changed through it. It protects our own data: a function cannot quietly alter what it was handed.
+
+**Where it cannot be met.** When a Client connects, Node hands the Host three objects: the HTTP request, the network socket and the first bytes. Each WebSocket message arrives as bytes. These objects are changeable by nature, and the Host has to pass them on as they are (to the WebSocket library, or to end the socket). No type of ours makes them readonly; the first developer probed it: the rule refuses them also inside `Readonly<...>` and also when the type is only inferred.
+
+**The version that satisfies the rule, which is in the code now.** The Host does not take Node's events with ordinary listeners. It reads them as streams, checks each item at run time against the types Node promises anyway, and hands the checked item on as a function that returns it, so that no parameter has one of Node's types:
+
+```ts
+// packages/host/src/background/background.ts
+each(() => heard.data);
+
+// packages/host/src/connections/server.ts
+each: (heard) => {
+  const [request, socket, head] = heard();
+  ...
+}
+```
+
+**Why that version is worse.**
+- The run-time check can never fail, so its failure branch is code no test can reach. (The check itself stays under every option, once: Node types what its event streams carry as `any`.)
+- Handing an object over as a function that returns it keeps the letter of the rule and goes around what it means. It was committed today (`4f04758`) before you were asked, which `CODING_STANDARDS.md` forbids. It came from my instruction to merge four copies of that check into one; I am telling you now instead of leaving it.
+
+**The possible solutions.**
+- **A. Allow exactly five of Node's types as parameters, in `packages/host/src/connections/` and `packages/host/src/background/` only:** `IncomingMessage` and `ServerResponse` (the HTTP request and its answer), `Duplex` and `Socket` (the network socket, as Node hands it over at an upgrade and at a new connection) and `Buffer` (bytes). Nothing of `ws` is needed: a WebSocket message arrives as a `Buffer` and a yes/no. The rule stays on for every other type and every other folder. The item is then handed over as itself, and the function wrapper goes. Probed by the third lead on 14 December, 15:30, in the real code and then reverted (`/tmp/t26/lead/probe-request1-option-A.patch`): with the setting below, types, lint and all 267 tests pass; a changeable type of ours (`string[]`) and another of Node's (`URL`) are still refused in those folders. `Socket` was missing from this request's first version, sent at 11:30.
+
+  ```jsonc
+  {
+    // Request 1 (ticket 3): Node hands the Host these objects, and they cannot be readonly.
+    "files": ["./packages/host/src/connections/**", "./packages/host/src/background/**"],
+    "rules": {
+      "typescript/prefer-readonly-parameter-types": ["error", { "allow": [
+        { "from": "package", "package": "http", "name": ["IncomingMessage", "ServerResponse"] },
+        { "from": "package", "package": "stream", "name": "Duplex" },
+        { "from": "package", "package": "net", "name": "Socket" },
+        { "from": "package", "package": "@types/node", "name": "Buffer" }
+      ] }]
+    }
+  }
+  ```
+- **B. Keep the rule as it is, and go back to four copies of the check,** each keeping Node's objects in local variables. No function wrapper, nothing to allow; four checks that no test can reach instead of one (branch coverage about 92% instead of 93.7%).
+- **C. Keep the code as it is,** with your go-ahead for the function wrapper in this one place, recorded in `docs/checks.md` as a known way around.
+
+**Recommendation: A.** The rule exists to protect our data, and these objects are not ours and cannot be readonly. A names the exact types and the two folders, so the rule keeps its force everywhere else, and the code says what it does. If you would rather loosen nothing, B is the honest strict version.
+
 ## Every switch-off, as the check reads it
 
 One line for each switch-off, in the form that `pnpm check:decisions` prints it, after its reason. The reason is `request` and the number of Daniel's request above, or `standard` for a setting that `CODING_STANDARDS.md` makes or a tool's own default written out. A line comes in with Daniel's yes and goes out when its switch-off is gone.
@@ -224,6 +283,7 @@ request 14: .oxlintrc.json rules: react/function-component-definition ["error",{
 request 21: .oxlintrc.json rules: react/jsx-filename-extension ["error",{"extensions":[".tsx"]}]
 request 15: .oxlintrc.json overrides ./vitest.config.ts: import/no-default-export "off"
 request 17: .oxlintrc.json overrides ./tools/**, ./packages/host/**: import/no-nodejs-modules "off"
+request 24: .oxlintrc.json overrides ./packages/host/src/connections/**, ./packages/host/src/background/**: typescript/prefer-readonly-parameter-types ["error",{"allow":[{"from":"package","package":"http","name":["IncomingMessage","ServerResponse"]},{"from":"package","package":"stream","name":"Duplex"},{"from":"package","package":"net","name":"Socket"},{"from":"package","package":"@types/node","name":"Buffer"}]}]
 request 16: .oxlintrc.json ignorePatterns: tools/oxlint/anti-slop/**
 standard: .oxlintrc.json plugins: eslint
 standard: .oxlintrc.json plugins: typescript

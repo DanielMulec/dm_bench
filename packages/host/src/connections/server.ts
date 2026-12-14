@@ -53,15 +53,15 @@ const anyFreePort = 0;
 
 const addressSchema = z.object({ port: z.number() });
 
-const upgradeSchema = z.tuple([
-  z.instanceof(IncomingMessage),
-  z.instanceof(Duplex),
-  z.instanceof(Buffer),
-]);
+const upgradeSchema = z
+  .tuple([z.instanceof(IncomingMessage), z.instanceof(Duplex), z.instanceof(Buffer)])
+  .readonly();
 
-const requestSchema = z.tuple([z.instanceof(IncomingMessage), z.instanceof(ServerResponse)]);
+const requestSchema = z
+  .tuple([z.instanceof(IncomingMessage), z.instanceof(ServerResponse)])
+  .readonly();
 
-const connectionSchema = z.tuple([z.instanceof(Socket)]);
+const connectionSchema = z.tuple([z.instanceof(Socket)]).readonly();
 
 // Every stream of the server's events ends when the server has closed.
 const untilClosed = { close: ["close"] };
@@ -142,9 +142,7 @@ class HostServer {
 
   #readPlainRequests(): void {
     this.#background.hear({
-      each: (heard) => {
-        const [, response] = heard();
-
+      each: ([, response]) => {
         this.#events.plainRequest({
           answer: () => {
             // HTTP asks that a 426 name the protocol to switch to (RFC 9110, 15.5.22).
@@ -168,9 +166,7 @@ class HostServer {
 
   #readSockets(): void {
     this.#background.hear({
-      each: (heard) => {
-        const [socket] = heard();
-
+      each: ([socket]) => {
         this.#sockets.add(socket);
         socket.on("error", ignore);
         socket.once("close", () => {
@@ -188,9 +184,7 @@ class HostServer {
 
   #readUpgrades(): void {
     this.#background.hear({
-      each: (heard) => {
-        const [request, socket, head] = heard();
-
+      each: ([request, socket, head]) => {
         this.#events.upgrade({
           adopt: (made) => {
             this.#webSockets.handleUpgrade(request, socket, head, made);

@@ -114,6 +114,27 @@
       // contract and in the Client, which run in the window.
       "files": ["./tools/**", "./packages/host/**"],
       "rules": { "import/no-nodejs-modules": "off" }
+    },
+    {
+      // Request 24: Node hands the Host these five objects, and they cannot be readonly.
+      "files": ["./packages/host/src/connections/**", "./packages/host/src/background/**"],
+      "rules": {
+        "typescript/prefer-readonly-parameter-types": [
+          "error",
+          {
+            "allow": [
+              {
+                "from": "package",
+                "package": "http",
+                "name": ["IncomingMessage", "ServerResponse"]
+              },
+              { "from": "package", "package": "stream", "name": "Duplex" },
+              { "from": "package", "package": "net", "name": "Socket" },
+              { "from": "package", "package": "@types/node", "name": "Buffer" }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

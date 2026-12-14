@@ -47,10 +47,10 @@ interface Promised<Item> {
 }
 
 /* A stream of a library that types its items as `any`, and what the library promises each item
-   is. `each` gets a function that gives the checked item, because Node's objects cannot be the
-   parameter of a function of the Host (prefer-readonly-parameter-types): they stay local. */
+   is. `each` gets the checked item itself. Node's objects in it cannot be readonly, and decision 24
+   of docs/rule-decisions.md allows five of their types as parameters here and in connections/. */
 interface Hearing<Item> extends Omit<Reading<Item>, "each" | "items"> {
-  readonly each: (heard: () => Item) => void;
+  readonly each: (heard: Item) => void;
   readonly items: () => Readonly<AsyncIterable<unknown>>;
   readonly promised: Promised<Item>;
 }
@@ -227,7 +227,7 @@ class Background {
 
         // Guards against a library that hands over what it never promised: reported, not taken.
         if (heard.success) {
-          each(() => heard.data);
+          each(heard.data);
         } else {
           this.#report(`${name} gave something the Host could not read.`);
         }

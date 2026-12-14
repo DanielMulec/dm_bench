@@ -30,10 +30,10 @@ const goingAway = 1001;
 const noneUnanswered = 0;
 
 // The WebSocket library gives every message as one Buffer, and says whether it was binary.
-const socketMessageSchema = z.tuple([z.instanceof(Buffer), z.boolean()]);
+const socketMessageSchema = z.tuple([z.instanceof(Buffer), z.boolean()]).readonly();
 
 // The connection hands both on as the data of one event of its own (framesUntilClose).
-const messageSchema = z.tuple([z.object({ data: socketMessageSchema })]);
+const messageSchema = z.tuple([z.object({ data: socketMessageSchema }).readonly()]).readonly();
 
 const notText: Refusal = {
   failure: { code: "invalidMessage", message: "A frame must be text; this one was binary." },
@@ -81,13 +81,11 @@ class Connection {
       events.broke(this);
     });
     background.hear({
-      each: (heard) => {
-        const [
-          {
-            data: [data, isBinary],
-          },
-        ] = heard();
-
+      each: ([
+        {
+          data: [data, isBinary],
+        },
+      ]) => {
         events.frame(
           this,
           isBinary ? { kind: "invalid", refusal: notText } : this.#read(data.toString("utf8")),
