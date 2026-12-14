@@ -8,6 +8,8 @@ import type {
   SessionPlace,
 } from "@dm-bench/host";
 import { failedWith, interruptFailing, lookFailing } from "./failures.ts";
+import type { Ask } from "./asks.ts";
+import { Asks } from "./asks.ts";
 import type { JsonValue } from "@dm-bench/contract";
 import { z } from "zod";
 
@@ -29,20 +31,13 @@ interface Behaviour {
   readonly onInterrupt: OnInterrupt;
 }
 
-/* An ask the process made, and whether it was late: its process ran no turn, or the Host had
-   begun to stop that turn. The Host must refuse a late ask at once and never show it. */
-interface Ask {
-  readonly askId: string;
-  readonly input: JsonValue;
-  readonly late: boolean;
-}
-
 // Where the turn of the process is, as the process sees it.
 type Turn = "none" | "running" | "stopping";
 
 type Next =
   | { readonly error: string; readonly kind: "end" }
   | { readonly happening: Happening; readonly kind: "happening" | "turnEnd" }
+  | { readonly askId: string; readonly happening: Happening; readonly kind: "ask" }
   | { readonly kind: "piece"; readonly text: string };
 
 /* What the process handed over that bounds or fills a turn's text, in the order the Host took or
@@ -108,7 +103,7 @@ class StandInProcess implements HarnessProcess {
 
   #asked = none;
 
-  readonly #asks: Ask[] = [];
+  readonly #asks = new Asks();
 
   #ending = false;
 
@@ -153,7 +148,7 @@ class StandInProcess implements HarnessProcess {
   }
 
   public get asks(): readonly Ask[] {
-    return [...this.#asks];
+    return this.#asks.all();
   }
 
   public get closes(): number {
@@ -213,8 +208,8 @@ class StandInProcess implements HarnessProcess {
 
     const askId = `ask-${this.#asked}`;
 
-    this.#asks.push({ askId, input, late: this.#turn !== "running" });
-    this.#push({ happening: { askId, input, toolName, type: "asked" }, kind: "happening" });
+    this.#asks.made({ askId, input, late: this.#turn !== "running" });
+    this.#push({ askId, happening: { askId, input, toolName, type: "asked" }, kind: "ask" });
 
     return askId;
   }
@@ -419,6 +414,10 @@ class StandInProcess implements HarnessProcess {
 
     if (next.kind === "turnEnd") {
       this.#handed.push("turnEnd");
+    }
+
+    if (next.kind === "ask") {
+      this.#asks.read(next.askId, this.#turn === "running");
     }
 
     return { done: false, value: next.happening };

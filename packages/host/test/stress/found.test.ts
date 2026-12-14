@@ -149,3 +149,36 @@ describe("failures of the stress test itself that it found", () => {
     expect(problems).toStrictEqual([]);
   });
 });
+
+describe("a check of the stress test that was wrong", () => {
+  /* Seed -1039988289 (property 2), found by developer 14 and replayed by developer 15: shown in
+     58 of 200 runs. The stand-in asks between two turns, behind a burst, and the next prompt
+     comes 1 ms later: the Host takes the prompt before it reads the ask, which then reaches it in
+     a running turn and is shown. The check called it late by the stand-in's time; the Host can
+     only judge an ask by when it reads it (ADR 0012), so the stand-in now counts an ask as late
+     only when no turn has begun by the time the Host reads it. This one needs the timing. */
+  it("takes an ask made between two turns and read in the next as an ask of that turn", async () => {
+    expect.hasAssertions();
+
+    const problems = await runWithStop({
+      afterTheStop: [],
+      beforeTheStop: [
+        { action: { act: "prompt", client: 0, session: 0 }, pause: "none" },
+        { action: { act: "stopTurn", client: 0, session: 0 }, pause: "none" },
+        { action: { act: "ask", harness: true, session: 0 }, pause: "3 ms" },
+        { action: { act: "burst", harness: true, session: 0 }, pause: "2 turns" },
+        { action: { act: "prompt", client: 0, session: 0 }, pause: "1 ms" },
+        { action: { act: "ask", harness: true, session: 0 }, pause: "none" },
+        {
+          action: { act: "answer", client: 0, decision: "allow", session: 0, which: "newestOpen" },
+          pause: "1 turn",
+        },
+      ],
+      behaviour: { onClose: "never", onInterrupt: "endTurn" },
+      clients: 2,
+      sessions: 1,
+    });
+
+    expect(problems).toStrictEqual([]);
+  });
+});
