@@ -22,6 +22,8 @@ interface BadReport {
    call a Happening. The schema checks nothing; it only passes a value off as one. */
 const passedOff = z.custom<Happening>();
 
+const epoch = 0;
+
 // The id under which a bad permission request asks, which the Host must deny.
 const badAskId = "ask-bad";
 
@@ -119,6 +121,19 @@ const askedBadly: readonly BadReport[] = [
     report: () => passedOff.parse({ ...fitting, input: { count: 10n } }),
     words: denied(notJson),
   },
+  ...(
+    [
+      ["a Date", new Date(epoch)],
+      ["a Map", new Map([["key", "value"]])],
+      ["a Set", new Set(["value"])],
+    ] as const
+  ).map(([what, held]: readonly [string, Readonly<object>]) => ({
+    denies: true,
+    endsTurn: false,
+    name: `a permission request whose input holds ${what}`,
+    report: (): Happening => passedOff.parse({ ...fitting, input: { held } }),
+    words: denied(notJson),
+  })),
   {
     denies: true,
     endsTurn: false,

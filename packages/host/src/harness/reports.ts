@@ -1,4 +1,5 @@
 import { jsonValueSchema, largestFailureMessageLength, toolNameSchema } from "@dm-bench/contract";
+import type { JsonValue } from "@dm-bench/contract";
 import { describe } from "#host/described.ts";
 import { z } from "zod";
 
@@ -6,15 +7,18 @@ import { z } from "zod";
    enters the Host. A Harness module may break its types, as any code can; the Host takes a report
    only when it is what the seam promises, so that nothing a Harness reports can become an item
    that a Client cannot read or that the Host cannot write. The schema is made of the contract's
-   own parts: an input is checked as the contract checks it, and a tool's name as an item needs
-   it. */
+   own parts: a tool's name is checked as an item needs it, and an input, once it is copied, as
+   the contract checks it (ownInput). */
+
+// An input is taken as it is here, and copied and checked once the rest of its report fits.
+const uncheckedInput = z.custom<JsonValue>();
 
 const happeningSchema = z.discriminatedUnion("type", [
   z.object({ text: z.string(), type: z.literal("textPiece") }).readonly(),
   z
     .object({
       askId: z.string(),
-      input: jsonValueSchema,
+      input: uncheckedInput,
       toolName: toolNameSchema,
       type: z.literal("asked"),
     })
@@ -112,19 +116,45 @@ const misfitOf = (kind: Kind | "none", asked: AskId, why: string): Misfit => {
 };
 
 // A report as the seam promises it, or why it is not, and whether reading it threw.
-type Checked =
+type Checked<Value = Happening> =
   | { readonly ok: false; readonly threw: boolean; readonly why: string }
-  | { readonly ok: true; readonly value: Happening };
+  | { readonly ok: true; readonly value: Value };
 
-/* The input of a permission request, copied and checked again: a copy of the Host's own, so that
-   a Harness that changes the input after it reported it cannot change what the Host shows, and
-   what the Host holds is plain JSON, without a toJSON or a getter that could make it write or
-   read otherwise than it was checked. The copy walks the input once more, and the check once
-   more again: the cost grows with the input's size, once for each report. */
-const ownCopy = (happening: Happening): Happening =>
-  happening.type === "asked"
-    ? { ...happening, input: jsonValueSchema.parse(structuredClone(happening.input)) }
-    : happening;
+// Words for a report whose reading failed, by what was thrown.
+const readingFailed = (cause: unknown): string => `reading it failed: ${describe(cause)}`;
+
+// A copy of the input, made as the HTML structured clone does; it reads every part once.
+const copied = (input: JsonValue): Checked<JsonValue> => {
+  try {
+    return { ok: true, value: structuredClone(input) };
+  } catch (error) {
+    return { ok: false, threw: true, why: readingFailed(error) };
+  }
+};
+
+// The issues of an input, where they are in its report.
+const inInput = (issues: readonly Issue[]): readonly Issue[] =>
+  issues.map(({ message, path }) => ({ message, path: ["input", ...path] }));
+
+/* The input of a permission request, copied first and then checked once, as the contract checks
+   it: the Host holds a copy of its own, so that a Harness that changes the input after it
+   reported it cannot change what the Host shows, and what the Host holds is plain JSON, without a
+   toJSON, a getter or a prototype that could make it write or read otherwise than it was checked.
+   An object whose prototype is not an object's is copied as a plain object of its own enumerable
+   data. Where the copy fails, the input itself is checked, so that its refusal has the same words
+   as when the check comes first: a value that is not JSON, or a part that throws when it is read;
+   an input that passes that check and still cannot be copied (a Proxy) fails as its copy failed.
+   The cost grows with the input's size: one copy and one check for each report. */
+const ownInput = (input: JsonValue): Checked<JsonValue> => {
+  const copy = copied(input);
+  const read = jsonValueSchema.safeParse(copy.ok ? copy.value : input);
+
+  if (!read.success) {
+    return { ok: false, threw: false, why: whyOf(inInput(read.error.issues)) };
+  }
+
+  return copy.ok ? { ok: true, value: read.data } : { ok: false, threw: true, why: copy.why };
+};
 
 /* Checks a report. A report may throw while it is read (a getter, a Proxy), so the check runs
    inside the failure handling, and such a report is one the Host cannot read. */
@@ -132,11 +162,19 @@ const checked = (check: () => ReturnType<typeof happeningSchema.safeParse>): Che
   try {
     const read = check();
 
-    return read.success
-      ? { ok: true, value: ownCopy(read.data) }
-      : { ok: false, threw: false, why: whyOf(read.error.issues) };
+    if (!read.success) {
+      return { ok: false, threw: false, why: whyOf(read.error.issues) };
+    }
+
+    if (read.data.type !== "asked") {
+      return { ok: true, value: read.data };
+    }
+
+    const input = ownInput(read.data.input);
+
+    return input.ok ? { ok: true, value: { ...read.data, input: input.value } } : input;
   } catch (error) {
-    return { ok: false, threw: true, why: `reading it failed: ${describe(error)}` };
+    return { ok: false, threw: true, why: readingFailed(error) };
   }
 };
 
