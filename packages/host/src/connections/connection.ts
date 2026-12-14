@@ -137,16 +137,19 @@ class Connection {
     }
   }
 
+  /* A frame whose id is still held is refused without that id, valid or not, so that the request
+     that holds the id still gets its one response with it (ADR 0014). */
   #read(text: string): Frame {
     const reading = readClientMessage(text);
+    const id = (reading.ok ? reading.value.id : reading.refusal.id) ?? "";
 
-    if (!reading.ok) {
-      return { kind: "invalid", refusal: reading.refusal };
+    if (this.#held.has(id)) {
+      return { id, kind: "duplicate" };
     }
 
-    return this.#held.has(reading.value.id)
-      ? { id: reading.value.id, kind: "duplicate" }
-      : { kind: "message", message: reading.value };
+    return reading.ok
+      ? { kind: "message", message: reading.value }
+      : { kind: "invalid", refusal: reading.refusal };
   }
 }
 

@@ -132,7 +132,7 @@ const hostCells = {
   refuseFrame: {
     events: ["invalidFrame"],
     next: ["stays"],
-    says: "Answered with invalidMessage, with the frame's id when one can be read, if the connection is still open. The connection stays open: one bad message ends only itself.",
+    says: "Answered with invalidMessage, with the frame's id when one can be read (an id still open on the connection makes it a duplicateId), if the connection is still open. The connection stays open: one bad message ends only itself.",
   },
   refuseUpgradeStopping: {
     events: ["upgrade"],

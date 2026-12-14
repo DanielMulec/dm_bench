@@ -36,7 +36,10 @@ const hostEvents = [
   { event: "request", label: "A valid request arrives on a connection" },
   { event: "attach", label: "A valid attach arrives on a connection" },
   { event: "invalidFrame", label: "A frame arrives that is not a valid message" },
-  { event: "duplicateId", label: "A request or attach reuses an id still open on its connection" },
+  {
+    event: "duplicateId",
+    label: "A frame, valid or not, carries an id still open on its connection",
+  },
   {
     event: "socketError",
     label: "A connection breaks: a frame above the size limit, broken framing, or a reset",
