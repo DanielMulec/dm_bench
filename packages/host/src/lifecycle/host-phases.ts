@@ -10,17 +10,17 @@ const hostPhases = [
   },
   {
     means:
-      "The stop has begun. The Host no longer listens; every upgrade is refused and every request and attach is answered with hostStopping. Each Session closes its process. The Host waits until every Session's process is confirmed ended or past its limit (8 s).",
+      "The stop has begun. The Host no longer listens; every upgrade is refused and every request and attach is answered with hostStopping. Each Session closes its process. The Host waits until every Session's process is confirmed ended, or its close failed at once or passed the process limit (8 s by default).",
     phase: "closingSessions",
   },
   {
     means:
-      'Every Session is settled. The Host has sent close 1001 "The Host is stopping." to every connection and waits until each has closed, at most for the connection limit (1 s).',
+      'Every Session is settled. The Host has sent close 1001 "The Host is stopping." to every connection and waits until each has closed, at most for the connection limit (1 s by default).',
     phase: "closingConnections",
   },
   {
     means:
-      "Every connection is gone. The heartbeat has stopped. The Host waits until its server has closed and its background work has settled, at most for the work limit (1 s).",
+      "Every connection has closed or has been cut off. The heartbeat has stopped. The Host waits until its server has closed, the close of every connection cut off has come, and its background work has settled, at most for the work limit (1 s by default).",
     phase: "finishingWork",
   },
   {

@@ -25,12 +25,12 @@ const sessionPhases = [
   },
   {
     means:
-      "The Host asked the Harness to interrupt the turn and waits for the turn's end, at most for the turn-stop limit (10 s).",
+      "The Host asked the Harness to interrupt the turn and waits for the turn's end, at most for the turn-stop limit (10 s by default).",
     phase: "stopping",
   },
   {
     means:
-      "The Host asked the Harness to close the process and waits until its end is confirmed, at most for the process limit (8 s).",
+      "The Host asked the Harness to close the process and waits until its end is confirmed, at most for the process limit (8 s by default).",
     phase: "closing",
   },
   {

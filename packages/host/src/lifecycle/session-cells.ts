@@ -30,7 +30,7 @@ const sessionCells = {
   closeTheProcess: {
     events: ["stopTurn", "hostStops"],
     next: ["closing", "closeNotConfirmed"],
-    says: "Withdraws every open request, if any. Asks the Harness to close the process and starts the process limit; answers to stopTurn wait for the outcome. If the close fails at once: a failure item, waiting stopTurns get stopNotConfirmed, and the Session is closeNotConfirmed.",
+    says: "Withdraws every open request, if any: its item shows withdrawn and the Harness gets a deny; a deny the Harness does not take is a failure item. Asks the Harness to close the process and starts the process limit; answers to stopTurn wait for the outcome. If the close fails at once: a failure item, waiting stopTurns get stopNotConfirmed, and the Session is closeNotConfirmed.",
   },
   confirmClose: {
     events: ["processEnded"],
@@ -75,7 +75,7 @@ const sessionCells = {
   interruptTheTurn: {
     events: ["stopTurn"],
     next: ["stopping"],
-    says: "Withdraws every open request: its item shows withdrawn and the Harness gets a deny. Asks the Harness to interrupt the turn and starts the turn-stop limit. The answer to stopTurn waits for the outcome.",
+    says: "Withdraws every open request: its item shows withdrawn and the Harness gets a deny; a deny the Harness does not take is a failure item. Asks the Harness to interrupt the turn and starts the turn-stop limit. The answer to stopTurn waits for the outcome.",
   },
   joinTheStop: {
     events: ["stopTurn"],
