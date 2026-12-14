@@ -1,3 +1,4 @@
+import { firstOf } from "./background/first-of.ts";
 import { notConnected } from "./harness/not-connected.ts";
 import { once } from "node:events";
 import { runProgram } from "./program.ts";
@@ -20,14 +21,12 @@ const inputEnded = async (): Promise<string> => {
 };
 
 const serve = async (): Promise<void> => {
-  const stopWhen = Promise.race([signalled("SIGTERM"), signalled("SIGINT"), inputEnded()]);
-
   // The input is read only so that its end is noticed.
   process.stdin.resume();
 
   process.exitCode = await runProgram({
     harness: notConnected,
-    stopWhen,
+    stopWhen: firstOf([signalled("SIGTERM"), signalled("SIGINT"), inputEnded()]),
     writeError: (line) => {
       process.stderr.write(`${line}\n`);
     },
