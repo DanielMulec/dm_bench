@@ -52,7 +52,7 @@ const largestJsonNesting = 1000;
    Host's reading and writing of a permission request's input (docs/checks.md). */
 const largestJsonValues = 10_000;
 
-const largestJsonText = 33_554_432;
+const largestJsonText = 1_048_576;
 
 // Why a value is not JSON, in words a person can read.
 const holdsItself = "holds itself";

@@ -141,7 +141,9 @@ const ownInput = (input: JsonValue): Checked<JsonValue> => {
   const copy = inputCopy(input);
 
   if (!copy.ok) {
-    return { ok: false, threw: false, why: whyOf(inInput([{ message: copy.why, path: [] }])) };
+    return copy.threw
+      ? copy
+      : { ok: false, threw: false, why: whyOf(inInput([{ message: copy.why, path: [] }])) };
   }
 
   const read = jsonValueSchema.safeParse(copy.value);

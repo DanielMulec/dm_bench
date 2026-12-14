@@ -22,7 +22,7 @@ const givesNoResult = [
   "giveThrowingParts",
 ] as const;
 
-type Way = "throw" | (typeof givesNoResult)[number];
+type Way = "giveEmptyProcess" | "throw" | (typeof givesNoResult)[number];
 
 // How long a test waits for an answer or for the Host's stop, well within the time limit of a test.
 const answerLimit = 1500;
@@ -252,5 +252,16 @@ describe("the Host's stop, when the close of a process gives back no result", ()
     });
 
     expect(namedIn(seen.stopped)).toStrictEqual([seen.sessionId]);
+  });
+});
+
+describe("an open that gives an object without a process's calls in place of its process", () => {
+  it("fails as an open fails by a throw", async () => {
+    expect.hasAssertions();
+
+    const thrown = shown(await runScene(scenes.open, "throw"));
+    const given = shown(await runScene(scenes.open, "giveEmptyProcess"));
+
+    expect(given).toStrictEqual(thrown);
   });
 });

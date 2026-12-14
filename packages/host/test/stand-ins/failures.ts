@@ -18,8 +18,10 @@ type Call = "answer" | "close" | "happenings" | "interrupt" | "iterate" | "open"
    rejection, by a promise that never settles, or by one that rejects only when the test lets it
    (`rejectInterrupt`). A Harness module that breaks its types can also give back, in place of a
    result, nothing, null, a number, an object of another shape, a promise, or an object whose
-   parts throw when they are read (`give…`). */
+   parts throw when they are read (`give…`); and an open can give an object without a process's
+   calls in place of its process (`giveEmptyProcess`). */
 type HowItFails =
+  | "giveEmptyProcess"
   | "giveNothing"
   | "giveNull"
   | "giveNumber"
@@ -123,6 +125,7 @@ const failedResult = (message: string): Unavailable => ({
    gives the failed result. */
 const failing = {
   giveAnotherObject: (message): Unavailable => noResult.parse({ error: message, ok: false }),
+  giveEmptyProcess: (): Unavailable => noResult.parse({ ok: true, value: {} }),
   giveNothing: (): Unavailable => noResult.parse(nowhere.result),
   giveNull: (): Unavailable => noResult.parse(JSON.parse("null")),
   giveNumber: (): Unavailable => noResult.parse(aNumber),

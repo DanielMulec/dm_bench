@@ -113,7 +113,7 @@ const askedWithItself: BadReport = {
   words: denied("input: holds itself"),
 };
 
-// Arrays each holding the next one twice: in memory 26 arrays, written out 2^25 texts.
+// Arrays each holding the next one twice: in memory 25 arrays and a text, written out 2^25 texts.
 const sharedLevels = 25;
 
 const sharedManyTimes = (): JsonValue => {
@@ -126,8 +126,42 @@ const sharedManyTimes = (): JsonValue => {
   return shared;
 };
 
+/* An input that holds itself at the first look and a text at every later one, as a getter of a
+   Harness module may: the Host must hold nothing of it, and refuse it as it saw it. */
+const holdingItselfOnce = (): JsonValue => {
+  let looked = false;
+  const input = {};
+
+  Object.defineProperty(input, "next", {
+    enumerable: true,
+    get: (): JsonValue => {
+      const first = !looked;
+
+      looked = true;
+
+      return first ? input : "text";
+    },
+  });
+
+  return input;
+};
+
 const askedBadly: readonly BadReport[] = [
   askedWithItself,
+  {
+    denies: true,
+    endsTurn: false,
+    name: "a permission request whose input holds itself at the first look only",
+    report: () => passedOff.parse({ ...fitting, input: holdingItselfOnce() }),
+    words: denied("input: holds itself"),
+  },
+  {
+    denies: true,
+    endsTurn: false,
+    name: "a permission request whose input holds a text longer than the Host shows",
+    report: () => passedOff.parse({ ...fitting, input: "x".repeat(largestJsonText + one) }),
+    words: denied(`input: ${tooLargeToShow}`),
+  },
   {
     denies: true,
     endsTurn: false,

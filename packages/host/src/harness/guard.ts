@@ -34,11 +34,18 @@ const failedSchema = z.object({
 // The result of a call that gives nothing back when it works.
 const doneSchema: z.ZodType<Done> = z.union([z.object({ ok: z.literal(true) }), failedSchema]);
 
-const objectSchema = z.looseObject({});
+const aFunction = z.instanceof(Function);
+
+const callsSchema = z.looseObject({
+  answer: aFunction,
+  close: aFunction,
+  interrupt: aFunction,
+  send: aFunction,
+});
 
 /* The process an open gives is kept as it is, for each of its calls is made through the guard as
-   well; it must be an object to be one. */
-const processSchema = z.custom<HarnessProcess>((given) => objectSchema.safeParse(given).success);
+   well; it must have the four calls to be one. */
+const processSchema = z.custom<HarnessProcess>((given) => callsSchema.safeParse(given).success);
 
 const openedSchema: z.ZodType<Result<HarnessProcess, "harnessUnavailable">> = z.union([
   z.object({ ok: z.literal(true), value: processSchema }),
