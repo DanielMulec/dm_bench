@@ -1,6 +1,7 @@
 import type { Harness } from "./harness/harness.ts";
 import type { Limits } from "./limits.ts";
 import type { StopReport } from "./host/parts.ts";
+import { describe } from "./described.ts";
 import { startHost } from "./start.ts";
 
 /* The Host as a program: it starts a Host, writes one JSON line with the address a Client
@@ -34,6 +35,19 @@ const codeOf = (report: StopReport, writeError: (line: string) => void): number 
   return report.sessions.notConfirmed.length === allEnded ? allEnded : notAllEnded;
 };
 
+/* Waits until the program is to stop. A wait that fails, such as an input that breaks, stops the
+   program as well, so that the Host is never left running; its error output says why. */
+const waitForTheStop = async (
+  stopWhen: Readonly<Promise<string>>,
+  writeError: (line: string) => void,
+): Promise<void> => {
+  try {
+    await stopWhen;
+  } catch (error) {
+    writeError(failureLine(`The wait for the stop failed: ${describe(error)}`));
+  }
+};
+
 const runProgram = async ({
   harness,
   limits = {},
@@ -57,7 +71,7 @@ const runProgram = async ({
   }
 
   writeOutput(JSON.stringify({ url: started.value.url }));
-  await stopWhen;
+  await waitForTheStop(stopWhen, writeError);
 
   const report = await started.value.stop();
 
