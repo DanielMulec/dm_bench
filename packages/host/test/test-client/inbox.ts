@@ -44,7 +44,8 @@ class Inbox {
 
   readonly #ownerless: OwnerlessRefusal[] = [];
 
-  readonly #owners = new Map<string, Listener>();
+  // The calls that wait under each owner, oldest first: a refusal without an id goes to the oldest (E4).
+  readonly #owners = new Map<string, Listener[]>();
 
   readonly #takeEvent: EventTaker;
 
@@ -95,7 +96,7 @@ class Inbox {
     this.failOnUntakenRefusals();
 
     if (this.#connectionOpen) {
-      this.#owners.set(owner, listener);
+      this.#owners.set(owner, [...(this.#owners.get(owner) ?? []), listener]);
     } else {
       listener({ arrived: "closed" });
     }
@@ -139,12 +140,21 @@ class Inbox {
   }
 
   #handOver(owner: string, arrival: Arrival, ifNobody: OwnerlessRefusal): void {
-    const listener = this.#owners.get(owner);
+    const [listener, ...later] = this.#owners.get(owner) ?? [];
 
     if (!listener) {
       this.#breakOn(ifNobody);
     } else if (listener(arrival) === "done") {
+      this.#keep(owner, later);
+    }
+  }
+
+  // Keeps the calls still waiting under an owner, and forgets an owner nobody waits under.
+  #keep(owner: string, waiting: readonly Listener[]): void {
+    if (waiting.length === nothingYet) {
       this.#owners.delete(owner);
+    } else {
+      this.#owners.set(owner, [...waiting]);
     }
   }
 
@@ -158,7 +168,7 @@ class Inbox {
   }
 
   #tellEveryone(arrival: Arrival): void {
-    const everyone = [...this.#owners.values(), ...this.#eventListeners];
+    const everyone = [...[...this.#owners.values()].flat(), ...this.#eventListeners];
 
     this.#owners.clear();
     this.#eventListeners.clear();
