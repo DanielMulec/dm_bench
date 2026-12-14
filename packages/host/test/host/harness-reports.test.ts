@@ -1,6 +1,6 @@
+import { codeOf, valueOf, viewWhen } from "./steps.ts";
 import { describe, expect, it } from "vitest";
 import { failuresOf, hello, statusesOf } from "./views.ts";
-import { valueOf, viewWhen } from "./steps.ts";
 import { withSession, withTurn } from "./with-host.ts";
 import type { HowItFails } from "#test/stand-ins/stand-in-process.ts";
 import type { RequestResult } from "#test/test-client/test-client.ts";
@@ -50,6 +50,45 @@ describe("a process that ends by itself while its turn runs, without an error", 
     });
 
     expect(seen).toStrictEqual({ failures: ["The Harness's process ended."], state: "ready" });
+  });
+});
+
+describe("a process that ends by itself while a permission request is open", () => {
+  it("withdraws the request, completes the turn's text, and frees the Session with a failure item", async () => {
+    expect.hasAssertions();
+
+    const { seen } = await withTurn(async ({ client, sessionId, standIn }) => {
+      const process = standIn.last(sessionId);
+
+      process.piece("Half");
+      process.ask("Write");
+      await viewWhen(client, sessionId, (view) => view.state === "waitingForAnswer");
+
+      process.end();
+
+      const view = await viewWhen(client, sessionId, freedWithAFailure);
+
+      const answered = await client.request("answerPermission", {
+        answer: { decision: "allow" },
+        requestId: "request-1",
+        sessionId,
+      });
+
+      await client.close();
+
+      return { answered: codeOf(answered), answers: process.answers.length, items: view.items };
+    });
+
+    expect(seen).toMatchObject({
+      answered: "requestNotOpen",
+      answers: 0,
+      items: [
+        { type: "prompt" },
+        { complete: true, text: "Half", type: "text" },
+        { status: "withdrawn", type: "permissionRequest" },
+        { message: "The Harness's process ended.", type: "failure" },
+      ],
+    });
   });
 });
 

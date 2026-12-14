@@ -3,8 +3,8 @@ import { once } from "node:events";
 import { z } from "zod";
 
 /* A WebSocket to the Host from the `ws` library, for what the test Client cannot do: send a
-   frame of any size, and stay silent when the Host pings. It tells how its connection closed,
-   as the Client saw it. */
+   frame of any size, and stay silent when the Host pings, or answer only one ping. It counts the
+   pings that came, and tells how its connection closed, as the Client saw it. */
 
 // How a connection closed: the close code and the reason the other side gave.
 interface Closed {
@@ -13,18 +13,21 @@ interface Closed {
 }
 
 interface RawOptions {
-  // Whether the client answers the Host's pings; a silent one does not.
-  readonly answersPings: boolean;
+  /* Which of the Host's pings the client answers: every one, as a WebSocket library does by
+     itself, none, or only the ping with this number, counted from one. */
+  readonly answers: "every ping" | "no ping" | number;
 }
 
 const none = 0;
+
+const onePing = 1;
 
 const closeSchema = z.tuple([z.number(), z.instanceof(Buffer)]);
 
 const messageSchema = z.tuple([z.instanceof(Buffer)]).rest(z.unknown());
 
 // A client that answers pings, as a WebSocket library does by itself.
-const answering: RawOptions = { answersPings: true };
+const answering: RawOptions = { answers: "every ping" };
 
 // The WebSocket reports an error before it closes; the close says how it ended.
 const ignore = (): void => {
@@ -42,9 +45,18 @@ class RawClient {
 
   #open = true;
 
-  public constructor(socket: Readonly<WebSocket>) {
+  #pings = none;
+
+  public constructor(socket: Readonly<WebSocket>, { answers }: RawOptions) {
     this.#socket = socket;
     socket.on("error", ignore);
+    socket.on("ping", () => {
+      this.#pings += onePing;
+
+      if (this.#pings === answers) {
+        socket.pong();
+      }
+    });
     socket.on("message", (...frame: readonly unknown[]) => {
       const [data] = messageSchema.parse(frame);
 
@@ -65,6 +77,11 @@ class RawClient {
   // How the connection closed, once it has.
   public get closed(): Readonly<Promise<Closed>> {
     return this.#closed.promise;
+  }
+
+  // How many pings of the Host have come.
+  public get pings(): number {
+    return this.#pings;
   }
 
   public async close(): Promise<Closed> {
@@ -107,12 +124,9 @@ class RawClient {
   }
 }
 
-const openRawClient = async (
-  url: string,
-  { answersPings }: RawOptions = answering,
-): Promise<RawClient> => {
-  const socket = new WebSocket(url, { autoPong: answersPings });
-  const client = new RawClient(socket);
+const openRawClient = async (url: string, options: RawOptions = answering): Promise<RawClient> => {
+  const socket = new WebSocket(url, { autoPong: options.answers === "every ping" });
+  const client = new RawClient(socket, options);
 
   await once(socket, "open");
 

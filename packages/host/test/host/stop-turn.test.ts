@@ -1,7 +1,7 @@
 import type { RequestResult, TestClient } from "#test/test-client/test-client.ts";
 import { attachedClient, codeOf, startSession, valueOf, viewWhen, within } from "./steps.ts";
 import { describe, expect, it } from "vitest";
-import { hello, showing } from "./views.ts";
+import { failuresOf, hello, showing } from "./views.ts";
 import { notConfirmed, stopping } from "./scenes.ts";
 import { withHost, withSession, withTurn } from "./with-host.ts";
 import type { RunningHost } from "@dm-bench/host";
@@ -148,7 +148,7 @@ describe("a Session whose stop is not confirmed", () => {
 });
 
 describe("a second stopTurn after a stop that is not confirmed", () => {
-  it("closes the process: closing, then confirmed ended, and the stopTurn answers ok", async () => {
+  it("closes the process: closing, then confirmed ended without a further failure item, and the stopTurn answers ok", async () => {
     expect.hasAssertions();
 
     const { seen } = await withTurn(
@@ -165,12 +165,23 @@ describe("a second stopTurn after a stop that is not confirmed", () => {
 
         await client.close();
 
-        return { closes: standIn.last(sessionId).closes, stopped, view: view.state };
+        return {
+          closes: standIn.last(sessionId).closes,
+          failures: failuresOf(view).length,
+          stopped,
+          view: view.state,
+        };
       },
       { behaviour: { onClose: "never", onInterrupt: "nothing" } },
     );
 
-    expect(seen).toStrictEqual({ closes: 1, stopped: { ok: true, value: {} }, view: "ready" });
+    // The one failure item is the first stop's, which was not confirmed.
+    expect(seen).toStrictEqual({
+      closes: 1,
+      failures: 1,
+      stopped: { ok: true, value: {} },
+      view: "ready",
+    });
   });
 
   it("answers stopNotConfirmed when the process is not confirmed ended within the limit", async () => {
