@@ -58,16 +58,28 @@ describe("following a Session", () => {
     });
   });
 
-  it("change the state, replace an item under its id and append streamed text", () => {
+  it("append streamed text to the text it streams into", () => {
+    expect.hasAssertions();
+
+    const events = eventsOf([
+      { itemId: "item-2", text: "lo", type: "textAppended" },
+      { itemId: "item-2", text: ".", type: "textAppended" },
+    ]);
+
+    const view = viewAfter(lastPart([{ item: prompt }, { item: answer }]), events);
+
+    expect(view).toMatchObject({
+      ok: true,
+      value: { items: [prompt, { ...answer, text: "Hello." }], state: "running" },
+    });
+  });
+
+  it("change the state, and replace an item under its id", () => {
     expect.hasAssertions();
 
     const answered: Item = { ...answer, complete: true, text: "Hello." };
 
-    const events = eventsOf([
-      { itemId: "item-2", text: "lo", type: "textAppended" },
-      { slice: { item: answered }, type: "itemPut" },
-      ready,
-    ]);
+    const events = eventsOf([{ slice: { item: answered }, type: "itemPut" }, ready]);
 
     const view = viewAfter(lastPart([{ item: prompt }, { item: answer }]), events);
 

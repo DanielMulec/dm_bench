@@ -1,4 +1,4 @@
-import type { MethodName, Reading, Response } from "@dm-bench/contract";
+import type { MethodName, Params, Reading, Request, Response } from "@dm-bench/contract";
 import {
   attach,
   events,
@@ -10,7 +10,7 @@ import {
   requests,
   values,
 } from "./examples.ts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   readAttachFailure,
   readClientMessage,
@@ -18,6 +18,7 @@ import {
   readResponseValue,
   writeMessage,
   writeRefusal,
+  writeRequest,
 } from "@dm-bench/contract";
 import { viewAfterParts } from "./follow-through.ts";
 
@@ -27,6 +28,13 @@ const longestId = 100;
 const tooLong = `${"x".repeat(longestId)}x`;
 
 const methodNames = Object.values(requests).map(({ method }) => method);
+
+/* JSON sets no limit on how deep its arrays and objects nest, and JSON.parse reads this depth.
+   A check that calls itself once for each level runs out of stack long before it. */
+const deepNesting = 100_000;
+
+// An array inside an array, this many levels deep, as the text of a frame holds it.
+const nestedArrays = `${"[".repeat(deepNesting)}${"]".repeat(deepNesting)}`;
 
 // A method's example value as the Client's side reads it from a response.
 const readValueOf = <Method extends MethodName>(
@@ -183,6 +191,21 @@ const refusedByTheClient = [
     text: '{"id":"h3","kind":"attach","sessionId":"s1"}',
     why: "a message only a Client sends",
   },
+  {
+    id: "",
+    text: '{"kind":"response","ok":false,"failure":{"code":"unknownSession","message":"No."}}',
+    why: "a response without an id that fails with a code of a method",
+  },
+  {
+    id: "",
+    text: '{"kind":"response","ok":false,"failure":{"code":"hostStopping","message":"Stopping."}}',
+    why: "a response without an id that fails with another code than invalidMessage",
+  },
+  {
+    id: "h5",
+    text: `{"id":"h5","kind":"response","ok":true,"value":${nestedArrays},"extra":1}`,
+    why: "a response whose value nests deep, with a field the contract does not know",
+  },
 ] as const;
 
 describe("a message that breaks the contract", () => {
@@ -216,6 +239,16 @@ describe("a message that breaks the contract", () => {
       ok: true,
       value: { failure: { code: "invalidMessage" }, id: "c3", kind: "response", ok: false },
     });
+  });
+});
+
+describe("a JSON value that nests deeper than the call stack goes", () => {
+  it("is read as the valid JSON it is", () => {
+    expect.hasAssertions();
+
+    const text = `{"id":"h4","kind":"response","ok":true,"value":${nestedArrays}}`;
+
+    expect(refusalOf(readHostMessage(text))).toStrictEqual(["accepted", ""]);
   });
 });
 
@@ -259,8 +292,9 @@ describe("the second step of reading a response", () => {
   it("passes the failure codes an attach can have, and refuses other codes and a value", () => {
     expect.hasAssertions();
 
-    const unknown = { ...refusalWithoutId, failure: { code: "unknownSession", message: "No." } };
-    const busy = { ...refusalWithoutId, failure: { code: "sessionBusy", message: "Busy." } };
+    const failedAttach = { ...failedResponse, id: "attach-1" };
+    const unknown = { ...failedAttach, failure: { code: "unknownSession", message: "No." } };
+    const busy = { ...failedAttach, failure: { code: "sessionBusy", message: "Busy." } };
     const valued = { id: "attach-1", kind: "response", ok: true, value: {} } as const;
 
     const read = [unknown, busy, valued].map(
@@ -268,5 +302,25 @@ describe("the second step of reading a response", () => {
     );
 
     expect(read).toStrictEqual(["unknownSession", "invalidMessage", "invalidMessage"]);
+  });
+});
+
+describe("the text of a request", () => {
+  it("ties the params to the method, also when the method is one of several", () => {
+    expect.hasAssertions();
+
+    type AddOrStop = Request<"addProject" | "stopTurn">;
+
+    // The params of stopTurn sent under the name addProject: the compiler refuses it.
+    expectTypeOf<{
+      id: string;
+      kind: "request";
+      method: "addProject";
+      params: Params<"stopTurn">;
+    }>().not.toExtend<AddOrStop>();
+
+    const request: AddOrStop = requests.stopTurn;
+
+    expect(readClientMessage(writeRequest(request))).toStrictEqual({ ok: true, value: request });
   });
 });

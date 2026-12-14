@@ -189,6 +189,21 @@ describe("the border around the contract", () => {
       "the-contract-uses-nothing-except-zod: packages/contract/src/index.ts -> ws",
     ]);
   });
+
+  it("refuse a contract file that reaches past Zod through a test of the contract", async () => {
+    expect.hasAssertions();
+
+    const refusals = await refusalsIn({
+      "packages/contract/src/index.ts":
+        'import type { Reader } from "./reader.test.ts";\nexport type Used = Reader;\n',
+      "packages/contract/src/reader.test.ts":
+        'import { readFile } from "node:fs/promises";\nexport type Reader = typeof readFile;\n',
+    });
+
+    expect(refusals).toStrictEqual([
+      "nothing-imports-a-test-file: packages/contract/src/index.ts -> packages/contract/src/reader.test.ts",
+    ]);
+  });
 });
 
 describe("the border around the Host's tests", () => {
@@ -218,6 +233,22 @@ describe("the border around the Host's tests", () => {
       "a-host-test-reaches-only-the-contract-the-entry-point-and-the-stand-ins: packages/host/test/sessions.test.ts -> packages/host/src/sessions/session.ts",
       "a-host-test-reaches-only-the-contract-the-entry-point-and-the-stand-ins: packages/host/test/sessions.test.ts -> tools/run-command.ts",
       "a-host-test-reaches-only-the-contract-the-entry-point-and-the-stand-ins: packages/host/test/test-client/view.ts -> packages/host/src/sessions/session.ts",
+    ]);
+  });
+
+  it("refuse a test of the Host that reaches the Host's internals through a test of the contract", async () => {
+    expect.hasAssertions();
+
+    const refusals = await refusalsIn({
+      "packages/contract/test/peek.test.ts":
+        'import type { Session } from "../../host/src/sessions/session.ts";\nexport type Peeked = Session;\n',
+      "packages/host/src/sessions/session.ts": "export interface Session { readonly id: string }\n",
+      "packages/host/test/sessions.test.ts":
+        'import type { Peeked } from "../../contract/test/peek.test.ts";\nexport type Seen = Peeked;\n',
+    });
+
+    expect(refusals).toStrictEqual([
+      "nothing-imports-a-test-file: packages/host/test/sessions.test.ts -> packages/contract/test/peek.test.ts",
     ]);
   });
 });

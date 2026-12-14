@@ -55,7 +55,8 @@ const requestSchema = z.discriminatedUnion("method", [
 /* The value is checked again with the schema of the request's method, which only the side that
    sent the request knows (readResponseValue). A response without an id answers a message whose
    id the Host could not read, or could not use because a request or attach with that id is still
-   open on the connection. A failed attach is answered by a response too. */
+   open on the connection. Both are refusals, so such a response fails with invalidMessage and no
+   other code. A failed attach is answered by a response too. */
 const responseSchema = z.discriminatedUnion("ok", [
   z
     .strictObject({
@@ -71,6 +72,11 @@ const responseSchema = z.discriminatedUnion("ok", [
       id: idSchema.optional(),
       kind: z.literal("response"),
       ok: z.literal(false),
+    })
+    .refine((response) => "id" in response || response.failure.code === "invalidMessage", {
+      error:
+        "A response without an id answers a refused message, so its failure is invalidMessage.",
+      path: ["failure", "code"],
     })
     .readonly(),
 ]);

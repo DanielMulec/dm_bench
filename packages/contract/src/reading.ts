@@ -14,12 +14,17 @@ interface Refusal {
   readonly id?: string;
 }
 
-interface Request<Method extends MethodName> {
-  readonly id: string;
-  readonly kind: "request";
-  readonly method: Method;
-  readonly params: Params<Method>;
-}
+/* A request for one method, with that method's params. For several methods it is one of their
+   requests, each with its own params: a request is built for each method by itself, so that the
+   params of one cannot travel under the name of another. */
+type Request<Method extends MethodName> = {
+  readonly [Each in Method]: {
+    readonly id: string;
+    readonly kind: "request";
+    readonly method: Each;
+    readonly params: Params<Each>;
+  };
+}[Method];
 
 type Reading<Message> =
   | { readonly ok: true; readonly value: Message }
@@ -121,8 +126,8 @@ const readAttachFailure = (
 // One frame holds one message as JSON text, so that both sides read it with the same readers.
 const writeMessage = (message: ClientMessage | HostMessage): string => JSON.stringify(message);
 
-/* The text of a request for one method. The compiler checks its params against that method,
-   which it cannot do for a request whose method is only known as any of them. */
+/* The text of a request. The compiler checks its params against its method, also for a request
+   whose method is one of several. */
 const writeRequest = <Method extends MethodName>(request: Request<Method>): string =>
   JSON.stringify(request);
 
