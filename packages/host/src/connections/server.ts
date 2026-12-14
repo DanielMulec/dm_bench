@@ -1,13 +1,13 @@
+import type { AcceptedSocket, ServerArrival } from "./server-arrivals.ts";
 import type { Background, Settled } from "#host/background/background.ts";
 import type { HttpRefusal, Knock } from "./gate.ts";
-import { IncomingMessage, ServerResponse, createServer } from "node:http";
+import { arrivalSchema, serverArrivals } from "./server-arrivals.ts";
 import { bodyOf, plainRequestRefusal, refusalText } from "./refusals.ts";
-import { on, once } from "node:events";
-import { Duplex } from "node:stream";
 import type { Result } from "@dm-bench/contract";
-import { Socket } from "node:net";
 import type { WebSocket } from "ws";
 import { WebSocketServer } from "ws";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { pending } from "#host/background/background.ts";
 import { tokenParameter } from "./gate.ts";
 import { z } from "zod";
@@ -53,19 +53,6 @@ const anyFreePort = 0;
 
 const addressSchema = z.object({ port: z.number() });
 
-const upgradeSchema = z
-  .tuple([z.instanceof(IncomingMessage), z.instanceof(Duplex), z.instanceof(Buffer)])
-  .readonly();
-
-const requestSchema = z
-  .tuple([z.instanceof(IncomingMessage), z.instanceof(ServerResponse)])
-  .readonly();
-
-const connectionSchema = z.tuple([z.instanceof(Socket)]).readonly();
-
-// Every stream of the server's events ends when the server has closed.
-const untilClosed = { close: ["close"] };
-
 const cannotListen = (message: string): Result<number, "cannotListen"> => ({
   failure: { code: "cannotListen", message },
   ok: false,
@@ -85,7 +72,7 @@ class HostServer {
 
   readonly #server = createServer();
 
-  readonly #sockets = new Set<Socket>();
+  readonly #sockets = new Set<AcceptedSocket>();
 
   readonly #webSockets: WebSocketServer;
 
@@ -97,9 +84,7 @@ class HostServer {
       maxPayload: messageLimit,
       noServer: true,
     });
-    this.#readSockets();
-    this.#readUpgrades();
-    this.#readPlainRequests();
+    this.#readArrivals();
     this.listening = this.#listen();
   }
 
@@ -140,72 +125,68 @@ class HostServer {
     return started.promise;
   }
 
-  #readPlainRequests(): void {
-    this.#background.hear({
-      each: ([, response]) => {
-        this.#events.plainRequest({
-          answer: () => {
-            // HTTP asks that a 426 name the protocol to switch to (RFC 9110, 15.5.22).
-            response.writeHead(plainRequestRefusal.status, {
-              Connection: "Upgrade",
-              "Content-Type": "application/json",
-              Upgrade: "websocket",
-            });
-            response.end(bodyOf(plainRequestRefusal));
-          },
+  // A plain HTTP request is answered 426: the Host speaks only WebSocket.
+  #plainRequest({ handed: [, response] }: ServerArrival<"request">): void {
+    this.#events.plainRequest({
+      answer: () => {
+        // HTTP asks that a 426 name the protocol to switch to (RFC 9110, 15.5.22).
+        response.writeHead(plainRequestRefusal.status, {
+          Connection: "Upgrade",
+          "Content-Type": "application/json",
+          Upgrade: "websocket",
         });
+        response.end(bodyOf(plainRequestRefusal));
       },
-      ended: (outcome) => {
-        this.#reportIfFailed(outcome);
-      },
-      items: () => on(this.#server, "request", untilClosed),
-      name: "the plain requests to the Host's server",
-      promised: requestSchema,
     });
   }
 
-  #readSockets(): void {
+  /* Reads all that the server hands over, in the order it came, until the server has closed: an
+     error of the listening server ends nothing, and every later arrival is still read. */
+  #readArrivals(): void {
     this.#background.hear({
-      each: ([socket]) => {
-        this.#sockets.add(socket);
-        socket.on("error", ignore);
-        socket.once("close", () => {
-          this.#sockets.delete(socket);
-        });
+      each: ([{ data }]) => {
+        if (data.kind === "connection") {
+          this.#keepSocket(data);
+        } else if (data.kind === "upgrade") {
+          this.#upgrade(data);
+        } else if (data.kind === "request") {
+          this.#plainRequest(data);
+        } else {
+          this.#events.failed(data.handed);
+        }
       },
       ended: (outcome) => {
         this.#reportIfFailed(outcome);
       },
-      items: () => on(this.#server, "connection", untilClosed),
-      name: "the sockets of the Host's server",
-      promised: connectionSchema,
+      items: () => serverArrivals(this.#server),
+      name: "what the Host's server hands over",
+      promised: arrivalSchema,
     });
   }
 
-  #readUpgrades(): void {
-    this.#background.hear({
-      each: ([request, socket, head]) => {
-        this.#events.upgrade({
-          adopt: (made) => {
-            this.#webSockets.handleUpgrade(request, socket, head, made);
-          },
-          destroy: () => {
-            socket.destroy();
-          },
-          knock: { origin: request.headers.origin, url: request.url },
-          refuse: (refusal) => {
-            socket.end(refusalText(refusal), () => {
-              socket.destroy();
-            });
-          },
+  // Keeps a socket the server accepted until it closes, so that the Host's stop can end it.
+  #keepSocket({ handed: [socket] }: ServerArrival<"connection">): void {
+    this.#sockets.add(socket);
+    socket.on("error", ignore);
+    socket.once("close", () => {
+      this.#sockets.delete(socket);
+    });
+  }
+
+  #upgrade({ handed: [request, socket, head] }: ServerArrival<"upgrade">): void {
+    this.#events.upgrade({
+      adopt: (made) => {
+        this.#webSockets.handleUpgrade(request, socket, head, made);
+      },
+      destroy: () => {
+        socket.destroy();
+      },
+      knock: { origin: request.headers.origin, url: request.url },
+      refuse: (refusal) => {
+        socket.end(refusalText(refusal), () => {
+          socket.destroy();
         });
       },
-      ended: (outcome) => {
-        this.#reportIfFailed(outcome);
-      },
-      items: () => on(this.#server, "upgrade", untilClosed),
-      name: "the upgrades of the Host's server",
-      promised: upgradeSchema,
     });
   }
 
@@ -224,7 +205,7 @@ class HostServer {
       : cannotListen("The server gave no port.");
   }
 
-  // Guards against Node failing a stream of the server's events, or the server's close.
+  // Guards against Node failing the stream of the server's arrivals, or the server's close.
   #reportIfFailed(outcome: Settled<unknown>): void {
     if (!outcome.ok) {
       this.#events.failed(outcome.reason);

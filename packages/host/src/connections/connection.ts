@@ -2,7 +2,7 @@ import type { ClientMessage, Refusal, Response } from "@dm-bench/contract";
 import { readClientMessage, writeMessage, writeRefusal } from "@dm-bench/contract";
 import type { Background } from "#host/background/background.ts";
 import { WebSocket } from "ws";
-import { on } from "node:events";
+import { arrivalsUntilClose } from "./arrivals.ts";
 import { z } from "zod";
 
 /* One Client's WebSocket. It reads each frame with the Host's reader from the contract, keeps the
@@ -32,29 +32,13 @@ const noneUnanswered = 0;
 // The WebSocket library gives every message as one Buffer, and says whether it was binary.
 const socketMessageSchema = z.tuple([z.instanceof(Buffer), z.boolean()]).readonly();
 
-// The connection hands both on as the data of one event of its own (framesUntilClose).
-const messageSchema = z.tuple([z.object({ data: socketMessageSchema }).readonly()]).readonly();
+// The connection hands both on as what one arrival handed over (arrivals.ts).
+const arrivedMessage = z.object({ handed: socketMessageSchema, kind: z.literal("message") });
+
+const messageSchema = z.tuple([z.object({ data: arrivedMessage }).readonly()]).readonly();
 
 const notText: Refusal = {
   failure: { code: "invalidMessage", message: "A frame must be text; this one was binary." },
-};
-
-/* The socket's frames, in order, as a stream that ends when the socket closes, after every frame
-   that came before. A stream of the socket's own events would also end at the socket's error,
-   which the WebSocket library reports before its close, sometimes long before; so the frames and
-   the close are first put into one EventTarget of their own, in the order they came, and it
-   reports no error. */
-const framesUntilClose = (socket: Readonly<WebSocket>): AsyncIterable<unknown> => {
-  const arrivals = new EventTarget();
-
-  socket.on("message", (...frame: readonly unknown[]) => {
-    arrivals.dispatchEvent(new MessageEvent("frame", { data: frame }));
-  });
-  socket.on("close", () => {
-    arrivals.dispatchEvent(new Event("closed"));
-  });
-
-  return on(arrivals, "frame", { close: ["closed"] });
 };
 
 class Connection {
@@ -83,7 +67,9 @@ class Connection {
     background.hear({
       each: ([
         {
-          data: [data, isBinary],
+          data: {
+            handed: [data, isBinary],
+          },
         },
       ]) => {
         events.frame(
@@ -94,7 +80,8 @@ class Connection {
       ended: () => {
         events.closed(this);
       },
-      items: () => framesUntilClose(socket),
+      // The frames end only at the socket's close, after every frame before it, not at its error.
+      items: () => arrivalsUntilClose(socket, ["message"]),
       name: "the frames of a connection",
       promised: messageSchema,
     });
