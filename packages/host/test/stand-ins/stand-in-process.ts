@@ -80,6 +80,9 @@ const noError = "";
 
 const noFlood = "";
 
+// The queue is cut back once half of it is read.
+const half = 2;
+
 const none = 0;
 
 // Far longer than the words of a failure may be.
@@ -163,7 +166,13 @@ class StandInProcess implements HarnessProcess {
 
   readonly #owner: Owner;
 
+  /* What the process reported and the Host has not read yet: from `#read` on. Taking an item
+     moves the index instead of shifting the array, which V8 does by moving every item after it
+     once the array is long (above about 15,000 items), so that a burst would cost the square of
+     its length. */
   readonly #queue: Next[] = [];
+
+  #read = none;
 
   readonly #waiters: ((next: Next) => void)[] = [];
 
@@ -366,8 +375,7 @@ class StandInProcess implements HarnessProcess {
     }
 
     const next =
-      this.#queue.shift() ??
-      (this.#flood === noFlood ? await this.#arrival() : pieceOf(this.#flood));
+      this.#waiting() ?? (this.#flood === noFlood ? await this.#arrival() : pieceOf(this.#flood));
 
     if (next.kind === "happening") {
       return { done: false, value: next.happening };
@@ -390,6 +398,24 @@ class StandInProcess implements HarnessProcess {
     } else {
       this.#queue.push(next);
     }
+  }
+
+  /* The next item the Host has not read, taken from the queue. Each item costs the same however
+     long the queue is: the queue is cut back only once at least half of it is read, which costs
+     as many moves as items are left, fewer than those read since the last cut. */
+  #waiting(): Next | undefined {
+    const next = this.#queue[this.#read];
+
+    if (next) {
+      this.#read += 1;
+
+      if (this.#read * half >= this.#queue.length) {
+        this.#queue.splice(none, this.#read);
+        this.#read = none;
+      }
+    }
+
+    return next;
   }
 
   // The Host calls to stop the turn or the process: an ask in the turn from now on is late.
