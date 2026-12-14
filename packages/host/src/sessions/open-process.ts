@@ -35,13 +35,20 @@ interface ProcessContext {
 const wordsOf = (reason: string): string =>
   reason === "" ? "The Harness gave no reason." : reason;
 
-// Why an interrupt failed, by a failed result or by a rejection, or "worked".
-const failureOf = (outcome: Settled<Done>): string => {
+/* Why an interrupt failed, by a failed result or by a rejection, or that it worked. Whether it
+   worked is kept apart from the words, so that no words of a Harness can pass for a success. */
+type InterruptOutcome =
+  | { readonly reason: string; readonly worked: false }
+  | { readonly worked: true };
+
+const interruptOutcomeOf = (outcome: Settled<Done>): InterruptOutcome => {
   if (!outcome.ok) {
-    return wordsOf(outcome.reason);
+    return { reason: wordsOf(outcome.reason), worked: false };
   }
 
-  return outcome.value.ok ? "worked" : wordsOf(outcome.value.failure.message);
+  return outcome.value.ok
+    ? { worked: true }
+    : { reason: wordsOf(outcome.value.failure.message), worked: false };
 };
 
 class OpenProcess {
@@ -69,10 +76,10 @@ class OpenProcess {
     this.#context.background.run({
       name: `the interrupt of Session ${this.#context.sessionId}`,
       settled: (outcome) => {
-        const reason = failureOf(outcome);
+        const interrupted = interruptOutcomeOf(outcome);
 
-        if (reason !== "worked") {
-          this.#context.interruptFailed({ reason, stop });
+        if (!interrupted.worked) {
+          this.#context.interruptFailed({ reason: interrupted.reason, stop });
         }
       },
       work: interruptOf(this.#process),

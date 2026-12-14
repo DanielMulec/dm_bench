@@ -78,33 +78,55 @@ const longTurnStop = 5000;
 
 const answerLimit = 1000;
 
+// Stops the turn with an interrupt that fails in this way and with these words, and gives the answer.
+const stopWithFailedInterrupt = async (
+  how: "reject" | "result",
+  words: string,
+): Promise<RequestResult<"stopTurn"> | "late"> => {
+  const { seen } = await withTurn(
+    async ({ client, sessionId, standIn }) => {
+      standIn.failNext("interrupt", how, words);
+
+      const stopped = await within(
+        answerLimit,
+        client.request("stopTurn", { sessionId }),
+        "late" as const,
+      );
+
+      await client.close();
+
+      return stopped;
+    },
+    { limits: { turnStop: longTurnStop } },
+  );
+
+  return seen;
+};
+
 describe("a stop of a turn whose interrupt fails without words", () => {
   it.each(["result", "reject"] as const)(
     "(%s) answers stopNotConfirmed at once, with words that say so",
     async (how) => {
       expect.hasAssertions();
 
-      const { seen } = await withTurn(
-        async ({ client, sessionId, standIn }) => {
-          standIn.failNext("interrupt", how, "");
-
-          const stopped = await within(
-            answerLimit,
-            client.request("stopTurn", { sessionId }),
-            "late" as const,
-          );
-
-          await client.close();
-
-          return stopped;
-        },
-        { limits: { turnStop: longTurnStop } },
-      );
-
       const reason = "The Harness did not take the stop: The Harness gave no reason.";
 
-      expect(seen).toStrictEqual({
+      await expect(stopWithFailedInterrupt(how, "")).resolves.toStrictEqual({
         failure: { code: "stopNotConfirmed", message: reason },
+        ok: false,
+      });
+    },
+  );
+});
+
+describe("a stop of a turn whose interrupt fails with the words a working interrupt would have", () => {
+  it.each(["result", "reject"] as const)(
+    "(%s) still answers stopNotConfirmed at once: the words of a failure never make it a success",
+    async (how) => {
+      expect.hasAssertions();
+
+      await expect(stopWithFailedInterrupt(how, "worked")).resolves.toStrictEqual({
+        failure: { code: "stopNotConfirmed", message: "The Harness did not take the stop: worked" },
         ok: false,
       });
     },
