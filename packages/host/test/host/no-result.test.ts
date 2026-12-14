@@ -8,8 +8,8 @@ import type { Result } from "@dm-bench/contract";
 import type { StopReport } from "@dm-bench/host";
 
 /* A Harness module that breaks its types can give back, in place of the result of a call,
-   something that is no result: nothing, null, a number, an object of another shape, a promise, or
-   an object whose parts throw when they are read. The Host trusts nothing a call gives back: each
+   something that is no result: nothing, null, a number, an object of another shape, a promise, a
+   promise that rejects once the call is over, or an object whose parts throw when they are read. The Host trusts nothing a call gives back: each
    such call fails as the same call fails by a throw, with the same answer to the Client, the same
    failure items, the same state, and a stop of the Host that ends within its limits. */
 
@@ -19,6 +19,7 @@ const givesNoResult = [
   "giveNumber",
   "giveAnotherObject",
   "givePromise",
+  "giveRejecting",
   "giveThrowingParts",
 ] as const;
 

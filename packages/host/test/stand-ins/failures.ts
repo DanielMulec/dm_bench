@@ -17,8 +17,8 @@ type Call = "answer" | "close" | "happenings" | "interrupt" | "iterate" | "open"
    throws when it is read, a revoked Proxy); by a failed result; and for an interrupt also by a
    rejection, by a promise that never settles, or by one that rejects only when the test lets it
    (`rejectInterrupt`). A Harness module that breaks its types can also give back, in place of a
-   result, nothing, null, a number, an object of another shape, a promise, or an object whose
-   parts throw when they are read (`give…`); and an open can give an object without a process's
+   result, nothing, null, a number, an object of another shape, a promise, a promise that rejects
+   once the call is over, or an object whose parts throw when they are read (`give…`); and an open can give an object without a process's
    calls in place of its process (`giveEmptyProcess`). */
 type HowItFails =
   | "giveEmptyProcess"
@@ -27,6 +27,7 @@ type HowItFails =
   | "giveNumber"
   | "giveAnotherObject"
   | "givePromise"
+  | "giveRejecting"
   | "giveThrowingParts"
   | "hang"
   | "later"
@@ -116,6 +117,18 @@ const throwingParts = (message: string): Unavailable =>
     }),
   );
 
+/* A promise that rejects with the failure's words after the call that gave it is over, when the
+   Host has already refused it as no result: nothing of the call waits for it any more. */
+const rejectingLater = (message: string): Unavailable => {
+  const { promise, reject } = Promise.withResolvers<never>();
+
+  setImmediate(() => {
+    reject(new Error(message));
+  });
+
+  return noResult.parse(promise);
+};
+
 const failedResult = (message: string): Unavailable => ({
   failure: { code: "harnessUnavailable", message },
   ok: false,
@@ -130,6 +143,7 @@ const failing = {
   giveNull: (): Unavailable => noResult.parse(JSON.parse("null")),
   giveNumber: (): Unavailable => noResult.parse(aNumber),
   givePromise: (): Unavailable => noResult.parse(Promise.resolve()),
+  giveRejecting: rejectingLater,
   giveThrowingParts: throwingParts,
   hang: failedResult,
   later: failedResult,
@@ -155,6 +169,7 @@ const givesNoResult: ReadonlySet<HowItFails> = new Set([
   "giveNumber",
   "giveAnotherObject",
   "givePromise",
+  "giveRejecting",
   "giveThrowingParts",
 ]);
 

@@ -13,6 +13,7 @@ import {
   doneSchema,
   given,
   guarded,
+  happeningsSchema,
   interruptOf,
   iteratorSchema,
   openedSchema,
@@ -70,12 +71,16 @@ class OpenProcess {
 
   // Hands a decision on a permission request to the Harness.
   public answer(askId: string, decision: Decision): Done {
-    return guarded(() => this.#process.answer(askId, decision), doneSchema);
+    return guarded(
+      () => this.#process.answer(askId, decision),
+      doneSchema,
+      this.#context.background,
+    );
   }
 
   // Asks the Harness to close the process; its end comes as the end of its output.
   public close(): Done {
-    return guarded(() => this.#process.close(), doneSchema);
+    return guarded(() => this.#process.close(), doneSchema, this.#context.background);
   }
 
   // Starts the Harness's interrupt in the background, for the stop with this number.
@@ -89,12 +94,12 @@ class OpenProcess {
           this.#context.interruptFailed({ reason: interrupted.reason, stop });
         }
       },
-      work: interruptOf(this.#process),
+      work: interruptOf(this.#process, this.#context.background),
     });
   }
 
   public send(prompt: Prompt): Done {
-    return guarded(() => this.#process.send(prompt), doneSchema);
+    return guarded(() => this.#process.send(prompt), doneSchema, this.#context.background);
   }
 }
 
@@ -138,7 +143,7 @@ const readOutput = (
    reports until its output ends. Each look at the output is made inside the failure handling as
    well. */
 const openProcess = (harness: Harness, place: SessionPlace, context: ProcessContext): Opened => {
-  const opened = guarded(() => harness.open(place), openedSchema);
+  const opened = guarded(() => harness.open(place), openedSchema, context.background);
 
   if (!opened.ok) {
     return opened;
@@ -146,8 +151,13 @@ const openProcess = (harness: Harness, place: SessionPlace, context: ProcessCont
 
   const held = new OpenProcess(opened.value, context);
 
-  // A Harness may fail to give an iterator, by a throw or by giving something that is no iterator.
-  const output = given(() => opened.value.happenings[Symbol.asyncIterator](), iteratorSchema);
+  /* A Harness may fail to give an iterator, by a throw or by giving something that is no
+     iterator, at either look: its `happenings`, and the iterator they give. */
+  const happenings = given(() => opened.value.happenings, happeningsSchema, context.background);
+
+  const output = happenings.ok
+    ? given(() => happenings.value[Symbol.asyncIterator](), iteratorSchema, context.background)
+    : happenings;
 
   if (!output.ok) {
     return { failure: output.failure, ok: false, unread: held };

@@ -1,7 +1,8 @@
+import type { Background, Promised } from "#host/background/background.ts";
 import type { Done, Happening, HarnessProcess } from "./harness.ts";
 import type { Failure, Result } from "@dm-bench/contract";
-import type { Promised } from "#host/background/background.ts";
 import { describe } from "#host/described.ts";
+import { isPromise } from "node:util/types";
 import { z } from "zod";
 
 /* Every call the Host makes to a Harness goes through here. A Harness may throw although its types
@@ -11,7 +12,9 @@ import { z } from "zod";
    Of a result it hands on the Host's own copy, checked once, so that nothing the Host holds of it
    changes or throws when it is read later; a process and an iterator are kept as they are, for
    each call to them comes through here as well. An interrupt that rejects is a failure of
-   the background work that waits for it. */
+   the background work that waits for it. A promise that a call gives back, whether refused or
+   taken as a result, is waited for in the background as well, with its outcome left aside:
+   nothing else waits for it, and its rejection would otherwise end the Host's process. */
 
 interface Unavailable {
   readonly failure: Failure<"harnessUnavailable">;
@@ -61,14 +64,38 @@ const iteratorSchema = z.custom<AsyncIterator<Happening>>(
   (given) => withNext.safeParse(given).success,
 );
 
+/* What a process's `happenings` must be: an object, kept as it is, for the iterator is asked of
+   it through here; one that gives none throws when it is asked. */
+const anObject = z.object({});
+
+const happeningsSchema = z.custom<AsyncIterable<Happening>>(
+  (given) => anObject.safeParse(given).success,
+);
+
+const leftAside = (): void => {
+  // How a promise that the Host did not take as a result settles concerns no one.
+};
+
 /* Makes a call and checks what it gives back against what it promised, both inside the failure
    handling: a part of the result that throws when it is read is a throw of the call. */
 const given = <Outcome>(
   call: () => Outcome,
   promised: Promised<Outcome>,
+  background: Readonly<Background>,
 ): Result<Outcome, "harnessUnavailable"> => {
   try {
-    const outcome = promised.safeParse(call());
+    const called = call();
+
+    // A promise given back goes to the background, which owns its rejection.
+    if (isPromise(called)) {
+      background.run({
+        name: "a promise a Harness call gave back",
+        settled: leftAside,
+        work: called,
+      });
+    }
+
+    const outcome = promised.safeParse(called);
 
     return outcome.success ? { ok: true, value: outcome.data } : unavailable(noResult);
   } catch (error) {
@@ -80,8 +107,9 @@ const given = <Outcome>(
 const guarded = <Outcome extends { readonly ok: boolean }>(
   call: () => Outcome,
   promised: Promised<Outcome>,
+  background: Readonly<Background>,
 ): Outcome | Unavailable => {
-  const outcome = given(call, promised);
+  const outcome = given(call, promised, background);
 
   return outcome.ok ? outcome.value : outcome;
 };
@@ -89,10 +117,13 @@ const guarded = <Outcome extends { readonly ok: boolean }>(
 /* The interrupt of a process, which settles later. A throw becomes a rejection here, so that the
    background work that waits for it owns every way it can fail; what it settles with is checked
    as any call's result is. */
-const interruptOf = async (process: HarnessProcess): Promise<Done> => {
+const interruptOf = async (
+  process: HarnessProcess,
+  background: Readonly<Background>,
+): Promise<Done> => {
   const settled = await process.interrupt();
 
-  return guarded(() => settled, doneSchema);
+  return guarded(() => settled, doneSchema, background);
 };
 
-export { doneSchema, given, guarded, interruptOf, iteratorSchema, openedSchema };
+export { doneSchema, given, guarded, happeningsSchema, interruptOf, iteratorSchema, openedSchema };

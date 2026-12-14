@@ -110,6 +110,7 @@ const asked = [
   "failNext answer giveNumber",
   "failNext close giveAnotherObject",
   "failNext iterate givePromise",
+  "failNext send giveRejecting",
   "failNext interrupt giveThrowingParts",
   "failNext interrupt giveNothing",
   ...["end", "askThenEnd", "never"].flatMap((onClose) =>

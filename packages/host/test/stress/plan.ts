@@ -110,8 +110,12 @@ const givesNoResult: readonly HowItFails[] = [
   "giveNull",
   "giveNumber",
   "givePromise",
+  "giveRejecting",
   "giveThrowingParts",
 ];
+
+// An interrupt that gives back a promise that rejects later is an interrupt that rejects.
+const interruptGivesNoResult = givesNoResult.filter((how) => how !== "giveRejecting");
 
 const throws: readonly HowItFails[] = [
   "throw",
@@ -156,7 +160,7 @@ const failNext = oneof(
         "reject",
         "result",
         ...throws,
-        ...givesNoResult,
+        ...interruptGivesNoResult,
       ),
     },
     plain,
