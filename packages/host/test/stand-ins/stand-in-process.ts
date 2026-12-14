@@ -7,7 +7,7 @@ import type {
   Prompt,
   SessionPlace,
 } from "@dm-bench/host";
-import { failedWith, interruptFailing, lookFailing, withAnUnreadPart } from "./failures.ts";
+import { failedWith, forms, interruptFailing, lookFailing } from "./failures.ts";
 import type { Ask } from "./asks.ts";
 import { Asks } from "./asks.ts";
 import type { JsonValue } from "@dm-bench/contract";
@@ -37,7 +37,7 @@ type Turn = "none" | "running" | "stopping";
 type Next =
   | { readonly error: string; readonly kind: "end" }
   | { readonly happening: Happening; readonly kind: "happening" | "turnEnd" }
-  | { readonly askId: string; readonly happening: Happening; readonly kind: "ask" }
+  | { readonly happening: Happening; readonly kind: "ask" }
   | { readonly kind: "piece"; readonly text: string };
 
 /* What the process handed over that bounds or fills a turn's text, in the order the Host took or
@@ -132,7 +132,7 @@ class StandInProcess implements HarnessProcess {
     const failed = this.#look("happenings");
 
     return failed === "works"
-      ? { [Symbol.asyncIterator]: () => this.#iterator() }
+      ? forms.asAFunction({ [Symbol.asyncIterator]: () => this.#iterator() })
       : asOutput.parse(failed.given);
   }
 
@@ -211,7 +211,7 @@ class StandInProcess implements HarnessProcess {
     const askId = this.#asks.idFor(again);
 
     this.#asks.made({ askId, input, late: this.#turn !== "running" });
-    this.#push({ askId, happening: { askId, input, toolName, type: "asked" }, kind: "ask" });
+    this.#push({ happening: { askId, input, toolName, type: "asked" }, kind: "ask" });
 
     return askId;
   }
@@ -328,7 +328,7 @@ class StandInProcess implements HarnessProcess {
       return asIterator.parse(failed.given);
     }
 
-    return withAnUnreadPart({
+    return forms.withAnUnreadPart({
       next: async (): Promise<IteratorResult<Happening, "ended">> => {
         const result = await this.#next();
 
@@ -419,7 +419,7 @@ class StandInProcess implements HarnessProcess {
     }
 
     if (next.kind === "ask") {
-      this.#asks.read(next.askId, this.#turn === "running");
+      this.#asks.read(this.#turn === "running");
     }
 
     return { done: false, value: next.happening };

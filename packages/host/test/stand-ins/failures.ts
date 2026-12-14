@@ -13,7 +13,7 @@ type Call = "answer" | "close" | "happenings" | "interrupt" | "iterate" | "open"
 
 /* How a call fails: by a throw of an Error, of a text, of an object with the failure's words, of
    a value that holds itself, of one with words far longer than a failure's, of a function, which
-   has no JSON text, of an Error whose message is not text, or of a value whose description itself throws (an Error whose message
+   has no JSON text, of an Error whose message is not text (also one whose name throws), or of a value whose description itself throws (an Error whose message
    throws when it is read, a revoked Proxy); by a failed result; and for an interrupt also by a
    rejection, by a promise that never settles, or by one that rejects only when the test lets it
    (`rejectInterrupts`). A Harness module that breaks its types can also give back, in place of a
@@ -37,6 +37,7 @@ type HowItFails =
   | "throwCircular"
   | "throwLong"
   | "throwMessageNotText"
+  | "throwNamelessNotText"
   | "throwNothing"
   | "throwOther"
   | "throwRevoked"
@@ -134,6 +135,12 @@ const rejectingLater = (message: string): Unavailable => {
 const messageNotText = (message: string): Error =>
   Object.defineProperty(new TypeError(message), "message", { value: { words: message } });
 
+// The same, whose name throws when it is read.
+const namelessNotText = (message: string): Error =>
+  Object.defineProperty(messageNotText(message), "name", {
+    get: (): never => throwValue(new Error(`the name of ${message} cannot be read`)),
+  });
+
 const failedResult = (message: string): Unavailable => ({
   failure: { code: "harnessUnavailable", message },
   ok: false,
@@ -158,6 +165,7 @@ const failing = {
   throwCircular: (message): never => throwValue(circular(message)),
   throwLong: (message): never => throwValue({ message: `${message}${longWords}` }),
   throwMessageNotText: (message): never => throwValue(messageNotText(message)),
+  throwNamelessNotText: (message): never => throwValue(namelessNotText(message)),
   throwNothing: (message): never => throwValue((): string => message),
   throwOther: (message): never => throwValue({ message }),
   throwRevoked: (message): never => throwValue(revoked(message)),
@@ -221,6 +229,17 @@ const withAnUnreadPart = <Given extends object>(given: Given): Given =>
     get: (): never => throwValue(new Error("This part of the stand-in is not to be read.")),
   });
 
-export { failedWith, interruptFailing, lookFailing, withAnUnreadPart };
+/* Gives an object of the stand-in as a function that carries its parts: what the seam asks for,
+   such as an AsyncIterable, may be a function as well as a plain object, and the Host must take
+   either. */
+const asAFunction = <Given extends object>(given: Given): Given =>
+  Object.assign((): void => {
+    // The function is never called; it only carries the parts.
+  }, given);
+
+// The forms of the stand-in's objects that the seam allows and the Host must take.
+const forms = { asAFunction, withAnUnreadPart };
+
+export { failedWith, forms, interruptFailing, lookFailing };
 
 export type { Call, HowItFails, Injected };

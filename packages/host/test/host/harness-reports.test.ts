@@ -196,6 +196,11 @@ describe.each([
     "throwMessageNotText",
     'An error named TypeError was thrown whose message is not text: {"words":"injected failure 1 (open, throwMessageNotText)"}',
   ],
+  [
+    "an Error whose message is not text and whose name throws when it is read",
+    "throwNamelessNotText",
+    'An error was thrown whose message is not text: {"words":"injected failure 1 (open, throwNamelessNotText)"}',
+  ],
 ] as const)("a Harness that throws %s", (_what, how, words) => {
   it("is a failure of its Session, in plain words", async () => {
     expect.hasAssertions();

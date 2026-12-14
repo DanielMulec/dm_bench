@@ -24,38 +24,39 @@ const jsonTextOf = (cause: unknown): string => {
   }
 };
 
+// Words, with a JSON text after them if there is one, cut to the length of a failure's words.
+const withJsonText = (words: string, json: string): string =>
+  json === noJsonText ? `${words}.` : `${words}: ${json}`.slice(start, largestFailureMessageLength);
+
+// The name of an Error, if it is text and can be read; a name that throws when read is none.
+const nameOf = (error: Readonly<Error>): string => {
+  try {
+    return textSchema.safeParse(error.name).data ?? "";
+  } catch {
+    return "";
+  }
+};
+
 /* An Error whose message is no text keeps what can be said of it: its name, if that is text, and
    its message's JSON text, if it has one. */
-const notTextWords = (error: Readonly<Error>): string => {
-  const name = textSchema.safeParse(error.name);
-  const json = jsonTextOf(error.message);
+const notTextWords = (error: Readonly<Error>, messageJson: string): string => {
+  const name = nameOf(error);
+  const named = name === "" ? "An error" : `An error named ${name}`;
 
-  const named = name.success ? `An error named ${name.data}` : "An error";
-  const words = `${named} was thrown whose message is not text`;
-
-  return json === noJsonText
-    ? `${words}.`
-    : `${words}: ${json}`.slice(start, largestFailureMessageLength);
+  return withJsonText(`${named} was thrown whose message is not text`, messageJson);
 };
 
 const wordsOf = (cause: unknown): string => {
   if (cause instanceof Error) {
-    const message = textSchema.safeParse(cause.message);
+    const message: unknown = cause.message;
+    const text = textSchema.safeParse(message);
 
-    return message.success ? message.data : notTextWords(cause);
+    return text.success ? text.data : notTextWords(cause, jsonTextOf(message));
   }
 
   const text = textSchema.safeParse(cause);
 
-  if (text.success) {
-    return text.data;
-  }
-
-  const json = jsonTextOf(cause);
-
-  return json === noJsonText
-    ? `${notAnError}.`
-    : `${notAnError}: ${json}`.slice(start, largestFailureMessageLength);
+  return text.success ? text.data : withJsonText(notAnError, jsonTextOf(cause));
 };
 
 /* Plain words for whatever was thrown: an Error's message, a thrown text, or a note that it was

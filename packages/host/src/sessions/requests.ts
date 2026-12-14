@@ -35,7 +35,7 @@ class Requests {
 
   // The open request with this id of the Harness's, if there is one.
   public findAsked(askId: string): OpenRequest | undefined {
-    return [...this.#open.values()].find((open) => open.askId === askId);
+    return this.#open.values().find((open) => open.askId === askId);
   }
 
   // The open request with this id of the Host's, if there is one.

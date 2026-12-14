@@ -33,11 +33,18 @@ describe("dm-bench/host-background-work-in-one-place: the work written in other 
     ]);
   });
 
-  it("accept a timer function named only as a type", async () => {
+  it("accept a timer function named only as a type, and a name like nextTick from another module or as a type", async () => {
     expect.hasAssertions();
 
     const findings = await findingsIn({
-      "packages/host/src/host/parts.ts": "export type Timer = typeof setTimeout;\n",
+      "packages/host/src/host/parts.ts": [
+        "export type Timer = typeof setTimeout;",
+        'import { nextTick } from "./steps.ts";',
+        'import type { nextTick as Later } from "node:process";',
+        "export type Step = typeof nextTick;",
+        "export type Soon = typeof Later;",
+        "",
+      ].join("\n"),
     });
 
     expect(findings).toStrictEqual([]);

@@ -1,7 +1,7 @@
 import type { Behaviour, Owner } from "./stand-in-process.ts";
 import type { Call, HowItFails, Injected } from "./failures.ts";
 import type { Harness, HarnessProcess, SessionPlace } from "@dm-bench/host";
-import { failedWith, withAnUnreadPart } from "./failures.ts";
+import { failedWith, forms } from "./failures.ts";
 import type { Result } from "@dm-bench/contract";
 import { StandInProcess } from "./stand-in-process.ts";
 
@@ -114,7 +114,7 @@ class StandIn implements Harness, Owner {
     this.#processes.push(process);
     this.#last.set(place.sessionId, process);
 
-    return { ok: true, value: withAnUnreadPart(process) };
+    return { ok: true, value: forms.withAnUnreadPart(process) };
   }
 }
 

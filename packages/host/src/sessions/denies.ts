@@ -20,13 +20,16 @@ const withdrawAndDeny = (session: ProcessHands): void => {
   }
 };
 
-/* Denies an ask, and when a request that is still open holds its id, ends that request as denied
-   too: the Harness asked twice with one id, and the Host fails closed, so that no allow can follow
-   the deny it gave for that id. The Session is running again when no request is left open.
-   Growth: linear in the open requests of the turn, for each such ask. */
-const denyAskedTwice = (session: ProcessHands, askId: string): "running" | "stays" => {
-  const open = session.requests.findAsked(askId);
-
+/* Denies an ask, and with it the request that is still open under its id, if there is one: then
+   the Harness asked twice with one id, and the Host fails closed, so that no allow can follow the
+   deny it gave for that id. The Session is running again when no request is left open. The caller
+   may hand in the open request it already looked up. Growth: one look through the open requests
+   of the turn, for each ask in waitingForAnswer. */
+const denyWithItsOpenRequest = (
+  session: ProcessHands,
+  askId: string,
+  open = session.requests.findAsked(askId),
+): "running" | "stays" => {
   deny(session, askId);
 
   if (open) {
@@ -40,4 +43,4 @@ const denyAskedTwice = (session: ProcessHands, askId: string): "running" | "stay
   return session.requests.anyOpen ? "stays" : "running";
 };
 
-export { deny, denyAskedTwice, withdrawAndDeny };
+export { deny, denyWithItsOpenRequest, withdrawAndDeny };

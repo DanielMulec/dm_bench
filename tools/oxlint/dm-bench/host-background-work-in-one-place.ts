@@ -16,10 +16,18 @@ const later = new Set(["nextTick", "queueMicrotask", "setImmediate", "setInterva
 // What runs code when a promise settles.
 const onSettled = new Set(["catch", "finally", "then"]);
 
+// Node's process, as a module, which holds nextTick.
+const processModules = new Set(["node:process", "process"]);
+
+// An import of a type only, by the whole declaration or by the one name.
+const importsAType = (node: Syntax): boolean =>
+  (node.type === "ImportSpecifier" && node.importKind === "type") ||
+  (node.parent?.type === "ImportDeclaration" && node.parent.importKind === "type");
+
 // Node's timers, as a module, and their promises.
 const timerModules = new Set(["node:timers", "node:timers/promises", "timers", "timers/promises"]);
 
-// The name an identifier gives.
+// An import names what it takes as an identifier, or as a string: this reads the identifier.
 const nameOf = (node: Syntax): string => (node.type === "Identifier" ? node.name : "");
 
 // A name that is imported is refused with its import, not a second time on its own.
@@ -84,14 +92,15 @@ const ownerOnlyVisitor = (refuse: Refuse): Visitor => {
     },
     ImportDeclaration: refuseTimers,
     ImportExpression: refuseTimers,
-    // `nextTick` imported from Node's process, also under another name; Node's timers are refused whole.
+    /* `nextTick` imported from Node's process, also under another name, as a value (Node's
+       timers are refused whole, and an import of only its type starts nothing). */
     ImportSpecifier: (node: Syntax): void => {
       const name =
         node.type === "ImportSpecifier" ? literalText(node.imported) || nameOf(node.imported) : "";
 
-      const fromTimers = node.parent !== null && timerModules.has(moduleOf(node.parent));
+      const fromProcess = node.parent !== null && processModules.has(moduleOf(node.parent));
 
-      if (later.has(name) && !fromTimers) {
+      if (later.has(name) && fromProcess && !importsAType(node)) {
         refuse(node, `an import of ${name}`);
       }
     },

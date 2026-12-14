@@ -6,8 +6,8 @@ import { isPromise } from "node:util/types";
 import { z } from "zod";
 
 /* Every call the Host makes to a Harness goes through here, but for the `next` of an output's
-   iterator: the background work calls that one (background/background.ts, read), inside its own
-   failure handling, and each item it gives is checked as a report (reports.ts). A Harness may throw although its types
+   iterator: the background work calls that one and, when it gives up reading, the iterator's
+   `return` (background/background.ts, read), inside its own failure handling, and each item it gives is checked as a report (reports.ts). A Harness may throw although its types
    say it returns a result, or give back something that is no result: nothing, a number, an object
    of another shape, a promise. The guard turns either into the same typed failure as a failed
    result, so that a broken Harness is a failure of its Session and never a failure of the Host.
@@ -68,16 +68,17 @@ const iteratorSchema = z.custom<AsyncIterator<Happening>>(
   (given) => withNext.safeParse(given).success,
 );
 
-/* What a process's `happenings` must be: an object, kept as it is, for the iterator is asked of
-   it through here; one that gives none throws when it is asked. */
+/* What a process's `happenings` must be: an object or a function, as an AsyncIterable may be
+   either, kept as it is, for the iterator is asked of it through here; one that gives none throws
+   when it is asked. */
 const anObject = z.object({});
 
 const happeningsSchema = z.custom<AsyncIterable<Happening>>(
-  (given) => anObject.safeParse(given).success,
+  (given) => anObject.safeParse(given).success || aFunction.safeParse(given).success,
 );
 
 const leftAside = (): void => {
-  // How a promise that the Host did not take as a result settles concerns no one.
+  // How a promise that a call gave back settles concerns no one: the call was judged at once.
 };
 
 /* Makes a call and checks what it gives back against what it promised, both inside the failure

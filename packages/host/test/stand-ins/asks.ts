@@ -33,6 +33,9 @@ class Asks {
 
   #asked = none;
 
+  // How many of the asks the Host has read.
+  #read = none;
+
   /* The ids for which the Harness got an allow and a deny, in either order, with no new ask under
      that id between them: the Host decided one ask both ways. Two asks under one id that wait
      together may each get a deny. Growth: quadratic in the asks and answers of the process, in
@@ -68,14 +71,15 @@ class Asks {
     this.#moments.push({ askId: ask.askId, what: "asked" });
   }
 
-  /* The Host reads an ask, while the process runs a turn or not. Growth: linear in the asks of
-     the process, for each ask the Host reads. */
-  public read(askId: string, inATurn: boolean): void {
-    const at = this.#asks.findIndex((ask) => ask.askId === askId);
-    const ask = this.#asks[at];
+  /* The Host reads the next ask, while the process runs a turn or not. The Host reads the asks in
+     the order they were made, so the next one is the one after those it read: an id the process
+     asked under twice cannot mix up the two. */
+  public read(inATurn: boolean): void {
+    const ask = this.#asks[this.#read];
 
     if (ask) {
-      this.#asks[at] = { ...ask, late: ask.late && !inATurn };
+      this.#asks[this.#read] = { ...ask, late: ask.late && !inATurn };
+      this.#read += one;
     }
   }
 }
