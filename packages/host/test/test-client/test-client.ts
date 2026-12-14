@@ -195,15 +195,7 @@ class WebSocketTestClient implements TestClient {
     method: Method,
     params: Params<Method>,
   ): Promise<RequestResult<Method>> {
-    const id = crypto.randomUUID();
-
-    const result = await hear(
-      this.#listenFor(id),
-      (arrival) => resultHeard(method, arrival),
-      () => {
-        this.#socket.send(writeRequest({ id, kind: "request", method, params }));
-      },
-    );
+    const result = await this.#ask(method, params, (arrival) => resultHeard(method, arrival));
 
     return result;
   }
@@ -213,25 +205,17 @@ class WebSocketTestClient implements TestClient {
     params: Params<Method>,
     sessionId: string,
   ): Promise<Seeing<Method>> {
-    const id = crypto.randomUUID();
+    const seeing = await this.#ask(method, params, (arrival): Heard<Seeing<Method>> => {
+      const view = this.view(sessionId);
 
-    const seeing = await hear(
-      this.#listenFor(id),
-      (arrival): Heard<Seeing<Method>> => {
-        const view = this.view(sessionId);
-
-        return {
-          heard: "value",
-          value: {
-            result: resultOf(method, arrival),
-            state: view.ok ? view.value.state : "unknown",
-          },
-        };
-      },
-      () => {
-        this.#socket.send(writeRequest({ id, kind: "request", method, params }));
-      },
-    );
+      return {
+        heard: "value",
+        value: {
+          result: resultOf(method, arrival),
+          state: view.ok ? view.value.state : "unknown",
+        },
+      };
+    });
 
     return seeing;
   }
@@ -306,6 +290,21 @@ class WebSocketTestClient implements TestClient {
     }
 
     this.#inbox.close();
+  }
+
+  // Sends a request under an id of its own, and gives its answer as `interpret` reads it.
+  async #ask<Method extends MethodName, Answer>(
+    method: Method,
+    params: Params<Method>,
+    interpret: (arrival: Arrival) => Heard<Answer>,
+  ): Promise<Answer> {
+    const id = crypto.randomUUID();
+
+    const value = await hear(this.#listenFor(id), interpret, () => {
+      this.#socket.send(writeRequest({ id, kind: "request", method, params }));
+    });
+
+    return value;
   }
 
   #listenFor(owner: string): (listener: Listener) => void {
