@@ -76,6 +76,11 @@ class Inbox {
       const reason = `No call waits for a ${reading.value.kind} with the id "${owner}".`;
 
       this.#handOver(owner, { arrived: "message", message: reading.value }, { reason, text });
+
+      // A part of a snapshot changes the view of its Session, as an event does (E3).
+      if (reading.value.kind === "snapshot") {
+        this.#tellEventListeners();
+      }
     }
   }
 
@@ -130,11 +135,7 @@ class Inbox {
       return;
     }
 
-    for (const listener of this.#eventListeners) {
-      if (listener({ arrived: "event" }) === "done") {
-        this.#eventListeners.delete(listener);
-      }
-    }
+    this.#tellEventListeners();
   }
 
   #handOver(owner: string, arrival: Arrival, ifNobody: OwnerlessRefusal): void {
@@ -144,6 +145,15 @@ class Inbox {
       this.#breakOn(ifNobody);
     } else if (listener(arrival) === "done") {
       this.#owners.delete(owner);
+    }
+  }
+
+  // Tells every call that waits for a change of a view that one may have come.
+  #tellEventListeners(): void {
+    for (const listener of this.#eventListeners) {
+      if (listener({ arrived: "event" }) === "done") {
+        this.#eventListeners.delete(listener);
+      }
     }
   }
 
