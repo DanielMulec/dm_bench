@@ -188,6 +188,11 @@ describe("a JSON value, as deep as it nests", () => {
   });
 });
 
+// Two depths that fit on their own and nest too deep together, with the array between them.
+const innerLevels = 600;
+
+const outerLevels = 500;
+
 describe("a JSON value that holds an array or object more than once", () => {
   it("refuses a value that holds itself, which JSON cannot hold, and says so", () => {
     expect.hasAssertions();
@@ -236,6 +241,20 @@ describe("a JSON value that holds an array or object more than once", () => {
       "accepted",
       tooDeep,
     ]);
+  });
+
+  it("counts an array held again through one that holds it, with the levels of both", () => {
+    expect.hasAssertions();
+
+    /* Checked last member first: the inner array, 600 levels, at the top; then one that holds it,
+       which counts it again from where it is met; then that one again 500 levels further down,
+       which reaches 1,101 levels with the inner array's own. Open Code Review's O35 found that
+       no test held this. */
+    const inner = nestedAround(one, innerLevels);
+    const holder = [inner];
+    const value = [nestedAround(holder, outerLevels), holder, inner];
+
+    expect(verdictOn(value)).toBe(tooDeep);
   });
 
   it("lists the members of an array that is held many times only once", () => {

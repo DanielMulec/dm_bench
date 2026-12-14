@@ -16,7 +16,7 @@ type Call = "answer" | "close" | "happenings" | "interrupt" | "iterate" | "open"
    has no JSON text, or of a value whose description itself throws (an Error whose message
    throws when it is read, a revoked Proxy); by a failed result; and for an interrupt also by a
    rejection, by a promise that never settles, or by one that rejects only when the test lets it
-   (`rejectInterrupt`). A Harness module that breaks its types can also give back, in place of a
+   (`rejectInterrupts`). A Harness module that breaks its types can also give back, in place of a
    result, nothing, null, a number, an object of another shape, a promise, a promise that rejects
    once the call is over, or an object whose parts throw when they are read (`give…`); and an open can give an object without a process's
    calls in place of its process (`giveEmptyProcess`). */

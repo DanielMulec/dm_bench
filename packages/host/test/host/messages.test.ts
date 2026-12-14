@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readHostMessage, writeRequest } from "@dm-bench/contract";
+import type { RawClient } from "./raw-client.ts";
 import type { TestClient } from "#test/test-client/test-client.ts";
 import { codeOf } from "./steps.ts";
 import { openRawClient } from "./raw-client.ts";
@@ -61,6 +62,21 @@ const secondFrames = [
   },
 ] as const;
 
+/* Sends a request with another id and closes: its answer comes after any frame that the held id
+   could still get, so that the frame read here shows that no third frame came. */
+const afterABarrier = async (
+  raw: Readonly<RawClient>,
+  sessionId: string,
+): Promise<ReturnType<typeof readHostMessage>> => {
+  raw.send(stopTurnWithId("barrier", sessionId));
+
+  const after = readHostMessage(await raw.next());
+
+  await raw.close();
+
+  return after;
+};
+
 describe("a frame that carries the id of a request still open on its connection", () => {
   it.each(secondFrames)(
     "($frame) gets a response without an id, and the open request its one response with that id",
@@ -83,14 +99,19 @@ describe("a frame that carries the id of a request still open on its connection"
 
           const answer = await raw.next();
 
-          await raw.close();
+          const after = await afterABarrier(raw, sessionId);
 
-          return { answer: readHostMessage(answer), refusal: readHostMessage(refusal) };
+          return {
+            after,
+            answer: readHostMessage(answer),
+            refusal: readHostMessage(refusal),
+          };
         },
         { behaviour: { onClose: "end", onInterrupt: "nothing" } },
       );
 
       expect(seen).toStrictEqual({
+        after: { ok: true, value: { id: "barrier", kind: "response", ok: true, value: {} } },
         answer: { ok: true, value: { id: "held", kind: "response", ok: true, value: {} } },
         refusal: {
           ok: true,

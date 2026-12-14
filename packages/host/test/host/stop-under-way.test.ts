@@ -111,13 +111,15 @@ describe("a second stopTurn while a process is being closed", () => {
           session.standIn.last(session.sessionId).end();
         });
 
-        return joined;
+        // The second stopTurn asks for no second close, which would start the limit anew.
+        return { ...joined, closes: session.standIn.last(session.sessionId).closes };
       },
       { ...patient, limits: { process: 4000, turnStop: 300 } },
     );
 
     expect(seen).toStrictEqual({
       attached: "ok closing",
+      closes: 1,
       meanwhile: "open",
       outcomes: bothOk,
       prompted: "sessionBusy",
