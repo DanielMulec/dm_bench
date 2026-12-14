@@ -37,4 +37,23 @@ const allocatedBytes = async (run: () => void): Promise<number> => {
   }
 };
 
-export { allocatedBytes };
+/* The bytes allocated while an asynchronous piece of work runs, for work that goes over a socket:
+   everything the process allocates meanwhile counts, the Host's work and the Client's alike. */
+const allocatedBytesWhile = async (run: () => Promise<void>): Promise<number> => {
+  const session = new Session();
+
+  session.connect();
+
+  try {
+    await session.post("HeapProfiler.startSampling", sampling);
+    await run();
+
+    const { profile } = await session.post("HeapProfiler.stopSampling");
+
+    return bytesBelow(profile.head);
+  } finally {
+    session.disconnect();
+  }
+};
+
+export { allocatedBytes, allocatedBytesWhile };
