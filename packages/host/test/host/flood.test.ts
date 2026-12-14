@@ -1,10 +1,11 @@
 import { attachedClient, codeOf, valueOf, viewWhen, within } from "./steps.ts";
 import { describe, expect, it } from "vitest";
-import { hello, textLengthOf } from "./views.ts";
+import { failuresOf, hello, textLengthOf } from "./views.ts";
 import { withHost, withTurn } from "./with-host.ts";
 import type { RunningHost } from "@dm-bench/host";
 import { StandIn } from "#test/stand-ins/stand-in-harness.ts";
 import type { StandInProcess } from "#test/stand-ins/stand-in-process.ts";
+import { numberPiece } from "#test/stand-ins/bad-reports.ts";
 import { setTimeout as sleep } from "node:timers/promises";
 
 /* A Harness that floods the Host with output does not hold the Host's one thread: between the
@@ -124,6 +125,33 @@ describe("a Harness whose output never runs dry", () => {
 
     expect(seen.stopped).toMatchObject({
       sessions: { ended: [], notConfirmed: [{ sessionId: seen.sessionId }] },
+    });
+  });
+});
+
+describe("a Harness whose output floods the Host with reports it cannot read", () => {
+  it("lets the Host answer a Client's request while it floods, and stop within its limits", async () => {
+    expect.hasAssertions();
+
+    const standIn = neverEnding();
+
+    const { seen } = await withHost({ harness: standIn }, async (host: RunningHost) => {
+      const { client, sessionId } = await attachedClient(host.url);
+
+      await client.request("sendPrompt", { prompt: hello, sessionId });
+
+      standIn.last(sessionId).floodWith(numberPiece.report());
+      await viewWhen(client, sessionId, (view) => failuresOf(view).length > none);
+
+      const added = await client.request("addProject", { path: "/tmp/another-project" });
+      const stopped = await within(stopLimit, host.stop(), "late" as const);
+
+      return { added: codeOf(added), sessionId, stopped };
+    });
+
+    expect(seen).toMatchObject({
+      added: "ok",
+      stopped: { sessions: { ended: [], notConfirmed: [{ sessionId: seen.sessionId }] } },
     });
   });
 });

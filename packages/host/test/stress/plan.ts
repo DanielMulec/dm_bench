@@ -13,6 +13,7 @@ import {
 } from "fast-check";
 import type { Arbitrary } from "fast-check";
 import type { Decision } from "@dm-bench/host";
+import { badReports } from "#test/stand-ins/bad-reports.ts";
 
 /* What the stress test generates: a few Sessions, a few Clients, and one sequence of what the
    Clients and the stand-in for the Harness do, interleaved, with a short pause after each. The
@@ -37,6 +38,7 @@ type ConnectionAct =
 // What the stand-in does in a Session's process, when the Session has one whose output goes on.
 type ProcessAct =
   | { readonly act: "ask" }
+  | { readonly act: "misreport"; readonly report: string }
   | { readonly act: "burst" }
   | { readonly act: "end"; readonly failing: boolean }
   | { readonly act: "endTurn"; readonly failing: boolean }
@@ -142,11 +144,14 @@ const upgradeActions: Arbitrary<Action> = record(
   plain,
 );
 
+const badReportNames = badReports.map(({ name }) => name);
+
 // A Session or a Client of the plan, by its number.
 const numberBelow = (count: number): Arbitrary<number> => nat(count - one);
 
 /* The stand-in asks and sends pieces most, as a Harness in a turn does; now and then a burst of
-   pieces that wait all at once, as from a Harness that floods. */
+   pieces that wait all at once, as from a Harness that floods, and now and then a report that is
+   not what the seam promises (bad-reports.ts), as from a Harness module that breaks its types. */
 const processActions = (sessions: number): Arbitrary<Action> => {
   const session = numberBelow(sessions);
 
@@ -161,6 +166,15 @@ const processActions = (sessions: number): Arbitrary<Action> => {
     },
     record({ act: constant("burst"), harness: constant(true), session }, plain),
     record({ act: constant("withdraw"), harness: constant(true), session }, plain),
+    record(
+      {
+        act: constant("misreport"),
+        harness: constant(true),
+        report: constantFrom(...badReportNames),
+        session,
+      },
+      plain,
+    ),
     {
       arbitrary: record(
         { act: constant("endTurn"), failing: boolean(), harness: constant(true), session },

@@ -20,6 +20,9 @@ const textItemSchema = z
   .strictObject({ ...itemFields, complete: z.boolean(), text: z.string(), type: z.literal("text") })
   .readonly();
 
+// The name of the tool a permission request is for, as Claude Code names it.
+const toolNameSchema = z.string().nonempty();
+
 /* A request for permission, and what became of it. A Client asks the user while it is open, and
    answers with `answerPermission`. A withdrawn request is not shown (ADR 0012). The input is the
    tool's input as JSON, which a generic card shows as it is. */
@@ -29,7 +32,7 @@ const permissionRequestItemSchema = z
     input: jsonValueSchema,
     requestId: idSchema,
     status: z.enum(["open", "allowed", "denied", "withdrawn"]),
-    toolName: z.string().nonempty(),
+    toolName: toolNameSchema,
     type: z.literal("permissionRequest"),
   })
   .readonly();
@@ -67,6 +70,6 @@ type Item = z.infer<typeof itemSchema>;
 
 type Slice = z.infer<typeof sliceSchema>;
 
-export { itemSchema, sliceSchema };
+export { itemSchema, sliceSchema, toolNameSchema };
 
 export type { Item, Slice };

@@ -3,6 +3,7 @@ import { differentViews, shownLateAsks, unreported } from "./checks.ts";
 import type { Named } from "./slots.ts";
 import type { Seen } from "./checks.ts";
 import type { Stage } from "./stage.ts";
+import { couldNotRead } from "#test/stand-ins/bad-reports.ts";
 import { failuresOf } from "#test/host/views.ts";
 
 /* What both properties ask at the end of a run, of the Clients the run still holds: no failure
@@ -53,6 +54,18 @@ const viewsApart = (seen: readonly SeenOf[]): readonly string[] => {
   );
 };
 
+/* Each report the Host could not read is a line of its failure report; a bad report carries no
+   words of the run that the Host could repeat, so the lines are counted. */
+const unreportedMisreports = (stage: Readonly<Stage>): readonly string[] => {
+  const lines = stage.parts.reported.filter((line) => line.includes(couldNotRead)).length;
+
+  return lines >= stage.misreports
+    ? []
+    : [
+        `Of ${stage.misreports} reports the Host could not read, its failure report named ${lines}.`,
+      ];
+};
+
 /* The findings common to both properties. `reports` holds what the Host reported beyond its
    failure report and the Clients, such as the reasons in a stop's report. */
 const findings = (
@@ -72,6 +85,7 @@ const findings = (
 
   return [
     ...unreported(stage.expected, places).map((message) => `Never reported: ${message}`),
+    ...unreportedMisreports(stage),
     ...shownLateAsks(lateInputs(stage), views).map(
       (input) => `A late ask was shown: ${JSON.stringify(input)}`,
     ),

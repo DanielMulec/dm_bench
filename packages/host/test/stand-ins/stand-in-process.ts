@@ -52,7 +52,8 @@ const noError = "";
 // A turn that ends without a failure; a failure may have empty words, as a Harness may give them.
 const noFailure: unique symbol = Symbol("no failure");
 
-const noFlood = "";
+// An output that does not flood.
+const dry = "dry";
 
 // The queue is cut back once half of it is read.
 const half = 2;
@@ -106,8 +107,8 @@ class StandInProcess implements HarnessProcess {
   // How many items of the output the Host has taken.
   #taken = none;
 
-  // The text of the piece the output always has waiting while it floods; empty when it does not.
-  #flood = noFlood;
+  // What the output always has waiting while it floods.
+  #flood: Happening | typeof dry = dry;
 
   #turn: Turn = "none";
 
@@ -213,7 +214,7 @@ class StandInProcess implements HarnessProcess {
   // Ends the process's output, as when the process has ended; with an error, the output fails.
   public end(error = noError): void {
     this.#ending = true;
-    this.#flood = noFlood;
+    this.#flood = dry;
     this.#turn = "none";
     this.#push({ error, kind: "end" });
   }
@@ -230,12 +231,17 @@ class StandInProcess implements HarnessProcess {
   /* From now on the output always has a piece of this text waiting, until the process ends: a
      Harness whose output never runs dry. */
   public flood(text: string): void {
-    this.#flood = text;
+    this.floodWith({ text, type: "textPiece" });
+  }
+
+  // From now on the output always has this happening waiting, until the process ends.
+  public floodWith(happening: Happening): void {
+    this.#flood = happening;
 
     const waiter = this.#waiters.shift();
 
     if (waiter) {
-      waiter(pieceOf(text));
+      waiter({ happening, kind: "happening" });
     }
   }
 
@@ -262,6 +268,12 @@ class StandInProcess implements HarnessProcess {
 
   public piece(text: string): void {
     this.#push(pieceOf(text));
+  }
+
+  /* Reports a happening as it is given, also one of the wrong shape that a Harness module which
+     breaks its types passed off as a Happening (bad-reports.ts). */
+  public report(happening: Happening): void {
+    this.#push({ happening, kind: "happening" });
   }
 
   // Lets every interrupt that waits to fail (`later`) reject now.
@@ -314,7 +326,8 @@ class StandInProcess implements HarnessProcess {
     }
 
     const next =
-      this.#waiting() ?? (this.#flood === noFlood ? await this.#arrival() : pieceOf(this.#flood));
+      this.#waiting() ??
+      (this.#flood === dry ? await this.#arrival() : { happening: this.#flood, kind: "happening" });
 
     if (next.kind === "happening") {
       this.#taken += 1;

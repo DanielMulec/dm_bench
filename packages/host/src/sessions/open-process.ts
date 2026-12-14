@@ -9,7 +9,9 @@ import type {
   SessionPlace,
 } from "#host/harness/harness.ts";
 import { guarded, interruptOf } from "#host/harness/guard.ts";
+import type { Misfit } from "#host/harness/reports.ts";
 import type { Result } from "@dm-bench/contract";
+import { reportSchema } from "#host/harness/reports.ts";
 
 /* The Harness process of a Session, while the Session has one. Every call to it is made inside
    the failure handling; its interrupt settles later, in the background. A Session holds one only
@@ -25,6 +27,8 @@ interface ProcessContext {
   // Puts the failure of the interrupt of this stop at the end of the Host's line.
   readonly interruptFailed: (failed: { readonly reason: string; readonly stop: number }) => void;
   readonly sessionId: string;
+  // The process reported something that is not what the seam promises.
+  readonly unreadable: (misfit: Misfit) => void;
 }
 
 // The words of a failure, also when the Harness gave none.
@@ -95,15 +99,21 @@ const openProcess = (
 
   const process = opened.value;
 
-  context.background.read({
-    each: (happening) => {
-      context.happened(happening);
+  // What the process reports is heard as anything, and taken only when it is what the seam promises.
+  context.background.hear({
+    each: (read) => {
+      if (read.ok) {
+        context.happened(read.value);
+      } else {
+        context.unreadable(read.misfit);
+      }
     },
     ended: (outcome) => {
       context.ended(outcome.ok ? {} : { error: outcome.reason });
     },
     items: () => process.happenings,
     name: `the output of Session ${place.sessionId}`,
+    promised: reportSchema,
   });
 
   return { ok: true, value: new OpenProcess(process, context) };

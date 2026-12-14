@@ -108,7 +108,7 @@ const sessionCells = {
     says: "Opens a permission request of this turn and puts its item with the status open.",
   },
   outputAfterEnd: {
-    events: ["textPiece", "asked", "withdrawn", "turnEnded", "processEnded"],
+    events: ["textPiece", "asked", "withdrawn", "turnEnded", "unreadable", "processEnded"],
     next: ["stays"],
     says: "Cannot happen: the Session has no process, and the Host reads nothing more from a process whose output ended. If it comes anyway, it changes nothing and goes to the Host's failure report.",
   },
@@ -136,6 +136,11 @@ const sessionCells = {
     events: ["asked"],
     next: ["stays"],
     says: "Refused at once, because no turn runs or a stop has begun: the Harness gets a deny and nothing is shown. If the deny fails: a failure item.",
+  },
+  refuseUnreadable: {
+    events: ["unreadable"],
+    next: ["stays"],
+    says: "The report is not taken. A failure item says what the Harness reported and why the Host could not read it, and the Host's failure report gets the same words. A permission request whose id the Host can read gets a deny, so that the Harness does not wait for an answer; if the deny fails: a second failure item. A report of the end of a turn is followed by the end of the turn without a failure, which the Session takes next.",
   },
   sendIntoProcess: {
     events: ["prompt"],

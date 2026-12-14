@@ -2,7 +2,8 @@ import type { HappeningOf, SessionActs, SessionHands } from "./hands.ts";
 import { deny } from "./denies.ts";
 
 /* The acts of the cells for what the Harness reports: pieces of text, permission requests, the
-   end of a turn and the end of its process. docs/host-lifecycle.md says what each does. */
+   end of a turn, a report the Host could not read, and the end of its process.
+   docs/host-lifecycle.md says what each does. */
 
 // A piece of text that came when no turn ran is dropped, and reported.
 const dropPiece: SessionActs["dropPiece"] = (session) => {
@@ -31,6 +32,7 @@ const harnessActs: Pick<
   | "outputAfterEnd"
   | "processEndedUnasked"
   | "refuseLateAsk"
+  | "refuseUnreadable"
   | "turnEndOutsideTurn"
   | "turnEndWhileClosing"
   | "withdrawRequest"
@@ -100,6 +102,15 @@ const harnessActs: Pick<
   },
   refuseLateAsk: (session, { payload }) => {
     deny(session, payload.askId);
+
+    return "stays";
+  },
+  refuseUnreadable: (session, { payload }) => {
+    session.showAndReport(payload.words);
+
+    if ("askId" in payload) {
+      deny(session, payload.askId);
+    }
 
     return "stays";
   },

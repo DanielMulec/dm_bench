@@ -38,6 +38,8 @@ interface SessionPayloads {
   readonly stopTurn: { readonly reply: Reply<"stopTurn"> };
   readonly textPiece: HappeningOf<"textPiece">;
   readonly turnEnded: HappeningOf<"turnEnded">;
+  // What the Harness reported that the Host could not read: the words, and an id it can deny.
+  readonly unreadable: { readonly askId?: string; readonly words: string };
   readonly withdrawn: HappeningOf<"withdrawn">;
 }
 
@@ -76,6 +78,8 @@ interface SessionHands {
   readonly requests: Readonly<Requests>;
   // Puts a failure item into the conversation.
   readonly showFailure: (message: string) => void;
+  // Puts a failure item and gives its words to the Host's failure report as well, once.
+  readonly showAndReport: (message: string) => void;
   // Begins a stop: gives it the next number and starts its limit.
   readonly startStop: (limit: "process" | "turnStop") => number;
   // Answers every stopTurn that waits for the stop under way, and ends its limit.
@@ -99,6 +103,7 @@ type ProcessCell =
   | "interruptTheTurn"
   | "passAnswer"
   | "refuseLateAsk"
+  | "refuseUnreadable"
   | "sendIntoProcess";
 
 type HandsOf<Name extends keyof SessionCells> = Name extends ProcessCell

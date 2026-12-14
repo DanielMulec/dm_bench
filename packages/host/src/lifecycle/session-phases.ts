@@ -55,6 +55,10 @@ const sessionEvents = [
   { event: "asked", label: "The Harness asks for a permission" },
   { event: "withdrawn", label: "The Harness withdraws a permission request" },
   { event: "turnEnded", label: "The Harness says the turn ended" },
+  {
+    event: "unreadable",
+    label: "The Harness reports something that is not what the seam promises",
+  },
   { event: "processEnded", label: "The process's output ends: the process has ended" },
   {
     event: "interruptFailed",

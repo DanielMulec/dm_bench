@@ -46,9 +46,10 @@ interface Promised<Item> {
   readonly safeParse: (cause: unknown) => ZodSafeParseResult<Item>;
 }
 
-/* A stream of a library that types its items as `any`, and what the library promises each item
-   is. `each` gets the checked item itself. Node's objects in it cannot be readonly, and decision 24
-   of docs/rule-decisions.md allows five of their types as parameters here and in connections/. */
+/* A stream whose items the Host does not take as they are typed, and what each item is promised
+   to be: a library's that types its items as `any`, or a Harness's reports. `each` gets what the
+   check gives. Node's objects in it cannot be readonly, and decision 24 of
+   docs/rule-decisions.md allows five of their types as parameters here and in connections/. */
 interface Hearing<Item> extends Omit<Reading<Item>, "each" | "items"> {
   readonly each: (heard: Item) => void;
   readonly items: () => Readonly<AsyncIterable<unknown>>;
@@ -218,8 +219,9 @@ class Background {
     });
   }
 
-  /* Reads a stream of Node's or the WebSocket library's events, which type their items as `any`:
-     each item is checked against the shape the library promises before `each` gets it. */
+  /* Reads a stream of Node's or the WebSocket library's events, which type their items as `any`,
+     or a Harness's reports: each item is checked against what it is promised to be before `each`
+     gets it. */
   public hear<Item>({ each, ended, items, name, promised }: Hearing<Item>): void {
     this.read({
       each: (item) => {

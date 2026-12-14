@@ -4,7 +4,11 @@ import { itemPutEvents, snapshotParts, textAppendedEvents, writeMessage } from "
 /* What a Session holds for its Clients: its items in the order of their positions, the number of
    its last event, the state it shows, and the connections attached to it. Every change goes to
    every attached connection as events within the message limit, numbered without gap. Attaching
-   sends the snapshot and attaches the connection in one step, so that no event falls between. */
+   sends the snapshot and attaches the connection in one step, so that no event falls between.
+
+   A change is written first and held only then: its events are made into the texts of their
+   frames before the Session holds it. A change that cannot be written is never held, so that
+   no item, whatever it holds, can keep a later snapshot from being written. */
 
 // A connection, as far as a Session sends to it.
 interface Watcher {
@@ -24,6 +28,15 @@ const start = 0;
 
 // Each event's sequence number is one more than the last.
 const step = 1;
+
+// The text of an event's frame, and its sequence number.
+interface Frame {
+  readonly sequence: number;
+  readonly text: string;
+}
+
+const framesOf = (events: readonly Event[]): readonly Frame[] =>
+  events.map((event) => ({ sequence: event.sequence, text: writeMessage(event) }));
 
 class Conversation {
   readonly #items: Item[] = [];
@@ -57,8 +70,7 @@ class Conversation {
   public append(text: Readonly<TextItem>, piece: string): TextItem {
     const grown = { ...text, text: text.text + piece };
 
-    this.#items[grown.position] = grown;
-    this.#emit(
+    const frames = framesOf(
       textAppendedEvents(
         {
           itemId: grown.itemId,
@@ -69,6 +81,9 @@ class Conversation {
         this.#limit,
       ),
     );
+
+    this.#items[grown.position] = grown;
+    this.#send(frames);
 
     return grown;
   }
@@ -98,13 +113,15 @@ class Conversation {
 
   // Puts an item at its position: a new one, or a new version of one there.
   public put(item: Item): void {
-    this.#items[item.position] = item;
-    this.#emit(
+    const frames = framesOf(
       itemPutEvents(
         { item, sequence: this.#sequence + step, sessionId: this.#sessionId },
         this.#limit,
       ),
     );
+
+    this.#items[item.position] = item;
+    this.#send(frames);
   }
 
   public show(state: SessionState): void {
@@ -112,8 +129,7 @@ class Conversation {
       return;
     }
 
-    this.#state = state;
-    this.#emit([
+    const frames = framesOf([
       {
         event: { state, type: "stateChanged" },
         kind: "event",
@@ -121,13 +137,15 @@ class Conversation {
         sessionId: this.#sessionId,
       },
     ]);
+
+    this.#state = state;
+    this.#send(frames);
   }
 
-  #emit(events: readonly Event[]): void {
-    for (const event of events) {
-      const text = writeMessage(event);
-
-      this.#sequence = event.sequence;
+  // Sends the frames of a change to every attached connection; the last one's number is the Session's.
+  #send(frames: readonly Frame[]): void {
+    for (const { sequence, text } of frames) {
+      this.#sequence = sequence;
 
       for (const watcher of this.#watchers) {
         watcher.send(text);

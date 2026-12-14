@@ -1,6 +1,7 @@
 import type { Action } from "./plan.ts";
 import type { Stage } from "./stage.ts";
 import type { StandInProcess } from "#test/stand-ins/stand-in-process.ts";
+import { badReports } from "#test/stand-ins/bad-reports.ts";
 
 /* What the stand-in for the Harness does in a generated step: in the last process of a Session,
    while that process's output goes on, or for every process. A failure it reports in words of
@@ -13,6 +14,8 @@ const failureAt = (act: string, step: number): string => `${act} failure at step
 type HarnessAction = Extract<Action, { readonly harness: true }>;
 
 type ProcessAction = Extract<HarnessAction, { readonly session: number }>;
+
+const badReportsByName = new Map(badReports.map((bad) => [bad.name, bad]));
 
 // An id the stand-in never asked under.
 const neverAsked = "never-asked";
@@ -46,6 +49,27 @@ const end = (
   }
 };
 
+// Many pieces wait in the output at once.
+const burst = (process: Readonly<StandInProcess>, step: number): void => {
+  for (const text of Array.from({ length: burstPieces }, () => `burst at step ${step} `)) {
+    process.piece(text);
+  }
+};
+
+// The process reports a bad report by its name, which the Host must not take and must report.
+const misreport = (
+  stage: Readonly<Stage>,
+  process: Readonly<StandInProcess>,
+  name: string,
+): void => {
+  const bad = badReportsByName.get(name);
+
+  if (bad) {
+    stage.misreported();
+    process.report(bad.report());
+  }
+};
+
 const actInProcess = (stage: Readonly<Stage>, action: ProcessAction, step: number): void => {
   const process = stage.processOf(stage.sessionId(action.session));
 
@@ -58,11 +82,11 @@ const actInProcess = (stage: Readonly<Stage>, action: ProcessAction, step: numbe
   } else if (action.act === "piece") {
     process.piece(`piece at step ${step}`);
   } else if (action.act === "burst") {
-    for (const text of Array.from({ length: burstPieces }, () => `burst at step ${step} `)) {
-      process.piece(text);
-    }
+    burst(process, step);
   } else if (action.act === "withdraw") {
     process.withdraw(process.asks.at(newest)?.askId ?? neverAsked);
+  } else if (action.act === "misreport") {
+    misreport(stage, process, action.report);
   } else {
     end(stage, process, { ...action, step });
   }

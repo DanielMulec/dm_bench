@@ -20,6 +20,8 @@ const waitsToFail = (message: string): boolean =>
 
 const none = 0;
 
+const one = 1;
+
 // How long the cleanup waits for the closes and for the Host's stop, in ms.
 const cleanupLimit = 2000;
 
@@ -46,6 +48,9 @@ class Stage {
 
   // The processes whose end the Host had read when its stop's report came.
   #endedAtTheReport: Readonly<ReadonlySet<Readonly<StandInProcess>>> = new Set();
+
+  // The reports the Host could not read that the stand-in made before the stop had ended.
+  #misreports = none;
 
   #stopping: Promise<StopReport> | "serving" = "serving";
 
@@ -93,6 +98,11 @@ class Stage {
   // The processes whose end the Host had read when its stop's report came; empty before it.
   public get endedAtTheReport(): Readonly<ReadonlySet<Readonly<StandInProcess>>> {
     return this.#endedAtTheReport;
+  }
+
+  // How many reports the Host must have named as reports it could not read.
+  public get misreports(): number {
+    return this.#misreports;
   }
 
   public get stopCalled(): boolean {
@@ -149,6 +159,13 @@ class Stage {
   public expect(message: string): void {
     if (!this.#stopped) {
       this.#expected.push(message);
+    }
+  }
+
+  // The stand-in made a report the Host cannot read, which the Host must report unless it stopped.
+  public misreported(): void {
+    if (!this.#stopped) {
+      this.#misreports += one;
     }
   }
 

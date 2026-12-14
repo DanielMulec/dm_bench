@@ -12,6 +12,7 @@ import {
 } from "./examples.ts";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
+  largestJsonNesting,
   readAttachFailure,
   readClientMessage,
   readHostMessage,
@@ -24,6 +25,8 @@ import { viewAfterParts } from "./follow-through.ts";
 
 const longestId = 100;
 
+const one = 1;
+
 // One character more than an id may have.
 const tooLong = `${"x".repeat(longestId)}x`;
 
@@ -33,8 +36,14 @@ const methodNames = Object.values(requests).map(({ method }) => method);
    A check that calls itself once for each level runs out of stack long before it. */
 const deepNesting = 100_000;
 
-// An array inside an array, this many levels deep, as the text of a frame holds it.
-const nestedArrays = `${"[".repeat(deepNesting)}${"]".repeat(deepNesting)}`;
+// Arrays inside arrays, this many levels deep, as the text of a frame holds them.
+const arraysNested = (levels: number): string => `${"[".repeat(levels)}${"]".repeat(levels)}`;
+
+const nestedArrays = arraysNested(deepNesting);
+
+// A response whose value is arrays inside arrays, this many levels deep.
+const responseNested = (levels: number): string =>
+  `{"id":"h4","kind":"response","ok":true,"value":${arraysNested(levels)}}`;
 
 // A method's example value as the Client's side reads it from a response.
 const readValueOf = <Method extends MethodName>(
@@ -242,13 +251,19 @@ describe("a message that breaks the contract", () => {
   });
 });
 
-describe("a JSON value that nests deeper than the call stack goes", () => {
-  it("is read as the valid JSON it is", () => {
+describe("a JSON value in a message, nested deeper than the contract allows", () => {
+  it("is refused with the message's id, also 100,000 levels deep, which no check that calls itself could reach", () => {
     expect.hasAssertions();
 
-    const text = `{"id":"h4","kind":"response","ok":true,"value":${nestedArrays}}`;
+    const texts = [largestJsonNesting, largestJsonNesting + one, deepNesting].map((levels) =>
+      responseNested(levels),
+    );
 
-    expect(refusalOf(readHostMessage(text))).toStrictEqual(["accepted", ""]);
+    expect(texts.map((text) => refusalOf(readHostMessage(text)))).toStrictEqual([
+      ["accepted", ""],
+      ["invalidMessage", "h4"],
+      ["invalidMessage", "h4"],
+    ]);
   });
 });
 

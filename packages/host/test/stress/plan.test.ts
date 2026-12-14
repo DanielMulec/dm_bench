@@ -1,6 +1,7 @@
 import type { Action, Step, StoppingPlan } from "./plan.ts";
 import { describe, expect, it } from "vitest";
 import { planArbitrary, stoppingPlanArbitrary } from "./plan.ts";
+import { badReports } from "#test/stand-ins/bad-reports.ts";
 import { sample } from "fast-check";
 
 /* The generator of the stress test: it names only Sessions and Clients the plan has, stops the
@@ -43,6 +44,10 @@ const kindOf = (action: Action): string => {
     return `behave ${action.onClose} ${action.onInterrupt}`;
   }
 
+  if ("report" in action) {
+    return `misreport ${action.report}`;
+  }
+
   return "how" in action ? `leave ${action.how}` : action.act;
 };
 
@@ -78,6 +83,7 @@ const asked = [
   "failNext interrupt later",
   "behave askThenEnd askThenEndTurn",
   "behave never nothing",
+  ...badReports.map(({ name }) => `misreport ${name}`),
 ];
 
 // Where the stops of the plans fall: before every step, between steps, after every step.

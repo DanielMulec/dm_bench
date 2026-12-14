@@ -180,6 +180,14 @@ class Session implements SessionHands {
         raise({ event: "interruptFailed", payload });
       },
       sessionId: place.sessionId,
+      // A report of the end of a turn that could not be read still ends the turn, right after.
+      unreadable: ({ endsTurn, ...payload }): void => {
+        raise({ event: "unreadable", payload });
+
+        if (endsTurn) {
+          raise({ event: "turnEnded", payload: { type: "turnEnded" } });
+        }
+      },
     });
 
     if (opened.ok) {
@@ -212,11 +220,16 @@ class Session implements SessionHands {
     this.#context.report(message);
   }
 
+  public showAndReport(words: string): void {
+    this.#putFailure(words);
+    this.report(words);
+  }
+
   // A failure item; a Harness may give a failure without words, which no Client could read.
   public showFailure(words: string): void {
     const message = words === "" ? "The Harness reported a failure without words." : words;
 
-    this.#conversation.add((place) => ({ ...place, message, type: "failure" }));
+    this.#putFailure(message);
 
     if (this.#context.unseen()) {
       this.report(message);
@@ -289,6 +302,10 @@ class Session implements SessionHands {
     }
 
     return withdrawn;
+  }
+
+  #putFailure(message: string): void {
+    this.#conversation.add((place) => ({ ...place, message, type: "failure" }));
   }
 
   #endLimits(): void {

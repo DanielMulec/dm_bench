@@ -43,6 +43,8 @@ const dispatch: Dispatch = {
     sessionActs[sessionRows[phase].textPiece](session, occurrence),
   turnEnded: (phase, session, occurrence) =>
     sessionActs[sessionRows[phase].turnEnded](session, occurrence),
+  unreadable: (phase, session, occurrence) =>
+    sessionActs[sessionRows[phase].unreadable](session, occurrence),
   withdrawn: (phase, session, occurrence) =>
     sessionActs[sessionRows[phase].withdrawn](session, occurrence),
 };
@@ -71,6 +73,7 @@ const dispatchWithoutProcess: DispatchWithoutProcess = {
   stopTurn: (session, occurrence) => sessionActs[noProcess.stopTurn](session, occurrence),
   textPiece: (session, occurrence) => sessionActs[noProcess.textPiece](session, occurrence),
   turnEnded: (session, occurrence) => sessionActs[noProcess.turnEnded](session, occurrence),
+  unreadable: (session, occurrence) => sessionActs[noProcess.unreadable](session, occurrence),
   withdrawn: (session, occurrence) => sessionActs[noProcess.withdrawn](session, occurrence),
 };
 

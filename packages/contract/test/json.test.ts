@@ -1,6 +1,13 @@
+import type { Item, JsonValue } from "@dm-bench/contract";
+import {
+  MessageLimit,
+  itemPutEvents,
+  jsonValueSchema,
+  largestJsonNesting,
+  readHostMessage,
+  writeMessage,
+} from "@dm-bench/contract";
 import { describe, expect, it } from "vitest";
-import type { JsonValue } from "@dm-bench/contract";
-import { jsonValueSchema } from "@dm-bench/contract";
 
 /* Whether the schema accepts an object with an own key named "__proto__", as JSON.parse makes
    it, that holds this value. */
@@ -18,15 +25,61 @@ const one = 1;
 const deepNesting = 100_000;
 
 // The value at the bottom of arrays inside arrays, this many levels deep.
-const nestedAround = (bottom: number): JsonValue => {
+const nestedAround = (bottom: JsonValue, levels: number): JsonValue => {
   let nested: JsonValue = bottom;
 
-  for (let level = 0; level < deepNesting; level += one) {
+  for (let level = 0; level < levels; level += one) {
     nested = [nested];
   }
 
   return nested;
 };
+
+const firstIssue = 0;
+
+// The words of the first issue of a value the schema refuses, or "accepted".
+const verdictOn = (value: JsonValue): string => {
+  const checked = jsonValueSchema.safeParse(value);
+
+  return checked.success
+    ? "accepted"
+    : (checked.error.issues.at(firstIssue)?.message ?? "no words");
+};
+
+const tooDeep = "nested deeper than 1000 levels, too deep to show";
+
+// The deepest a value may nest, as the contract names it.
+const thousandLevels = 1000;
+
+// A level more than the deepest allowed.
+const oneLevelTooMany = largestJsonNesting + one;
+
+// How far further down the test holds an object a second time.
+const furtherDown = 600;
+
+// The largest message a Host allows by default, 1 MiB.
+const defaultLimit = 1_048_576;
+
+const limitOf = (bytes: number): MessageLimit => {
+  const limit = MessageLimit.read(bytes);
+
+  if (!limit.ok) {
+    throw new Error(limit.failure.message);
+  }
+
+  return limit.value;
+};
+
+// A permission request whose input is this value.
+const requestWith = (input: JsonValue): Item => ({
+  input,
+  itemId: "item-1",
+  position: 1,
+  requestId: "request-1",
+  status: "open",
+  toolName: "Bash",
+  type: "permissionRequest",
+});
 
 // Levels of arrays, each of which holds the level below twice: written out, 2^20 numbers.
 const sharedLevels = 20;
@@ -80,40 +133,70 @@ describe("a JSON value, such as the input of a tool", () => {
     ]);
   });
 
-  it("is checked down to its bottom, however deep it nests", () => {
-    expect.hasAssertions();
-
-    const accepted = [
-      jsonValueSchema.safeParse(nestedAround(one)).success,
-      jsonValueSchema.safeParse(nestedAround(Number.NaN)).success,
-    ];
-
-    expect(accepted).toStrictEqual([true, false]);
-  });
-
   it("refuses what JSON cannot hold", () => {
     expect.hasAssertions();
 
     const accepted = [
+      jsonValueSchema.safeParse({ count: 10n }).success,
       jsonValueSchema.safeParse(Number.POSITIVE_INFINITY).success,
       jsonValueSchema.safeParse(new Date()).success,
       jsonValueSchema.safeParse(new Map()).success,
       jsonValueSchema.safeParse([Number.NaN]).success,
     ];
 
-    expect(accepted).toStrictEqual([false, false, false, false]);
+    expect(accepted).toStrictEqual([false, false, false, false, false]);
+  });
+});
+
+describe("a JSON value, as deep as it nests", () => {
+  it("is checked down to its bottom, as deep as it may nest", () => {
+    expect.hasAssertions();
+
+    const accepted = [
+      verdictOn(nestedAround(one, largestJsonNesting)),
+      verdictOn(nestedAround(Number.NaN, largestJsonNesting)),
+    ];
+
+    expect(accepted).toStrictEqual(["accepted", "is not JSON"]);
+  });
+
+  it("is refused when it nests deeper than 1000 levels, also 100,000 levels, with words that say so", () => {
+    expect.hasAssertions();
+
+    const tooMany = nestedAround(one, oneLevelTooMany);
+    const farTooMany = nestedAround(one, deepNesting);
+
+    expect([largestJsonNesting, verdictOn(tooMany), verdictOn(farTooMany)]).toStrictEqual([
+      thousandLevels,
+      tooDeep,
+      tooDeep,
+    ]);
+  });
+
+  it("nested as deep as it may, is written into an event of an item and read back by a Client", () => {
+    expect.hasAssertions();
+
+    const input = nestedAround({ bottom: true }, largestJsonNesting - one);
+    const item = requestWith(input);
+
+    const events = itemPutEvents(
+      { item, sequence: 1, sessionId: "session-1" },
+      limitOf(defaultLimit),
+    );
+
+    expect(events.map((event) => readHostMessage(writeMessage(event)).ok)).toStrictEqual([true]);
   });
 });
 
 describe("a JSON value that holds an array or object more than once", () => {
-  it("refuses a value that holds itself, which JSON cannot hold", () => {
+  it("refuses a value that holds itself, which JSON cannot hold, and says so", () => {
     expect.hasAssertions();
 
     const holder: JsonValue[] = [];
 
     holder.push(holder);
 
-    expect(jsonValueSchema.safeParse(holder).success).toBe(false);
+    expect(verdictOn(holder)).toBe("holds itself");
   });
 
   it("refuses a value that holds itself through another, which JSON cannot hold", () => {
@@ -138,6 +221,21 @@ describe("a JSON value that holds an array or object more than once", () => {
     ];
 
     expect(accepted).toStrictEqual([true, true]);
+  });
+
+  it("counts an object held again further down with all its levels", () => {
+    expect.hasAssertions();
+
+    /* The last member is checked first: at the top, where it fits, as it does twice there; then
+       it is held again 600 levels further down, where it does not. */
+    const shared = nestedAround(one, largestJsonNesting - one);
+    const fitsAtTheTop = [shared, shared];
+    const tooDeepFurtherDown = [nestedAround(shared, furtherDown), shared];
+
+    expect([verdictOn(fitsAtTheTop), verdictOn(tooDeepFurtherDown)]).toStrictEqual([
+      "accepted",
+      tooDeep,
+    ]);
   });
 
   it("lists the members of an array that is held many times only once", () => {
