@@ -5,9 +5,23 @@ interface Task {
   readonly tasks?: readonly Task[];
 }
 
-// The part of Vitest's project, which its global setup receives, that the watch reads.
+/* The part of Vitest's project, which its global setup receives, that the watch reads: the test
+   files that have reported, and the paths of every file the run was given. */
 interface Project {
-  readonly vitest: { readonly state: { readonly getFiles: () => readonly Task[] } };
+  readonly vitest: {
+    readonly state: {
+      readonly getFiles: () => readonly Task[];
+      readonly getPaths: () => readonly string[];
+    };
+  };
+}
+
+// What the watch sees of the run at one moment.
+interface Moment {
+  // Changes whenever a task ends or a file reports, so that both count as progress.
+  readonly progress: string;
+  // The files that hold the run up, or the paths given to it while no file has reported.
+  readonly open: readonly string[];
 }
 
 const none = 0;
@@ -20,41 +34,38 @@ const hasEnded = (task: Task): boolean => endStates.has(task.result?.state ?? ""
 const endedIn = (task: Task): number =>
   Number(hasEnded(task)) + (task.tasks ?? []).reduce((sum, inner) => sum + endedIn(inner), none);
 
-const endedCount = (project: Project): number =>
-  project.vitest.state.getFiles().reduce((sum, file) => sum + endedIn(file), none);
+const momentOf = (project: Project): Moment => {
+  const { state } = project.vitest;
+  const files = state.getFiles();
+  const ended = files.reduce((sum, file) => sum + endedIn(file), none);
+  const open = files.filter((file) => !hasEnded(file)).map((file) => file.name);
 
-// The test files that have not ended, by their path below the folder Vitest runs in.
-const openFiles = (project: Project): readonly string[] =>
-  project.vitest.state
-    .getFiles()
-    .filter((file) => !hasEnded(file))
-    .map((file) => file.name);
-
-// True while a file is open, and before any file has reported, when a stuck import can hold it.
-const isWaiting = (project: Project): boolean =>
-  openFiles(project).length > none || project.vitest.state.getFiles().length === none;
+  return {
+    open: files.length === none ? state.getPaths() : open,
+    progress: `${ended} ended of ${files.length} files`,
+  };
+};
 
 const checksPerLimit = 4;
 
 /* Vitest's own time limit for a test (`testTimeout`) is checked only when the test hands control
    back, so a test that never does so runs on until someone ends the process. This watches the run
-   from Vitest's main process, whose event loop such a test does not block. When no test has ended
-   for `stallLimit` milliseconds while the run waits for one, it ends the run by an error that
-   names the open files; the workers end with it. It returns the function that stops the watching,
-   for the end of a global setup. */
+   from Vitest's main process, whose event loop such a test does not block. When nothing has ended
+   for `stallLimit` milliseconds while a file is open, it ends the run by an error that names the
+   open files; the workers end with it, a process a stuck test started does not. The limit must
+   stay above the longest time a single test or hook may take. It returns the function that stops
+   the watching, for the end of a global setup. */
 const watchForStall = (project: Project, stallLimit: number): (() => void) => {
-  let [seen, since] = [Number.NaN, Date.now()];
+  let [seen, since] = ["", Date.now()];
 
   const timer = setInterval(() => {
-    const ended = endedCount(project);
+    const { open, progress } = momentOf(project);
 
-    if (ended !== seen) {
-      [seen, since] = [ended, Date.now()];
-    } else if (Date.now() - since > stallLimit && isWaiting(project)) {
-      const open = openFiles(project).join(", ") || "a file that has not reported yet";
-
+    if (progress !== seen) {
+      [seen, since] = [progress, Date.now()];
+    } else if (Date.now() - since > stallLimit && open.length > none) {
       throw new Error(
-        `No test ended for ${stallLimit} ms, so the run is ended. A test that never hands control back is in: ${open}`,
+        `No test ended for ${stallLimit} ms, so the run is ended. A test that never hands control back is in: ${open.join(", ")}`,
       );
     }
   }, stallLimit / checksPerLimit);

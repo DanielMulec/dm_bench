@@ -11,7 +11,7 @@ const watchdog = path.join(import.meta.dirname, "test-watchdog.ts");
 
 const stallLimit = 700;
 
-// A limit for the whole run, so that a run the watch fails to end does not outlive the test.
+// SIGTERM to the whole run after this, so that a run the watch fails to end does not outlive the test.
 const runLimit = 4000;
 
 /* A run of three files: one ends at once, one ends a test every 250 ms for longer than the limit,

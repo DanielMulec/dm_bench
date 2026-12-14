@@ -72,7 +72,7 @@ const plainOrder = (items: readonly Item[]): readonly Item[] => {
   return ordered;
 };
 
-// Milliseconds after which a property stops and fails.
+// A slow shrink then ends as a failure with its counterexample, not as a run ended by the watch.
 const propertyTimeLimit = 20_000;
 
 const propertyTime = {

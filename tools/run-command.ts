@@ -6,7 +6,7 @@ interface Command {
   readonly folder: string;
   readonly parameters: readonly string[];
   readonly program: string;
-  // Milliseconds after which the program is ended, for a program that might never end.
+  // Milliseconds after which the program is sent SIGTERM, for a program that might never end.
   readonly timeLimit?: number;
 }
 

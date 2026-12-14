@@ -130,7 +130,6 @@ const aLimit = integer({ max: largestLimitTried, min: smallestMessageLimit });
 
 /* A property stops after this time and counts as failed then, so that a run that does not end
    comes back as a failure. Shrinking a counterexample of long texts takes most of the time. */
-// Milliseconds after which a property stops and fails.
 const propertyTimeLimit = 20_000;
 
 const propertyTime = {
