@@ -14,6 +14,7 @@ import {
   constantFrom,
   defaultReportMessage,
   integer,
+  interruptAfterTimeLimit,
   json,
   nat,
   oneof,
@@ -129,7 +130,13 @@ const aLimit = integer({ max: largestLimitTried, min: smallestMessageLimit });
 
 /* A property stops after this time and counts as failed then, so that a run that does not end
    comes back as a failure. Shrinking a counterexample of long texts takes most of the time. */
-const propertyTime = { interruptAfterTimeLimit: 20_000, markInterruptAsFailure: true, numRuns: 60 };
+// Milliseconds after which a property stops and fails.
+const propertyTimeLimit = 20_000;
+
+const propertyTime = {
+  numRuns: 60,
+  plugins: [interruptAfterTimeLimit(propertyTimeLimit, { failOnInterrupt: true })],
+};
 
 const read = (texts: readonly string[]): readonly HostMessage[] =>
   texts.flatMap((text) => {

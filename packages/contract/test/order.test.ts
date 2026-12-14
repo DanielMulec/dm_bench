@@ -5,6 +5,7 @@ import {
   constantFrom,
   defaultReportMessage,
   integer,
+  interruptAfterTimeLimit,
   property,
   tuple,
 } from "fast-check";
@@ -71,7 +72,12 @@ const plainOrder = (items: readonly Item[]): readonly Item[] => {
   return ordered;
 };
 
-const propertyTime = { interruptAfterTimeLimit: 20_000, markInterruptAsFailure: true };
+// Milliseconds after which a property stops and fails.
+const propertyTimeLimit = 20_000;
+
+const propertyTime = {
+  plugins: [interruptAfterTimeLimit(propertyTimeLimit, { failOnInterrupt: true })],
+};
 
 describe("the order of the items, for any puts", () => {
   it("is the plain order, whether the items came in a snapshot or as events", () => {
