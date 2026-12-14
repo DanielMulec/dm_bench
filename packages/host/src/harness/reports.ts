@@ -103,7 +103,7 @@ const askedMisfit = (asked: AskId, why: string): Misfit =>
 
 const misfitOf = (kind: Kind | "none", asked: AskId, why: string): Misfit => {
   if (kind === "none") {
-    return { endsTurn: false, words: couldNotRead("something", "no kind it knows") };
+    return { endsTurn: false, words: couldNotRead("something", why) };
   }
 
   return kind === "asked"
@@ -111,27 +111,59 @@ const misfitOf = (kind: Kind | "none", asked: AskId, why: string): Misfit => {
     : { endsTurn: kind === "turnEnded", words: couldNotRead(kinds[kind], why) };
 };
 
-/* The reading of one report of a Harness: the report as the seam promises it, or a misfit that
-   says why it is not. It never fails. A report may throw while it is read (a getter, a Proxy), so
-   reading runs inside the failure handling, and such a report is a misfit too. The check walks
-   the report once, its input with it. */
-const reportSchema = z.unknown().transform((report): Read => {
+// A report as the seam promises it, or why it is not, and whether reading it threw.
+type Checked =
+  | { readonly ok: false; readonly threw: boolean; readonly why: string }
+  | { readonly ok: true; readonly value: Happening };
+
+/* The input of a permission request, copied and checked again: a copy of the Host's own, so that
+   a Harness that changes the input after it reported it cannot change what the Host shows, and
+   what the Host holds is plain JSON, without a toJSON or a getter that could make it write or
+   read otherwise than it was checked. The copy walks the input once more, and the check once
+   more again: the cost grows with the input's size, once for each report. */
+const ownCopy = (happening: Happening): Happening =>
+  happening.type === "asked"
+    ? { ...happening, input: jsonValueSchema.parse(structuredClone(happening.input)) }
+    : happening;
+
+/* Checks a report. A report may throw while it is read (a getter, a Proxy), so the check runs
+   inside the failure handling, and such a report is one the Host cannot read. */
+const checked = (check: () => ReturnType<typeof happeningSchema.safeParse>): Checked => {
   try {
-    const read = happeningSchema.safeParse(report);
+    const read = check();
 
-    if (read.success) {
-      return { ok: true, value: read.data };
-    }
-
-    const kind = kindSchema.safeParse(report).data?.type ?? "none";
-    const asked = askIdSchema.safeParse(report).data ?? noId;
-
-    return { misfit: misfitOf(kind, asked, whyOf(read.error.issues)), ok: false };
+    return read.success
+      ? { ok: true, value: ownCopy(read.data) }
+      : { ok: false, threw: false, why: whyOf(read.error.issues) };
   } catch (error) {
-    const why = `reading it failed: ${describe(error)}`;
-
-    return { misfit: { endsTurn: false, words: couldNotRead("something", why) }, ok: false };
+    return { ok: false, threw: true, why: `reading it failed: ${describe(error)}` };
   }
+};
+
+/* Reads one part of a report on its own, as far as it can be read: a report whose other parts
+   throw may still say its kind and the id of its permission request. */
+const partOf = <Part>(read: () => Part | undefined, unread: Part): Part => {
+  try {
+    return read() ?? unread;
+  } catch {
+    return unread;
+  }
+};
+
+/* The reading of one report of a Harness: the report as the seam promises it, or a misfit that
+   says why it is not. It never fails. */
+const reportSchema = z.unknown().transform((report): Read => {
+  const read = checked(() => happeningSchema.safeParse(report));
+
+  if (read.ok) {
+    return read;
+  }
+
+  const kind = partOf(() => kindSchema.safeParse(report).data?.type, "none");
+  const asked = partOf(() => askIdSchema.safeParse(report).data, noId);
+  const why = kind === "none" && !read.threw ? "no kind it knows" : read.why;
+
+  return { misfit: misfitOf(kind, asked, why), ok: false };
 });
 
 export { reportSchema };

@@ -1,3 +1,5 @@
+import type { HostRun, InASession } from "./with-host.ts";
+import type { JsonValue, SessionView } from "@dm-bench/contract";
 import {
   askedWithItself,
   badAskId,
@@ -10,8 +12,7 @@ import { failuresOf, hello, showing, statusesOf } from "./views.ts";
 import { stopping, turnEnded } from "./scenes.ts";
 import type { AttachResult } from "#test/test-client/sessions.ts";
 import type { BadReport } from "#test/stand-ins/bad-reports.ts";
-import type { InASession } from "./with-host.ts";
-import type { SessionView } from "@dm-bench/contract";
+import type { TestClient } from "#test/test-client/test-client.ts";
 import { connectTestClient } from "#test/test-client/test-client.ts";
 import { isDeepStrictEqual } from "node:util";
 import { withTurn } from "./with-host.ts";
@@ -225,5 +226,77 @@ describe.each(badPieces)("$name, as the first piece of a turn", (bad) => {
       same: true,
       texts: ["good one good two"],
     });
+  });
+});
+
+// The inputs of the permission requests a Client holds for the Session.
+const inputsHeld = (client: Readonly<TestClient>, sessionId: string): readonly JsonValue[] => {
+  const view = client.view(sessionId);
+
+  return view.ok
+    ? view.value.items.flatMap((item) => (item.type === "permissionRequest" ? [item.input] : []))
+    : [];
+};
+
+/* An input that the contract's check takes, but whose JSON text cannot be written: a toJSON that
+   throws, hidden from the check, as a Harness module could pass it on. */
+const unwritable = (): JsonValue =>
+  Object.defineProperty([], "toJSON", {
+    value: (): never => {
+      throw new Error("no JSON to write");
+    },
+  });
+
+/* The Harness asks for a permission with this input, and the test does `afterwards`; then the
+   inputs the first Client holds, and those of a Client that attaches after it. */
+const inputsAfter = async (
+  input: JsonValue,
+  afterwards: () => void,
+): Promise<HostRun<Record<"first" | "late", readonly JsonValue[]>>> => {
+  const run = await withTurn(async ({ client, host, sessionId, standIn }) => {
+    standIn.last(sessionId).ask("Write", input);
+    await viewWhen(client, sessionId, showing("waitingForAnswer"));
+    afterwards();
+
+    const late = await connectTestClient(host.url);
+
+    await within(attachLimit, late.attach(sessionId), "late" as const);
+    await late.settle();
+
+    const held = { first: inputsHeld(client, sessionId), late: inputsHeld(late, sessionId) };
+
+    await Promise.all([late.close(), client.close()]);
+
+    return held;
+  });
+
+  return run;
+};
+
+const nothing = (): void => {
+  // The test does nothing between the request and the late Client.
+};
+
+describe("a permission request whose input has a hidden toJSON that throws", () => {
+  it("is shown as the Host checked it, also to a Client that attaches afterwards", async () => {
+    expect.hasAssertions();
+
+    const { reported, seen } = await inputsAfter(unwritable(), nothing);
+
+    expect({ reported, seen }).toStrictEqual({ reported: [], seen: { first: [[]], late: [[]] } });
+  });
+});
+
+describe("a permission request whose input the Harness changes after it reported it", () => {
+  it("is shown as it was reported, also to a Client that attaches afterwards", async () => {
+    expect.hasAssertions();
+
+    const input = { changed: false };
+
+    const { seen } = await inputsAfter(input, () => {
+      input.changed = true;
+    });
+
+    expect(seen).toStrictEqual({ first: [{ changed: false }], late: [{ changed: false }] });
   });
 });

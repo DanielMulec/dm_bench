@@ -80,11 +80,16 @@ const noText = {
   },
 };
 
+// A value that throws when it is read, as a getter of a Harness module may.
+const unreadable = (words: string): never => {
+  throw new Error(words);
+};
+
 // A piece whose text throws when it is read.
 const unreadableText = (): Happening =>
   passedOff.parse({
     get text(): string {
-      throw new Error("no text to read");
+      return unreadable("no text to read");
     },
     type: "textPiece",
   });
@@ -136,6 +141,19 @@ const askedBadly: readonly BadReport[] = [
     words: denied("toolName: Too small: expected string to have >=1 characters"),
   },
   {
+    denies: true,
+    endsTurn: false,
+    name: "a permission request whose toolName throws when it is read",
+    report: () =>
+      passedOff.parse({
+        ...fitting,
+        get toolName(): string {
+          return unreadable("no tool name to read");
+        },
+      }),
+    words: denied("reading it failed: no tool name to read"),
+  },
+  {
     denies: false,
     endsTurn: false,
     name: "a permission request without an id",
@@ -161,6 +179,20 @@ const endedBadly: readonly BadReport[] = [
     name: "an end of a turn whose failure holds itself",
     report: () => passedOff.parse({ failure: holdingItself(), type: "turnEnded" }),
     words: endOfTurn(receivedObject),
+  },
+  {
+    denies: false,
+    endsTurn: true,
+    name: "an end of a turn whose failure throws when it is read",
+    report: () =>
+      passedOff.parse({
+        get failure(): string {
+          return unreadable("no failure to read");
+        },
+        type: "turnEnded",
+      }),
+    words:
+      "The Harness reported the end of a turn that the Host could not read (reading it failed: no failure to read).",
   },
   {
     denies: false,
@@ -216,7 +248,7 @@ const otherwiseBad: readonly BadReport[] = [
     name: "a piece of text whose text throws when it is read",
     report: unreadableText,
     words:
-      "The Harness reported something that the Host could not read (reading it failed: no text to read).",
+      "The Harness reported a piece of text that the Host could not read (reading it failed: no text to read).",
   },
   {
     denies: false,
