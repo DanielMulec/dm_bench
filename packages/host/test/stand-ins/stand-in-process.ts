@@ -7,6 +7,7 @@ import type {
   SessionPlace,
 } from "@dm-bench/host";
 import type { Failure, JsonValue } from "@dm-bench/contract";
+import { smallestMessageLimit } from "@dm-bench/contract";
 
 /* One process of the stand-in Harness, for one Session. The test pushes what the process reports;
    the Host reads it through `happenings`, which ends, or fails, only when the test ends the
@@ -15,10 +16,22 @@ import type { Failure, JsonValue } from "@dm-bench/contract";
 
 type Call = "answer" | "close" | "interrupt" | "open" | "send";
 
-/* How a call fails: by a throw of an Error, of a text or of something else; by a failed result;
-   and for an interrupt also by a rejection, by a promise that never settles, or by one that
-   rejects only when the test lets it (`rejectInterrupt`). */
-type HowItFails = "hang" | "later" | "reject" | "result" | "throw" | "throwOther" | "throwText";
+/* How a call fails: by a throw of an Error, of a text, of an object with the failure's words, of
+   a value that holds itself, of one with words far longer than a failure's, or of a function,
+   which has no JSON text; by a failed result; and for an interrupt also by a rejection, by a
+   promise that never settles, or by one that rejects only when the test lets it
+   (`rejectInterrupt`). */
+type HowItFails =
+  | "hang"
+  | "later"
+  | "reject"
+  | "result"
+  | "throw"
+  | "throwCircular"
+  | "throwLong"
+  | "throwNothing"
+  | "throwOther"
+  | "throwText";
 
 // What a process does when the Host interrupts its turn.
 type OnInterrupt = "askThenEndTurn" | "endTurn" | "nothing";
@@ -67,21 +80,49 @@ const noError = "";
 
 const none = 0;
 
-// A call that fails by a throw throws; any other way gives the failed result.
-const failedWith = ({ how, message }: Injected): Unavailable => {
-  if (how === "throw") {
-    throw new Error(message);
-  }
+// Far longer than the words of a failure may be.
+const longWords = "x".repeat(smallestMessageLimit);
 
-  // A Harness may throw what is not an Error; the types of the stand-in cannot say so.
-  if (how === "throwText" || how === "throwOther") {
-    const thrown: unknown = how === "throwText" ? message : { message };
+// A value that holds itself, which has no JSON text.
+interface Circular {
+  readonly message: string;
+  self?: Circular;
+}
 
-    throw thrown;
-  }
-
-  return { failure: { code: "harnessUnavailable", message }, ok: false };
+// A Harness may throw what is not an Error; the types of the stand-in cannot say so.
+const throwValue = (cause: unknown): never => {
+  throw cause;
 };
+
+const circular = (message: string): Circular => {
+  const thrown: Circular = { message };
+
+  thrown.self = thrown;
+
+  return thrown;
+};
+
+const failedResult = (message: string): Unavailable => ({
+  failure: { code: "harnessUnavailable", message },
+  ok: false,
+});
+
+// What a call does that fails in each way: it throws, or gives the failed result.
+const failing = {
+  hang: failedResult,
+  later: failedResult,
+  reject: failedResult,
+  result: failedResult,
+  throw: (message): never => throwValue(new Error(message)),
+  throwCircular: (message): never => throwValue(circular(message)),
+  throwLong: (message): never => throwValue({ message: `${message}${longWords}` }),
+  throwNothing: (message): never => throwValue((): string => message),
+  throwOther: (message): never => throwValue({ message }),
+  throwText: (message): never => throwValue(message),
+} satisfies Record<HowItFails, (message: string) => Unavailable>;
+
+// A call that fails by a throw throws; any other way gives the failed result.
+const failedWith = ({ how, message }: Injected): Unavailable => failing[how](message);
 
 // An interrupt that fails as planned: it never settles, rejects, throws, or gives a failed result.
 const interruptFailing = async (injected: Injected): Promise<Done> => {

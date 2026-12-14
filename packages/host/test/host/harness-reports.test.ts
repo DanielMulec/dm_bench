@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 import { failuresOf, hello, statusesOf } from "./views.ts";
 import { valueOf, viewWhen } from "./steps.ts";
 import { withSession, withTurn } from "./with-host.ts";
+import type { HowItFails } from "#test/stand-ins/stand-in-process.ts";
+import type { RequestResult } from "#test/test-client/test-client.ts";
 import type { SessionView } from "@dm-bench/contract";
+import { largestFailureMessageLength } from "@dm-bench/contract";
 import { turnEnded } from "./scenes.ts";
 
 /* What a Harness reports that the Host did not ask for: a process that ends by itself, a request
    that comes when no turn runs and whose deny the Harness does not take, a withdrawal of one of
-   several open requests; and a Harness that throws what is not an Error. */
+   several open requests; and a Harness that throws what is not an Error, described by its JSON
+   text when it has one, cut to the length of a failure's words. */
 
 const oneFailure = 1;
 
@@ -98,27 +102,64 @@ describe("a withdrawal of one of two open requests", () => {
   });
 });
 
+const notAnError = "Something that is not an Error was thrown.";
+
+// What a Session shows and answers when the Harness throws as planned on opening a process.
+const openThrowing = async (
+  how: HowItFails,
+): Promise<{
+  readonly failures: readonly string[];
+  readonly sent: RequestResult<"sendPrompt">;
+}> => {
+  const { seen } = await withSession(async ({ client, sessionId, standIn }) => {
+    standIn.failNext("open", how);
+
+    const sent = await client.request("sendPrompt", { prompt: hello, sessionId });
+    const view = await viewWhen(client, sessionId, withAFailure);
+
+    await client.close();
+
+    return { failures: failuresOf(view), sent };
+  });
+
+  return seen;
+};
+
 describe.each([
   ["a text", "throwText", "injected failure 1 (open, throwText)"],
-  ["something else", "throwOther", "Something that is not an Error was thrown."],
+  [
+    "an object with words",
+    "throwOther",
+    'Something that is not an Error was thrown: {"message":"injected failure 1 (open, throwOther)"}',
+  ],
+  ["a value that holds itself", "throwCircular", notAnError],
+  ["a value that has no JSON text", "throwNothing", notAnError],
 ] as const)("a Harness that throws %s, not an Error", (_what, how, words) => {
   it("is a failure of its Session, in plain words", async () => {
     expect.hasAssertions();
 
-    const { seen } = await withSession(async ({ client, sessionId, standIn }) => {
-      standIn.failNext("open", how);
-
-      const sent = await client.request("sendPrompt", { prompt: hello, sessionId });
-      const view = await viewWhen(client, sessionId, withAFailure);
-
-      await client.close();
-
-      return { failures: failuresOf(view), sent };
-    });
-
-    expect(seen).toStrictEqual({
+    await expect(openThrowing(how)).resolves.toStrictEqual({
       failures: [`The Harness could not start: ${words}`],
       sent: { failure: { code: "harnessUnavailable", message: words }, ok: false },
     });
+  });
+});
+
+const itemPrefix = "The Harness could not start: ";
+
+describe("a Harness that throws a value whose text is longer than a failure's words may be", () => {
+  it("is a failure of its Session, in words cut to that length", async () => {
+    expect.hasAssertions();
+
+    const { failures } = await openThrowing("throwLong");
+
+    expect(failures).toStrictEqual([
+      expect.stringMatching(
+        /^The Harness could not start: Something that is not an Error was thrown: \{"message":"injected failure 1 \(open, throwLong\)x+$/u,
+      ),
+    ]);
+    expect(failures.map(({ length }) => length)).toStrictEqual([
+      itemPrefix.length + largestFailureMessageLength,
+    ]);
   });
 });
