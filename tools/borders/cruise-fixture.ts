@@ -1,7 +1,8 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { cruise } from "dependency-cruiser";
+import extractDepcruiseOptions from "dependency-cruiser/config-utl/extract-depcruise-options";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { runCommand } from "#tools/run-command.ts";
 import { tmpdir } from "node:os";
 import { z } from "zod";
 
@@ -17,6 +18,8 @@ const violationSchema = z.object({ from: z.string(), rule: ruleSchema, to: z.str
 const summarySchema = z.object({ violations: z.array(violationSchema) });
 
 const reportSchema = z.object({ summary: summarySchema });
+
+type Report = z.infer<typeof reportSchema>;
 
 /* The packages a fixture can import as if they were installed. The repository installs none of
    them here; a package a fixture imports without it being in this list counts as not installed. */
@@ -73,32 +76,29 @@ const writeTree = async (root: string, tree: SourceTree): Promise<void> => {
   await Promise.all([...installs, ...links, ...sources]);
 };
 
-const cruise = async (root: string): Promise<string> => {
-  const cruiser = await runCommand({
-    folder: root,
-    parameters: [
-      "--config",
-      path.join(repositoryRoot, ".dependency-cruiser.json"),
-      "--output-type",
-      "json",
-      ".",
-    ],
-    program: path.join(repositoryRoot, "node_modules", ".bin", "depcruise"),
-  });
+// The repository's own settings, read once for every tree a test cruises.
+const settings = extractDepcruiseOptions(path.join(repositoryRoot, ".dependency-cruiser.json"));
 
-  // When the rules themselves are broken, dependency-cruiser writes no report, only an error.
-  return cruiser.output || cruiser.errors;
+/* Cruises the tree in this process, as `pnpm check:borders` does in its own: starting
+   dependency-cruiser as a program for each tree took most of a border test's time, enough for a
+   test to pass Vitest's 5 seconds on a Mac under load. */
+const cruiseTree = async (root: string): Promise<Report> => {
+  const result = await cruise(["."], { ...(await settings), baseDir: root });
+
+  return reportSchema.parse(result.output);
 };
 
 /* Runs the repository's border rules over the given source tree and returns what they refuse,
    one line per refusal: the rule, the importing file and what it imports. */
 const refusalsIn = async (tree: SourceTree): Promise<readonly string[]> => {
-  const root = await mkdtemp(path.join(tmpdir(), "dm-bench-borders-"));
+  const scratch = await mkdtemp(path.join(tmpdir(), "dm-bench-borders-"));
+  // The cruiser names the files below `baseDir` only when its path holds no symbolic link.
+  const root = await realpath(scratch);
 
   try {
     await writeTree(root, tree);
 
-    const report = reportSchema.parse(JSON.parse(await cruise(root)));
+    const report = await cruiseTree(root);
 
     return report.summary.violations
       .map(({ from, rule, to }) => `${rule.name}: ${from} -> ${to}`)

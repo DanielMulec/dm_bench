@@ -22,7 +22,7 @@ Name the model and its thinking level in every launch, as `provider/model:level`
 
 ## Review
 
-When the work is written, run the `code-review` skill against the commit you started from. Start both reviewers in one call, `subagent({ workflow: "parallel", options: { timeoutMs: 1500000 }, args: { tasks: [...] } })`, each task with agent `code-reviewer` and model `openai/gpt-6.2-sol:medium`, and confirm the model each one ran on: in the run's status where it names one, otherwise in the reviewer's session file (`provider` and `modelId`). Fix each finding, or say why you leave it as it is.
+When the work is written, run the `code-review` skill against the commit you started from. Start both reviewers in one call, `subagent({ workflow: "parallel", async: false, options: { timeoutMs: 1500000 }, args: { tasks: [...] } })`, each task with agent `code-reviewer` and model `openai/gpt-6.2-sol:medium`. With `async: false` the call returns when both reviewers have finished, with both reports. Confirm the model each one ran on: in the run's status where it names one, otherwise in the reviewer's session file (`provider` and `modelId`). Fix each finding, or say why you leave it as it is.
 
 ## Report
 
