@@ -12,7 +12,7 @@ The Client's interface is written in React 19.3. Every library we chose for show
 - This is the Client's hardest choice to reverse: every file that draws something depends on it.
 - The Client's state and its handling of Host messages live in a module that does not import React. React is confined to the files that draw.
 - React 19.3.1 with its type files passes our strictest type check with zero errors, library type files included (`skipLibCheck: false`).
-- Several Oxlint rules forbid ordinary React 19 code, for example `react/react-in-jsx-scope` and `react/jsx-filename-extension`. Each one comes to Daniel as its own request in the toolchain ticket (`CODING_STANDARDS.md`, "Asking for a loosening").
-- Legend List has the same interface on React Native. That keeps a native phone app possible later, beside the web interface in a wrapper that ADR 0004 names.
+- Several Oxlint rules forbid ordinary React 19 code, for example `react/react-in-jsx-scope` and `react/jsx-filename-extension`. These two came to Daniel as requests of their own in the toolchain ticket (`CODING_STANDARDS.md`, "Asking for a loosening"), before any React code existed, and he granted both on 13 December 2026: `react/react-in-jsx-scope` is off, and `react/jsx-filename-extension` is set to allow JSX in `.tsx` files (`docs/rule-decisions.md`, requests 20 and 21). A further rule that forbids ordinary React code comes to him the same way.
+- Legend List has the same interface on React Native. That keeps a native phone app possible later, beside the web interface in a wrapper that is chosen later (ADR 0004).
 
 The research behind this is in `docs/research/client-stack.md`, section 1.

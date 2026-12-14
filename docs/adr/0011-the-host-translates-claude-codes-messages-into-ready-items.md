@@ -8,7 +8,7 @@ T3 Code and Orca also translate in the process that owns the sessions. In T3 Cod
 
 ## Considered options
 
-- **The Client translates.** Until 11 December the spec did not say where Claude Code's messages become what the window shows, and the research pointed two ways. The Host research recommended view items "computed in the Host" (`docs/research/host-stack.md`, section 2). The Client research recommended to "map the Host's Claude Code messages to our own view model" in the Client, and ADR 0006 says that the Client maps the Host's messages to a view model of its own. The contract would then carry Claude Code's message shapes, and every Client, the phone included, would depend on them. The spec asks for the opposite: knowledge of Claude Code sits in a part named for it and is not spread through general code (story 68).
+- **The Client translates.** Until 11 December the spec did not say where Claude Code's messages become what the window shows, and the research pointed two ways. The Host research recommended view items "computed in the Host" (`docs/research/host-stack.md`, section 2). The Client research recommended to "map the Host's Claude Code messages to our own view model" in the Client, and ADR 0006 said at that time that the Client maps the Host's messages to a view model of its own. The contract would then carry Claude Code's message shapes, and every Client, the phone included, would depend on them. The spec asks for the opposite: knowledge of Claude Code sits in a part named for it and is not spread through general code (story 68).
 
 The sources name no other option for the place of the translation.
 

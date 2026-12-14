@@ -11,7 +11,7 @@ T3 Code and Orca both use Tailwind 4 with tokens as CSS custom properties, and b
 - **CSS Modules with the same custom properties and no framework.** It adds no dependency, and the token file would be identical. But shadcn/ui, Streamdown and AI Elements all ship Tailwind class names, which we would have to rewrite.
 - **shadcn/ui on Radix.** It is as mature, it is Orca's choice, and it passes our strict type check. Base UI has been shadcn/ui's default for new projects since July 2026 and is T3 Code's choice, so new patterns appear there first.
 - **React Aria.** Its own type files fail our strict type check with six errors.
-- **The `ai` package of Vercel's AI SDK, which the AI Elements patterns assume.** Its message types are Vercel's model. The Client draws what the Host sends, so we map the Host's messages to a view model of our own and leave the package out.
+- **The `ai` package of Vercel's AI SDK, which the AI Elements patterns assume.** Its message types are Vercel's model. The Client draws what the Host sends, so we leave the package out and build a view model of our own from the ready items that the Host sends each Client (ADR 0011), not from Claude Code's own messages. Until 13 December 2026 this record said that we map the Host's messages to that view model; since ADR 0011 what the Host sends are those items.
 
 ## Consequences
 
@@ -23,7 +23,3 @@ T3 Code and Orca both use Tailwind 4 with tokens as CSS custom properties, and b
 - `@pierre/diffs` draws inside a closed-off part of the page that Tailwind's classes do not reach. It reads its colours from custom properties, which can point at our tokens. This is not tested yet.
 
 The research behind this is in `docs/research/client-stack.md`, sections 2 and 3.
-
-## Note, 13 December 2026
-
-Since ADR 0011 the Host sends each Client ready items and not Claude Code's own messages. Where this record says "we map the Host's messages to a view model of our own", read: the view model is built from those items. The decision itself is unchanged.

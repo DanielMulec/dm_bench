@@ -49,3 +49,7 @@ If the concept you need isn't in the glossary yet, that's a signal: either you'r
 If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
 
 > _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
+
+## ADRs are kept current
+
+An ADR states its decision as it stands today, in one text. When a decision changes or a finding sharpens it, rewrite the ADR; do not append a dated note. Keep in the text who decided and when, and one sentence on what held before where a reader would otherwise wonder. Git holds the earlier wording.
