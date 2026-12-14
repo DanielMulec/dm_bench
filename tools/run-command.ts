@@ -32,9 +32,13 @@ const runCommand = async ({
     timeout: timeLimit,
   });
 
-  const [output, errors] = await Promise.all([text(child.stdout), text(child.stderr)]);
-
-  await once(child, "close");
+  /* The wait for the end is set up with the reads, not after them: a program that cannot be
+     started reports so at once, and its error then fails the call instead of going unheard. */
+  const [output, errors] = await Promise.all([
+    text(child.stdout),
+    text(child.stderr),
+    once(child, "close"),
+  ]);
 
   return { errors, output, succeeded: child.exitCode === success };
 };
