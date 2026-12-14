@@ -341,9 +341,9 @@ class StandInProcess implements HarnessProcess {
     }
   }
 
-  /* The next item the Host has not read, taken from the queue. Each item costs the same however
-     long the queue is: the queue is cut back only once at least half of it is read, which costs
-     as many moves as items are left, fewer than those read since the last cut. */
+  /* The next item the Host has not read, taken from the queue. Each item costs the same on
+     average however long the queue is: the queue is cut back only once at least half of it is
+     read, which costs as many moves as items are left, fewer than those read since the last cut. */
   #waiting(): Next | undefined {
     const next = this.#queue[this.#read];
 

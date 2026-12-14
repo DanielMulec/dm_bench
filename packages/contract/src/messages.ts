@@ -88,7 +88,7 @@ const attachSchema = z
   .strictObject({ id: idSchema, kind: z.literal("attach"), sessionId: idSchema })
   .readonly();
 
-// The ways an attach can fail, besides the two any message can meet.
+// The ways an attach can fail, besides the protocol failures any message can meet.
 const attachFailureCodes = ["unknownSession"] as const;
 
 const snapshotPartFields = {

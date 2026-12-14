@@ -82,7 +82,7 @@
     },
     {
       "name": "nothing-imports-a-test-file",
-      "comment": "A test file is run by Vitest, and no file imports it. A test of the contract may import anything, so a file of the contract that imported one would reach past Zod, and a test of the Host that imported one would reach the Host's internals. What several tests share goes into a file that is not a test, such as packages/contract/test/examples.ts, and that file keeps the border of its folder.",
+      "comment": "A test file is run by Vitest, and no file imports it. A test of the contract may import more than Zod, so a file of the contract that imported one would reach past Zod, and a test of the Host that imported one would reach the Host's internals. What several tests share goes into a file that is not a test, such as packages/contract/test/examples.ts, and that file keeps the border of its folder.",
       "severity": "error",
       "from": {},
       "to": {

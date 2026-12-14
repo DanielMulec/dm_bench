@@ -5,12 +5,13 @@ const largestFailureMessageLength = 500;
 // A failure's code is one word of a closed list, such as "unknownSession".
 const largestFailureCodeLength = 100;
 
-/* Failures that any request and any attach can meet, besides the ones its method names. The Host
-   answers hostStopping to everything that reaches it once its stop has begun. */
+/* Failures that any request and any attach can meet, besides the ones its method names. Once its
+   stop has begun, the Host answers hostStopping to every valid request and attach; an invalid
+   message or an id still open gets invalidMessage as before. */
 const protocolFailureCodes = ["invalidMessage", "internalError", "hostStopping"] as const;
 
 /* A failure as it travels: a code from a closed list, and plain words for a person. The code
-   list is the method's own plus the protocol's two; the reader of a response checks which. */
+   list is the method's own plus the protocol's failures; the reader of a response checks which. */
 const failureSchema = z
   .strictObject({
     code: z.string().nonempty().max(largestFailureCodeLength),
