@@ -192,6 +192,20 @@ const otherwiseBad: readonly BadReport[] = [
   {
     denies: false,
     endsTurn: false,
+    name: "a piece of text whose text is null",
+    report: () => passedOff.parse(JSON.parse('{"text":null,"type":"textPiece"}')),
+    words: piece("Invalid input: expected string, received null"),
+  },
+  {
+    denies: false,
+    endsTurn: false,
+    name: "a piece of text whose text is an array",
+    report: () => passedOff.parse({ text: ["x"], type: "textPiece" }),
+    words: piece("Invalid input: expected string, received array"),
+  },
+  {
+    denies: false,
+    endsTurn: false,
     name: "a piece of text whose text is an object that cannot be made a text",
     report: () => passedOff.parse({ text: noText, type: "textPiece" }),
     words: piece(receivedObject),

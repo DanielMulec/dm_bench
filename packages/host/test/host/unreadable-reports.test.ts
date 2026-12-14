@@ -4,7 +4,7 @@ import {
   badReports,
   endedWithAnObject,
 } from "#test/stand-ins/bad-reports.ts";
-import { codeOf, viewWhen, within } from "./steps.ts";
+import { codeOf, valueOf, viewWhen, within } from "./steps.ts";
 import { describe, expect, it } from "vitest";
 import { failuresOf, hello, showing, statusesOf } from "./views.ts";
 import { stopping, turnEnded } from "./scenes.ts";
@@ -172,6 +172,58 @@ describe("a permission request that the Host cannot read, when no turn runs", ()
       answers: [{ askId: badAskId, decision: "deny" }],
       requests: [],
       state: "ready",
+    });
+  });
+});
+
+// The bad reports that are pieces of text, which a Harness may send as the first of a turn.
+const badPieces = badReports.filter(({ name }) => name.startsWith("a piece of text"));
+
+/* The Harness reports the bad piece first, then two good ones, and ends the turn; gives the view
+   that the Client holds once the turn is over. */
+const badFirst = async (
+  { client, sessionId, standIn }: InASession,
+  bad: BadReport,
+): Promise<SessionView> => {
+  const process = standIn.last(sessionId);
+
+  process.report(bad.report());
+  process.piece("good one ");
+  process.piece("good two");
+  process.endTurn();
+
+  const view = await viewWhen(client, sessionId, turnsDone(oneTurn));
+
+  return view;
+};
+
+/* A bad piece as the first of a turn opens no text item: the turn's text is opened by the first
+   piece the Host can read, and a Client that attaches afterwards gets exactly the good pieces. */
+describe.each(badPieces)("$name, as the first piece of a turn", (bad) => {
+  it("is not taken: a Client that attaches afterwards gets the turn's text without it, and a failure item", async () => {
+    expect.hasAssertions();
+
+    const { seen } = await withTurn(async (session) => {
+      const first = await badFirst(session, bad);
+      const late = await connectTestClient(session.host.url);
+      const attached = await within(attachLimit, late.attach(session.sessionId), "late" as const);
+      const view = valueOf(late.view(session.sessionId));
+
+      await Promise.all([late.close(), session.client.close()]);
+
+      return {
+        attached: attachedHow(attached),
+        failures: failuresOf(view),
+        same: isDeepStrictEqual(view, first),
+        texts: completeTexts(view),
+      };
+    });
+
+    expect(seen).toStrictEqual({
+      attached: "ok",
+      failures: [bad.words],
+      same: true,
+      texts: ["good one good two"],
     });
   });
 });
