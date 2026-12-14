@@ -4,6 +4,10 @@
 
 export { startHost } from "./start.ts";
 
+export { runProgram } from "./program.ts";
+
+export type { ProgramWorld } from "./program.ts";
+
 export type { HostOptions, RunningHost } from "./start.ts";
 
 export type { StopReport } from "./host/parts.ts";
