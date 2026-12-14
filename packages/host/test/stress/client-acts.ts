@@ -1,7 +1,7 @@
+import type { Answered, Stage } from "./stage.ts";
 import type { Result, SessionView } from "@dm-bench/contract";
+import type { Seeing, TestClient } from "#test/test-client/test-client.ts";
 import type { Action } from "./plan.ts";
-import type { Stage } from "./stage.ts";
-import type { TestClient } from "#test/test-client/test-client.ts";
 import { hello } from "#test/host/views.ts";
 import { outcomeOf } from "#test/outcome.ts";
 import { within } from "#test/host/steps.ts";
@@ -43,12 +43,14 @@ const requestIdFor = (
   return chosen?.requestId ?? neverAsked;
 };
 
-// Sends a request and keeps the words of a failed answer: they may be where a failure was reported.
+/* Sends a request about a Session, and keeps its answer with the state the Client saw when it
+   came, and the words of a failed answer: they may be where a failure was reported. */
 const send = (
   { client, label, stage }: Doing,
-  request: (on: TestClient) => Promise<Readonly<Result<unknown, string>>>,
+  sent: Omit<Answered, "code" | "state" | "stopCalled">,
+  request: (on: TestClient) => Promise<Seeing<Answered["method"]>>,
 ): void => {
-  stage.ledger.track(label, request(client), (result) => {
+  stage.ledger.track(label, request(client), ({ result, state }) => {
     // The run's requests are valid, so an invalidMessage says that the Host's answer was not.
     if (!result.ok && result.failure.code === "invalidMessage") {
       stage.ledger.problem(
@@ -57,20 +59,25 @@ const send = (
     } else if (!result.ok) {
       stage.keepFailure(result.failure.message);
     }
+
+    const code = result.ok ? "ok" : result.failure.code;
+
+    stage.answer({ ...sent, code, state, stopCalled: stage.stopCalled });
   });
 };
 
 const answer = (doing: Doing, action: Extract<SessionAction, { readonly act: "answer" }>): void => {
   const sessionId = doing.stage.sessionId(action.session);
   const requestId = requestIdFor(doing.client.view(sessionId), action.which);
-  const decision = { decision: action.decision };
+  const { decision } = action;
+  const sent = { decision, method: "answerPermission", requestId, sessionId } as const;
 
-  send(doing, async (on) => {
-    const answered = await on.request("answerPermission", {
-      answer: decision,
-      requestId,
+  send(doing, sent, async (on) => {
+    const answered = await on.requestSeeing(
+      "answerPermission",
+      { answer: { decision }, requestId, sessionId },
       sessionId,
-    });
+    );
 
     return answered;
   });
@@ -92,12 +99,12 @@ const askAboutSession = (doing: Doing, action: SessionAction): void => {
   } else if (action.act === "attach") {
     attach(doing, sessionId);
   } else {
-    const { act } = action;
+    const method = action.act === "prompt" ? "sendPrompt" : "stopTurn";
 
-    send(doing, async (on) => {
-      const sent = await (act === "prompt"
-        ? on.request("sendPrompt", { prompt: hello, sessionId })
-        : on.request("stopTurn", { sessionId }));
+    send(doing, { method, sessionId }, async (on) => {
+      const sent = await (method === "sendPrompt"
+        ? on.requestSeeing("sendPrompt", { prompt: hello, sessionId }, sessionId)
+        : on.requestSeeing("stopTurn", { sessionId }, sessionId));
 
       return sent;
     });

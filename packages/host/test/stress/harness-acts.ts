@@ -66,7 +66,7 @@ const misreport = (
 
   if (bad) {
     stage.misreported();
-    process.report(bad.report());
+    process.report(bad.report(), bad.endsTurn);
   }
 };
 

@@ -1,9 +1,10 @@
+import type { Decision, StopReport } from "@dm-bench/host";
 import { Ledger } from "./ledger.ts";
 import type { Named } from "./slots.ts";
+import type { SessionState } from "@dm-bench/contract";
 import { Slots } from "./slots.ts";
 import type { StageParts } from "./opening.ts";
 import type { StandInProcess } from "#test/stand-ins/stand-in-process.ts";
-import type { StopReport } from "@dm-bench/host";
 import { Upgrades } from "./upgrades.ts";
 import { waits } from "./opening.ts";
 import { within } from "#test/host/steps.ts";
@@ -27,6 +28,19 @@ const reportedAs = (message: string): string =>
     ? undescribable
     : message;
 
+/* A request a generated Client sent about a Session, and its answer: "ok", the code of its
+   failure, or connectionClosed when the answer was lost with the connection; with the state the
+   Session had in that Client's view when the answer came, and whether stop() had been called. */
+interface Answered {
+  readonly code: string;
+  readonly decision?: Decision;
+  readonly method: "answerPermission" | "sendPrompt" | "stopTurn";
+  readonly requestId?: string;
+  readonly sessionId: string;
+  readonly state: SessionState | "unknown";
+  readonly stopCalled: boolean;
+}
+
 const none = 0;
 
 const one = 1;
@@ -47,6 +61,8 @@ class Stage {
   readonly #adopted: Named[] = [];
 
   readonly #deadline = Date.now() + waits.sequence;
+
+  readonly #answered: Answered[] = [];
 
   readonly #expected: string[] = [];
 
@@ -141,6 +157,11 @@ class Stage {
     );
   }
 
+  // The requests the generated Clients sent about Sessions, with their answers.
+  public get answered(): readonly Answered[] {
+    return [...this.#answered];
+  }
+
   public adopt(named: Named): void {
     this.#adopted.push(named);
   }
@@ -178,6 +199,10 @@ class Stage {
     if (!this.#stopped) {
       this.#misreports += one;
     }
+  }
+
+  public answer(answered: Answered): void {
+    this.#answered.push(answered);
   }
 
   public keepFailure(message: string): void {
@@ -244,3 +269,5 @@ class Stage {
 }
 
 export { Stage };
+
+export type { Answered };

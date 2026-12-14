@@ -40,7 +40,13 @@ type Turn = "none" | "running" | "stopping";
 
 type Next =
   | { readonly error: string; readonly kind: "end" }
-  | { readonly happening: Happening; readonly kind: "happening" };
+  | { readonly happening: Happening; readonly kind: "happening" | "turnEnd" }
+  | { readonly kind: "piece"; readonly text: string };
+
+/* What the process handed over that bounds or fills a turn's text, in the order the Host took or
+   called it: a piece pushed with `piece`, a prompt the Host sent, an end of a turn (also one that
+   the Host cannot read), and the end of the output. */
+type Handed = { readonly piece: string } | "end" | "send" | "turnEnd";
 
 // What the processes ask of the stand-in that opened them.
 interface Owner {
@@ -61,10 +67,8 @@ const half = 2;
 
 const none = 0;
 
-const pieceOf = (text: string): Next => ({
-  happening: { text, type: "textPiece" },
-  kind: "happening",
-});
+// A piece pushed with `piece`, which the process keeps when the Host takes it.
+const pieceOf = (text: string): Next => ({ kind: "piece", text });
 
 class StandInProcess implements HarnessProcess {
   public readonly place: SessionPlace;
@@ -108,6 +112,9 @@ class StandInProcess implements HarnessProcess {
 
   // How many items of the output the Host has taken.
   #taken = none;
+
+  // What bounds or fills a turn's text, in the order the Host took or called it.
+  readonly #handed: Handed[] = [];
 
   // What the output always has waiting while it floods.
   #flood: Happening | typeof dry = dry;
@@ -156,6 +163,13 @@ class StandInProcess implements HarnessProcess {
   // Whether the Host told the output that it reads no more.
   public get givenUp(): boolean {
     return this.#givenUp;
+  }
+
+  /* The pieces pushed with `piece` that the Host has taken so far, the prompts it sent, the ends
+     of turns it took and the end of the output, in that order; a flood's pieces are not kept, so
+     that a flood costs the stand-in nothing. */
+  public get handed(): readonly Handed[] {
+    return [...this.#handed];
   }
 
   // How many items of the output the Host has taken so far.
@@ -221,7 +235,7 @@ class StandInProcess implements HarnessProcess {
     this.#turn = "none";
     this.#push({
       happening: failure === noFailure ? { type: "turnEnded" } : { failure, type: "turnEnded" },
-      kind: "happening",
+      kind: "turnEnd",
     });
   }
 
@@ -268,9 +282,9 @@ class StandInProcess implements HarnessProcess {
   }
 
   /* Reports a happening as it is given, also one of the wrong shape that a Harness module which
-     breaks its types passed off as a Happening (bad-reports.ts). */
-  public report(happening: Happening): void {
-    this.#push({ happening, kind: "happening" });
+     breaks its types passed off as a Happening (bad-reports.ts), and says whether it ends the turn. */
+  public report(happening: Happening, endsTurn = false): void {
+    this.#push({ happening, kind: endsTurn ? "turnEnd" : "happening" });
   }
 
   // Lets every interrupt that waits to fail (`later`) reject now.
@@ -288,6 +302,7 @@ class StandInProcess implements HarnessProcess {
     }
 
     this.#prompts.push(prompt);
+    this.#handed.push("send");
     this.#turn = "running";
 
     return { ok: true };
@@ -357,19 +372,35 @@ class StandInProcess implements HarnessProcess {
       this.#waiting() ??
       (this.#flood === dry ? await this.#arrival() : { happening: this.#flood, kind: "happening" });
 
-    if (next.kind === "happening") {
-      this.#taken += 1;
-
-      return { done: false, value: next.happening };
+    if (next.kind !== "end") {
+      return this.#handOver(next);
     }
 
     this.#ended = true;
+    this.#handed.push("end");
 
     if (next.error !== noError) {
       throw new Error(next.error);
     }
 
     return { done: true, value: "ended" };
+  }
+
+  // The Host takes a happening; a piece pushed with `piece` is kept with its text.
+  #handOver(next: Exclude<Next, { readonly kind: "end" }>): IteratorResult<Happening, "ended"> {
+    this.#taken += 1;
+
+    if (next.kind === "piece") {
+      this.#handed.push({ piece: next.text });
+
+      return { done: false, value: { text: next.text, type: "textPiece" } };
+    }
+
+    if (next.kind === "turnEnd") {
+      this.#handed.push("turnEnd");
+    }
+
+    return { done: false, value: next.happening };
   }
 
   #push(next: Next): void {
@@ -426,4 +457,4 @@ class StandInProcess implements HarnessProcess {
 
 export { StandInProcess };
 
-export type { Behaviour, OnClose, OnInterrupt, Owner };
+export type { Behaviour, Handed, OnClose, OnInterrupt, Owner };

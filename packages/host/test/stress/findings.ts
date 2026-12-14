@@ -5,6 +5,7 @@ import type { Seen } from "./checks.ts";
 import type { Stage } from "./stage.ts";
 import { couldNotRead } from "#test/stand-ins/bad-reports.ts";
 import { failuresOf } from "#test/host/views.ts";
+import { oracles } from "./oracles.ts";
 
 /* What both properties ask at the end of a run, of the Clients the run still holds: no failure
    went unreported, no late ask was shown, and every Client holds the observer's view of each
@@ -117,6 +118,7 @@ const findings = (
     ),
     ...unreadableViews(clients),
     ...viewsApart(seen),
+    ...oracles(stage),
   ];
 };
 

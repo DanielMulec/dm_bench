@@ -5,6 +5,7 @@ import type {
   Params,
   Response,
   Result,
+  SessionState,
   SessionView,
   Value,
 } from "@dm-bench/contract";
@@ -67,6 +68,13 @@ const resultHeard = <Method extends MethodName>(
   arrival: Arrival,
 ): Heard<RequestResult<Method>> => ({ heard: "value", value: resultOf(method, arrival) });
 
+/* The result of a request about a Session, and the state that Session had in this Client's view
+   when the answer arrived, before any later message; "unknown" when it follows no such Session. */
+interface Seeing<Method extends MethodName> {
+  readonly result: RequestResult<Method>;
+  readonly state: SessionState | "unknown";
+}
+
 // The id the Host will find in a text, read the way the Host reads it.
 const readableIdOf = (text: string): string => {
   const reading = readClientMessage(text);
@@ -95,6 +103,12 @@ interface TestClient {
     method: Method,
     params: Params<Method>,
   ) => Promise<RequestResult<Method>>;
+  // The same, with the state of the Session in this Client's view when the answer arrived.
+  readonly requestSeeing: <Method extends MethodName>(
+    method: Method,
+    params: Params<Method>,
+    sessionId: string,
+  ) => Promise<Seeing<Method>>;
   // Sends any text as one frame, valid or not, and returns the Host's response to it.
   readonly sendText: (text: string) => Promise<Response>;
   // Sends a text as a binary frame, which the contract does not allow, and returns the answer.
@@ -192,6 +206,34 @@ class WebSocketTestClient implements TestClient {
     );
 
     return result;
+  }
+
+  public async requestSeeing<Method extends MethodName>(
+    method: Method,
+    params: Params<Method>,
+    sessionId: string,
+  ): Promise<Seeing<Method>> {
+    const id = crypto.randomUUID();
+
+    const seeing = await hear(
+      this.#listenFor(id),
+      (arrival): Heard<Seeing<Method>> => {
+        const view = this.view(sessionId);
+
+        return {
+          heard: "value",
+          value: {
+            result: resultOf(method, arrival),
+            state: view.ok ? view.value.state : "unknown",
+          },
+        };
+      },
+      () => {
+        this.#socket.send(writeRequest({ id, kind: "request", method, params }));
+      },
+    );
+
+    return seeing;
   }
 
   public async sendBinary(text: string): Promise<Response> {
@@ -313,4 +355,4 @@ const connectTestClient = async (url: string): Promise<TestClient> => {
 
 export { connectTestClient };
 
-export type { RequestResult, TestClient };
+export type { RequestResult, Seeing, TestClient };
