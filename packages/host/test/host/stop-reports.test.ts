@@ -1,17 +1,14 @@
 import { attachedClient, codeOf, viewWhen } from "./steps.ts";
 import { describe, expect, it } from "vitest";
+import { hello, showing } from "./views.ts";
 import { withHost, withTurn } from "./with-host.ts";
 import type { RunningHost } from "@dm-bench/host";
-import type { SessionView } from "@dm-bench/contract";
 import { StandIn } from "#test/stand-ins/stand-in-harness.ts";
 import { connectTestClient } from "#test/test-client/test-client.ts";
-import { hello } from "./views.ts";
 import { openRawClient } from "./raw-client.ts";
 
 /* The Host's stop, as its report and its failure report tell it: every connection that closed is
    counted, and a failure that arises once no Client can be shown it any more is reported. */
-
-const isRunning = (view: SessionView): boolean => view.state === "running";
 
 describe("the Host's stop, with several Clients", () => {
   it("counts every connection that closed when asked", async () => {
@@ -41,7 +38,7 @@ describe("the Host's stop, while its connections close", () => {
         const { client, sessionId } = await attachedClient(host.url);
 
         await client.request("sendPrompt", { prompt: hello, sessionId });
-        await viewWhen(client, sessionId, isRunning);
+        await viewWhen(client, sessionId, showing("running"));
 
         // A second connection, which says when the Host has begun to close its connections.
         const watcher = await openRawClient(host.url);

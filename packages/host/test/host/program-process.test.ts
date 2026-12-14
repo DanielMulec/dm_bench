@@ -1,4 +1,4 @@
-import { codeOf, startSession, valueOf, within } from "./steps.ts";
+import { codeOf, startSession, urlIn, valueOf, within } from "./steps.ts";
 import { describe, expect, it } from "vitest";
 import type { Result } from "@dm-bench/contract";
 import { connectTestClient } from "#test/test-client/test-client.ts";
@@ -14,8 +14,6 @@ import { z } from "zod";
    its standard input ends. Whatever happens, the test ends the process it started. */
 
 const main = fileURLToPath(new URL("../../src/main.ts", import.meta.url));
-
-const addressLine = z.object({ url: z.string() });
 
 const exited = z.tuple([z.number().nullable(), z.string().nullable()]);
 
@@ -50,7 +48,7 @@ const withProgram = async <Seen>(
 
   const acting = async (): Promise<Result<Seen, "late">> => {
     const [line] = firstLine.parse(await once(createInterface({ input: child.stdout }), "line"));
-    const seen = await act(addressLine.parse(JSON.parse(line)).url, endInput);
+    const seen = await act(urlIn(line), endInput);
 
     return { ok: true, value: seen };
   };

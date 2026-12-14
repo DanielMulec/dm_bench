@@ -1,13 +1,13 @@
-import type { Item, SessionView } from "@dm-bench/contract";
 import { askedFor, turnEnded } from "./scenes.ts";
 import { attachedClient, codeOf, valueOf, viewWhen } from "./steps.ts";
 import { describe, expect, it } from "vitest";
+import { hello, showing, statusesOf } from "./views.ts";
 import { withHost, withSession, withTurn } from "./with-host.ts";
+import type { Item } from "@dm-bench/contract";
 import type { RunningHost } from "@dm-bench/host";
 import { StandIn } from "#test/stand-ins/stand-in-harness.ts";
 import type { TestClient } from "#test/test-client/test-client.ts";
 import { connectTestClient } from "#test/test-client/test-client.ts";
-import { hello } from "./views.ts";
 
 /* The permission requests of a turn, each sentence of the acceptance criterion as a test: a
    request belongs to the Session and to the turn that runs when it arrives. */
@@ -16,12 +16,6 @@ const again = [{ text: "Again", type: "text" }] as const;
 
 // The index of the item after a turn's prompt.
 const afterPrompt = 1;
-
-const isWaiting = (view: SessionView): boolean => view.state === "waitingForAnswer";
-
-const isRunning = (view: SessionView): boolean => view.state === "running";
-
-const isReady = (view: SessionView): boolean => view.state === "ready";
 
 // The permission request item of a Session's first turn, after its prompt, in this status.
 const requestItem = (status: "allowed" | "denied" | "open" | "withdrawn"): Item => ({
@@ -36,7 +30,7 @@ const requestItem = (status: "allowed" | "denied" | "open" | "withdrawn"): Item 
 
 // Waits until the turn has ended, and starts the next one.
 const startTheNextTurn = async (client: TestClient, sessionId: string): Promise<void> => {
-  await viewWhen(client, sessionId, isReady);
+  await viewWhen(client, sessionId, showing("ready"));
   await client.request("sendPrompt", { prompt: again, sessionId });
 };
 
@@ -49,7 +43,7 @@ const askThenLeave = async (
 
   await client.request("sendPrompt", { prompt: hello, sessionId });
   ask(sessionId);
-  await viewWhen(client, sessionId, isWaiting);
+  await viewWhen(client, sessionId, showing("waitingForAnswer"));
   await client.close();
 
   return { sessionId };
@@ -75,7 +69,7 @@ describe("an unanswered permission request", () => {
         sessionId: first.sessionId,
       });
 
-      const view = await viewWhen(second, first.sessionId, isRunning);
+      const view = await viewWhen(second, first.sessionId, showing("running"));
 
       await second.close();
 
@@ -109,7 +103,7 @@ describe("a request that arrives when no turn runs", () => {
       // A second turn's prompt shows whether anything came between.
       await client.request("sendPrompt", { prompt: again, sessionId });
 
-      const view = await viewWhen(client, sessionId, isRunning);
+      const view = await viewWhen(client, sessionId, showing("running"));
 
       await client.close();
 
@@ -133,7 +127,7 @@ describe("a request that arrives after a stop has begun", () => {
     const { seen } = await withTurn(
       async ({ client, sessionId, standIn }) => {
         const stopped = await client.request("stopTurn", { sessionId });
-        const { items } = await viewWhen(client, sessionId, isReady);
+        const { items } = await viewWhen(client, sessionId, showing("ready"));
 
         await client.close();
 
@@ -155,7 +149,7 @@ describe("a request that arrives after a stop has begun", () => {
 });
 
 describe("an answer to a request of an old turn, given after the next turn began", () => {
-  it("changes nothing: requestNotOpen, nothing reaches the Harness, the request stays withdrawn", async () => {
+  it("changes nothing, also while the next turn has a request open: requestNotOpen, nothing reaches the Harness, the old request stays withdrawn and the new one open", async () => {
     expect.hasAssertions();
 
     const { seen } = await withTurn(async (session) => {
@@ -164,6 +158,7 @@ describe("an answer to a request of an old turn, given after the next turn began
       await askedFor(session, { file_path: "/tmp/a" });
       standIn.last(sessionId).endTurn();
       await startTheNextTurn(client, sessionId);
+      await askedFor(session, { file_path: "/tmp/b" });
 
       const late = await client.request("answerPermission", {
         answer: { decision: "allow" },
@@ -171,7 +166,9 @@ describe("an answer to a request of an old turn, given after the next turn began
         sessionId,
       });
 
-      const view = await viewWhen(client, sessionId, isRunning);
+      await client.settle();
+
+      const view = valueOf(client.view(sessionId));
 
       await client.close();
 
@@ -180,6 +177,7 @@ describe("an answer to a request of an old turn, given after the next turn began
         late: codeOf(late),
         old: view.items.at(afterPrompt),
         state: view.state,
+        statuses: statusesOf(view),
       };
     });
 
@@ -187,7 +185,8 @@ describe("an answer to a request of an old turn, given after the next turn began
       answers: [],
       late: "requestNotOpen",
       old: requestItem("withdrawn"),
-      state: "running",
+      state: "waitingForAnswer",
+      statuses: ["withdrawn", "open"],
     });
   });
 });

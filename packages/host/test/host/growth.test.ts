@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InASession } from "./with-host.ts";
-import { allocatedBytesWhile } from "#test/allocated-bytes.ts";
+import { allocatedBytes } from "#test/allocated-bytes.ts";
 import { connectTestClient } from "#test/test-client/test-client.ts";
 import { textLengthOf } from "./views.ts";
 import { valueOf } from "./steps.ts";
@@ -49,7 +49,7 @@ const attachTo = async (count: number): Promise<number> => {
 
     const late = await connectTestClient(session.host.url);
 
-    const bytes = await allocatedBytesWhile(async () => {
+    const bytes = await allocatedBytes(async () => {
       valueOf(await late.attach(session.sessionId));
     });
 
@@ -68,7 +68,7 @@ const piecesInto = async (count: number): Promise<number> => {
 
     const process = session.standIn.last(session.sessionId);
 
-    const bytes = await allocatedBytesWhile(async () => {
+    const bytes = await allocatedBytes(async () => {
       for (const text of Array.from({ length: pieces }, () => piece)) {
         process.piece(text);
       }

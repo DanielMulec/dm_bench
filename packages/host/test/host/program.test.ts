@@ -1,18 +1,16 @@
-import { codeOf, startSession, valueOf, viewWhen, within } from "./steps.ts";
+import { codeOf, startSession, urlIn, valueOf, within } from "./steps.ts";
 import { describe, expect, it } from "vitest";
-import { hello, showing } from "./views.ts";
 import type { Behaviour } from "#test/stand-ins/stand-in-process.ts";
 import { StandIn } from "#test/stand-ins/stand-in-harness.ts";
 import { connectTestClient } from "#test/test-client/test-client.ts";
+import { hello } from "./views.ts";
 import { runProgram } from "@dm-bench/host";
+import { strayPiece } from "./scenes.ts";
 import { testLimits } from "./with-host.ts";
-import { z } from "zod";
 
 /* The Host as a program, run in the test's own process: it writes one JSON line with its address,
    writes what it reports as JSON lines to its error output, stops when it is told to, and ends
    with exit code 1 when a process was not confirmed ended. */
-
-const addressLine = z.object({ url: z.string() });
 
 // What the program wrote, and the code it ended with.
 interface Ran<Seen> {
@@ -55,7 +53,7 @@ const runWith = async <Seen>(
     },
     writeOutput: (line) => {
       output.push(line);
-      address.resolve(addressLine.parse(JSON.parse(line)).url);
+      address.resolve(urlIn(line));
     },
   });
 
@@ -102,10 +100,7 @@ describe("the Host as a program", () => {
       const sessionId = await startSession(client);
 
       valueOf(await client.attach(sessionId));
-      await client.request("sendPrompt", { prompt: hello, sessionId });
-      standIn.last(sessionId).endTurn();
-      await viewWhen(client, sessionId, showing("ready"));
-      standIn.last(sessionId).piece("stray");
+      await strayPiece({ client, sessionId, standIn });
       await client.close();
 
       return sessionId;

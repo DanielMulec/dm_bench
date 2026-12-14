@@ -1,10 +1,10 @@
 import type { Item, SessionView } from "@dm-bench/contract";
 import { attachedClient, codeOf, viewWhen } from "./steps.ts";
 import { describe, expect, it } from "vitest";
+import { hello, showing } from "./views.ts";
 import { withHost, withSession, withTurn } from "./with-host.ts";
 import type { RunningHost } from "@dm-bench/host";
 import { StandIn } from "#test/stand-ins/stand-in-harness.ts";
-import { hello } from "./views.ts";
 import { isDeepStrictEqual } from "node:util";
 import { turnEnded } from "./scenes.ts";
 
@@ -21,10 +21,6 @@ const last = -1;
 const twoItems = 2;
 
 const threeItems = 3;
-
-const isRunning = (view: SessionView): boolean => view.state === "running";
-
-const isReady = (view: SessionView): boolean => view.state === "ready";
 
 // Ready again, with this many items.
 const readyWith =
@@ -46,7 +42,7 @@ describe("a prompt", () => {
 
     const { seen } = await withSession(async ({ client, sessionId, standIn }) => {
       const sent = await client.request("sendPrompt", { prompt: hello, sessionId });
-      const view = await viewWhen(client, sessionId, isRunning);
+      const view = await viewWhen(client, sessionId, showing("running"));
       const process = standIn.last(sessionId);
 
       await client.close();
@@ -121,7 +117,7 @@ describe("the pieces of an answer", () => {
 
       standIn.last(sessionId).endTurn();
 
-      const ended = await viewWhen(client, sessionId, isReady);
+      const ended = await viewWhen(client, sessionId, showing("ready"));
 
       await client.close();
 

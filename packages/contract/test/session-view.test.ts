@@ -46,6 +46,9 @@ const refused = { failure: { code: "invalidMessage" }, ok: false };
 
 const ready: Event["event"] = { state: "ready", type: "stateChanged" };
 
+// A piece of the answer's text, streamed after the snapshot.
+const streamed: Event["event"] = { itemId: "item-2", text: "lo", type: "textAppended" };
+
 describe("following a Session", () => {
   it("show the items of a snapshot in the order of their position, whatever order they came in", () => {
     expect.hasAssertions();
@@ -61,10 +64,7 @@ describe("following a Session", () => {
   it("append streamed text to the text it streams into", () => {
     expect.hasAssertions();
 
-    const events = eventsOf([
-      { itemId: "item-2", text: "lo", type: "textAppended" },
-      { itemId: "item-2", text: ".", type: "textAppended" },
-    ]);
+    const events = eventsOf([streamed, { itemId: "item-2", text: ".", type: "textAppended" }]);
 
     const view = viewAfter(lastPart([{ item: prompt }, { item: answer }]), events);
 
@@ -74,12 +74,12 @@ describe("following a Session", () => {
     });
   });
 
-  it("change the state, and replace an item under its id", () => {
+  it("change the state, and replace an item under its id, also one that streamed text", () => {
     expect.hasAssertions();
 
     const answered: Item = { ...answer, complete: true, text: "Hello." };
 
-    const events = eventsOf([{ slice: { item: answered }, type: "itemPut" }, ready]);
+    const events = eventsOf([streamed, { slice: { item: answered }, type: "itemPut" }, ready]);
 
     const view = viewAfter(lastPart([{ item: prompt }, { item: answer }]), events);
 

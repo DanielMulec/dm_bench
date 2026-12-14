@@ -1,18 +1,14 @@
 import { attachedClient, codeOf, valueOf, viewWhen } from "./steps.ts";
 import { describe, expect, it } from "vitest";
-import { hello, typesOf } from "./views.ts";
+import { hello, showing, typesOf } from "./views.ts";
 import type { Harness } from "@dm-bench/host";
-import type { SessionView } from "@dm-bench/contract";
 import { StandIn } from "#test/stand-ins/stand-in-harness.ts";
 import { startHost } from "@dm-bench/host";
+import { strayPiece } from "./scenes.ts";
 import { testLimits } from "./with-host.ts";
 
 /* A Host started without a failure report, or with one that throws: what it would report is
    dropped, and it goes on serving as before. */
-
-const isReady = (view: SessionView): boolean => view.state === "ready";
-
-const isRunning = (view: SessionView): boolean => view.state === "running";
 
 // A Host's failure report, or none.
 interface ReportOptions {
@@ -59,13 +55,10 @@ describe("a Host whose failures reach no report", () => {
       const seen = await withUnreportedHost(options, standIn, async (url) => {
         const { client, sessionId } = await attachedClient(url);
 
-        await client.request("sendPrompt", { prompt: hello, sessionId });
-        standIn.last(sessionId).endTurn();
-        await viewWhen(client, sessionId, isReady);
-        standIn.last(sessionId).piece("stray");
+        await strayPiece({ client, sessionId, standIn });
 
         const again = codeOf(await client.request("sendPrompt", { prompt: hello, sessionId }));
-        const view = await viewWhen(client, sessionId, isRunning);
+        const view = await viewWhen(client, sessionId, showing("running"));
 
         await client.close();
 

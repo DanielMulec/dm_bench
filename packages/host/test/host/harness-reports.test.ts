@@ -1,6 +1,6 @@
 import { codeOf, valueOf, viewWhen } from "./steps.ts";
 import { describe, expect, it } from "vitest";
-import { failuresOf, hello, statusesOf } from "./views.ts";
+import { failuresOf, hello, statusesOf, withAFailure } from "./views.ts";
 import { withSession, withTurn } from "./with-host.ts";
 import type { HowItFails } from "#test/stand-ins/failures.ts";
 import type { RequestResult } from "#test/test-client/test-client.ts";
@@ -12,10 +12,6 @@ import { turnEnded } from "./scenes.ts";
    that comes when no turn runs and whose deny the Harness does not take, a withdrawal of one of
    several open requests; and a Harness that throws what is not an Error, described by its JSON
    text when it has one, cut to the length of a failure's words. */
-
-const oneFailure = 1;
-
-const withAFailure = (view: SessionView): boolean => failuresOf(view).length === oneFailure;
 
 const freedWithAFailure = (view: SessionView): boolean =>
   withAFailure(view) && view.state === "ready";

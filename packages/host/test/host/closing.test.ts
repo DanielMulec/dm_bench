@@ -1,6 +1,6 @@
 import { codeOf, viewWhen } from "./steps.ts";
 import { describe, expect, it } from "vitest";
-import { failuresOf, hello, showing } from "./views.ts";
+import { failuresOf, hello, showing, withAFailure } from "./views.ts";
 import { withSession, withTurn } from "./with-host.ts";
 import type { SessionView } from "@dm-bench/contract";
 import type { StandIn } from "#test/stand-ins/stand-in-harness.ts";
@@ -13,10 +13,6 @@ import { turnEnded } from "./scenes.ts";
 
 const textsOf = (view: SessionView): readonly SessionView["items"][number][] =>
   view.items.filter((item) => item.type === "text");
-
-const oneFailure = 1;
-
-const withAFailure = (view: SessionView): boolean => failuresOf(view).length === oneFailure;
 
 const notConfirmed =
   "The Harness did not confirm the stop within 0.3 s. It may still be working; a second stop asks the Harness to close its process.";

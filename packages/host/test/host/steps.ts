@@ -2,6 +2,7 @@ import type { Result, SessionView } from "@dm-bench/contract";
 import type { TestClient } from "#test/test-client/test-client.ts";
 import { connectTestClient } from "#test/test-client/test-client.ts";
 import { setTimeout as sleep } from "node:timers/promises";
+import { z } from "zod";
 
 /* Steps that many tests of the Host take before they come to what they test. A step that fails
    ends the test with the failure's words, so that the test itself has no branch. */
@@ -14,6 +15,11 @@ const valueOf = <Value>(result: Result<Value, string>): Value => {
 
   return result.value;
 };
+
+const addressLine = z.object({ url: z.string() });
+
+// The address a Client connects to, from the one JSON line the Host's program writes first.
+const urlIn = (line: string): string => addressLine.parse(JSON.parse(line)).url;
 
 // The code of a result's failure, or "ok" when it worked.
 const codeOf = (result: Result<unknown, string>): string =>
@@ -81,6 +87,6 @@ const viewWhen = async (
   return view;
 };
 
-export { attachedClient, codeOf, startSession, valueOf, viewWhen, within };
+export { attachedClient, codeOf, startSession, urlIn, valueOf, viewWhen, within };
 
 export type { Attached };

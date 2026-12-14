@@ -18,6 +18,11 @@ const failuresOf = (view: SessionView): readonly string[] =>
 const statusesOf = (view: SessionView): readonly string[] =>
   view.items.flatMap((item) => (item.type === "permissionRequest" ? [item.status] : []));
 
+const oneFailure = 1;
+
+// Whether a view shows exactly one failure item.
+const withAFailure = (view: SessionView): boolean => failuresOf(view).length === oneFailure;
+
 const typesOf = (view: SessionView): readonly string[] => view.items.map(({ type }) => type);
 
 const none = 0;
@@ -26,4 +31,4 @@ const none = 0;
 const textLengthOf = (view: SessionView): number =>
   view.items.reduce((sum, item) => sum + (item.type === "text" ? item.text.length : none), none);
 
-export { failuresOf, hello, showing, statusesOf, textLengthOf, typesOf };
+export { failuresOf, hello, showing, statusesOf, textLengthOf, typesOf, withAFailure };

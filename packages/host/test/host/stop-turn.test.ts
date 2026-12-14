@@ -2,7 +2,7 @@ import type { RequestResult, TestClient } from "#test/test-client/test-client.ts
 import { attachedClient, codeOf, startSession, valueOf, viewWhen, within } from "./steps.ts";
 import { describe, expect, it } from "vitest";
 import { failuresOf, hello, showing } from "./views.ts";
-import { notConfirmed, stopping } from "./scenes.ts";
+import { notConfirmed, stopping, turnEnded } from "./scenes.ts";
 import { withHost, withSession, withTurn } from "./with-host.ts";
 import type { RunningHost } from "@dm-bench/host";
 import type { SessionView } from "@dm-bench/contract";
@@ -128,12 +128,12 @@ describe("a Session whose stop is not confirmed", () => {
     expect.hasAssertions();
 
     const { seen } = await withTurn(
-      async ({ client, sessionId, standIn }) => {
-        await client.request("stopTurn", { sessionId });
-        await viewWhen(client, sessionId, showing("stopNotConfirmed"));
-        standIn.last(sessionId).endTurn();
+      async (session) => {
+        const { client, sessionId } = session;
 
-        const view = await viewWhen(client, sessionId, showing("ready"));
+        await notConfirmed(session);
+
+        const view = await turnEnded(session);
         const next = await client.request("sendPrompt", { prompt: hello, sessionId });
 
         await client.close();
