@@ -72,7 +72,7 @@ const hostCells = {
   finishStop: {
     events: ["workSettled", "workLimitPassed"],
     next: ["stopped"],
-    says: "stop() resolves with its report: how long it took; which Sessions' processes ended and which were not confirmed ended, with the reason; how many connections closed and how many were cut off; and which background work had not settled when the work limit passed.",
+    says: "stop() resolves with its report, made from what the Sessions are at this moment, so that a process whose end came while the connections closed or the work finished counts as ended: how long the stop took; which Sessions' processes ended and which were not confirmed ended, with the reason; how many connections closed and how many were cut off; and which background work had not settled when the work limit passed.",
   },
   finishWork: {
     events: ["connectionsClosed", "connectionLimitPassed"],

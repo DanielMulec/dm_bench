@@ -17,10 +17,15 @@ const sessionCells = {
     next: ["stays"],
     says: "Appends the piece to the text of the turn, which the turn's first piece opens as a new item, and sends it at once, cut into parts within the message limit if it is long.",
   },
+  appendTextIfTurnRuns: {
+    events: ["textPiece"],
+    next: ["stays"],
+    says: "If the turn that ran when the stop began has not ended, appends the piece to its text and sends it at once, cut into parts within the message limit if it is long. Otherwise there is no text to append to: the piece is dropped and goes to the Host's failure report.",
+  },
   closeLimitPassed: {
     events: ["limitPassed"],
     next: ["closeNotConfirmed", "stays"],
-    says: "The process was not confirmed ended within the process limit. A failure item says that the Harness's process may still be running; waiting stopTurns get stopNotConfirmed. The Host does not kill it. For the Host's stop, this Session counts as not confirmed, and the stop's report names it. A late end of the process frees the Session. The limit of an earlier stop is ignored.",
+    says: "The process was not confirmed ended within the process limit. A failure item says that the Harness's process may still be running; waiting stopTurns get stopNotConfirmed. The Host does not kill it. For the Host's stop, this Session counts as not confirmed, and the stop's report names it; when it was the last Session the Host waited for, it tells the Host so (sessionsSettled). A late end of the process frees the Session. The limit of an earlier stop is ignored.",
   },
   closeTheProcess: {
     events: ["stopTurn", "hostStops"],
@@ -30,7 +35,7 @@ const sessionCells = {
   confirmClose: {
     events: ["processEnded"],
     next: ["noProcess"],
-    says: "The process is confirmed ended. Completes the turn's text item, puts a failure item only if the process ended with an error, and answers waiting stopTurns with ok. For the Host's stop, this Session counts as ended. After a close that was not confirmed, this late end frees the Session.",
+    says: "The process is confirmed ended. Completes the turn's text item, puts a failure item only if the process ended with an error, and answers waiting stopTurns with ok. For the Host's stop, this Session counts as ended; when it was the last Session the Host waited for, it tells the Host so (sessionsSettled). After a close that was not confirmed, this late end frees the Session.",
   },
   confirmInterrupt: {
     events: ["turnEnded"],
@@ -40,7 +45,7 @@ const sessionCells = {
   dropPiece: {
     events: ["textPiece"],
     next: ["stays"],
-    says: "No turn runs, so there is no text to append to: the piece is dropped.",
+    says: "No turn runs, so there is no text to append to: the piece is dropped. It can only come from a Harness that is out of order, so it also goes to the Host's failure report.",
   },
   endTurn: {
     events: ["turnEnded"],
