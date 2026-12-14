@@ -3,6 +3,7 @@ name: code-reviewer
 description: One reviewer of a code review. Reads a diff against the coding standards or against the spec and reports findings with evidence. Use for both reviewers of the `code-review` skill.
 model: openai/gpt-6.2-sol
 thinking: medium
+acceptanceRole: read-only
 tools: read, grep, find, ls, bash, contact_supervisor
 permission:
   "*": allow
