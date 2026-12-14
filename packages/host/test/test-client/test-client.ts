@@ -87,6 +87,10 @@ const responseTo =
 interface TestClient {
   readonly attach: (sessionId: string) => Promise<AttachResult>;
   readonly close: () => Promise<void>;
+  // Waits until the connection has closed, whichever side closed it.
+  readonly closed: () => Promise<"closed">;
+  // Closes at once, without waiting for the answers still to come; they end as connectionClosed.
+  readonly leave: () => Promise<void>;
   readonly request: <Method extends MethodName>(
     method: Method,
     params: Params<Method>,
@@ -158,6 +162,18 @@ class WebSocketTestClient implements TestClient {
       await this.#listening;
     }
 
+    this.#inbox.failOnUntakenRefusals();
+  }
+
+  public async closed(): Promise<"closed"> {
+    await this.#listening;
+
+    return "closed";
+  }
+
+  public async leave(): Promise<void> {
+    this.#socket.close();
+    await this.#listening;
     this.#inbox.failOnUntakenRefusals();
   }
 

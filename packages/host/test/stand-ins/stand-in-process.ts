@@ -37,6 +37,17 @@ interface Injected {
   readonly message: string;
 }
 
+/* An ask the process made, and whether it was late: its process ran no turn, or the Host had
+   begun to stop that turn. The Host must refuse a late ask at once and never show it. */
+interface Ask {
+  readonly askId: string;
+  readonly input: JsonValue;
+  readonly late: boolean;
+}
+
+// Where the turn of the process is, as the process sees it.
+type Turn = "none" | "running" | "stopping";
+
 type Next =
   | { readonly error: string; readonly kind: "end" }
   | { readonly happening: Happening; readonly kind: "happening" };
@@ -113,6 +124,12 @@ class StandInProcess implements HarnessProcess {
 
   #asked = none;
 
+  readonly #asks: Ask[] = [];
+
+  #ending = false;
+
+  #turn: Turn = "none";
+
   public constructor(place: SessionPlace, owner: Owner) {
     this.place = place;
     this.#owner = owner;
@@ -131,6 +148,10 @@ class StandInProcess implements HarnessProcess {
     return [...this.#answers];
   }
 
+  public get asks(): readonly Ask[] {
+    return [...this.#asks];
+  }
+
   public get closes(): number {
     return this.#closes;
   }
@@ -138,6 +159,11 @@ class StandInProcess implements HarnessProcess {
   // Whether the output has ended, which tells the Host that the process is gone.
   public get ended(): boolean {
     return this.#ended;
+  }
+
+  // Whether the output has been ended, by the test or by a close, read by the Host or not yet.
+  public get ending(): boolean {
+    return this.#ending;
   }
 
   public get interrupts(): number {
@@ -166,13 +192,14 @@ class StandInProcess implements HarnessProcess {
 
     const askId = `ask-${this.#asked}`;
 
+    this.#asks.push({ askId, input, late: this.#turn !== "running" });
     this.#push({ happening: { askId, input, toolName, type: "asked" }, kind: "happening" });
 
     return askId;
   }
 
   public close(): Done {
-    const injected = this.#owner.failure("close");
+    const injected = this.#stopCalled("close");
 
     if (injected !== "works") {
       return failedWith(injected);
@@ -186,11 +213,14 @@ class StandInProcess implements HarnessProcess {
 
   // Ends the process's output, as when the process has ended; with an error, the output fails.
   public end(error = noError): void {
+    this.#ending = true;
+    this.#turn = "none";
     this.#push({ error, kind: "end" });
   }
 
   // Ends the turn; with a failure, the turn ended with that failure.
   public endTurn(failure = noError): void {
+    this.#turn = "none";
     this.#push({
       happening: failure === noError ? { type: "turnEnded" } : { failure, type: "turnEnded" },
       kind: "happening",
@@ -198,7 +228,7 @@ class StandInProcess implements HarnessProcess {
   }
 
   public async interrupt(): Promise<Done> {
-    const injected = this.#owner.failure("interrupt");
+    const injected = this.#stopCalled("interrupt");
 
     if (injected === "works") {
       this.#interrupts += 1;
@@ -237,6 +267,7 @@ class StandInProcess implements HarnessProcess {
     }
 
     this.#prompts.push(prompt);
+    this.#turn = "running";
 
     return { ok: true };
   }
@@ -293,6 +324,15 @@ class StandInProcess implements HarnessProcess {
     } else {
       this.#queue.push(next);
     }
+  }
+
+  // The Host calls to stop the turn or the process: an ask in the turn from now on is late.
+  #stopCalled(call: "close" | "interrupt"): Injected | "works" {
+    if (this.#turn === "running") {
+      this.#turn = "stopping";
+    }
+
+    return this.#owner.failure(call);
   }
 
   #react(reaction: OnClose | OnInterrupt): void {
