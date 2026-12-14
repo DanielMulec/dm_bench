@@ -14,6 +14,10 @@ import { takeHostEvent } from "./dispatch.ts";
    lifecycle table. It takes every event through its table, one step at a time through the line;
    the acts of the table change it through the hands below. */
 
+const noHeartbeat = (): void => {
+  // Before the server listens there is no heartbeat to end.
+};
+
 class Host implements HostHands {
   // The port the Host listens on, or the reason it could not listen.
   public readonly listening: Server["listening"];
@@ -25,8 +29,6 @@ class Host implements HostHands {
 
   readonly #connections = new Set<Link>();
 
-  readonly #heartbeat: () => void;
-
   readonly #parts: HostParts;
 
   readonly #registry: Registry;
@@ -34,6 +36,9 @@ class Host implements HostHands {
   readonly #server: HostServer;
 
   readonly #stopping: Stopping;
+
+  // Ends the heartbeat; nothing to end until the heartbeat has started.
+  #heartbeat: () => void = noHeartbeat;
 
   #phase: HostPhase = "serving";
 
@@ -62,9 +67,6 @@ class Host implements HostHands {
     });
     this.#stopping = new Stopping({ host: parts, raise, server: this.#server });
     this.listening = this.#server.listening;
-    this.#heartbeat = parts.background.repeat(parts.limits.heartbeat, (late): void => {
-      raise({ event: "heartbeatTick", payload: { late } });
-    });
   }
 
   // The report the Host's stop ends with.
@@ -140,6 +142,14 @@ class Host implements HostHands {
 
   public report(message: string): void {
     this.#parts.report(message);
+  }
+
+  /* Starts the heartbeat, once the server listens: a timer keeps the process alive, so a Host
+     that could not listen starts none, and a program whose Host could not listen ends by itself. */
+  public startHeartbeat(): void {
+    this.#heartbeat = this.#parts.background.repeat(this.#parts.limits.heartbeat, (late): void => {
+      this.raise({ event: "heartbeatTick", payload: { late } });
+    });
   }
 
   public session(sessionId: string): ReturnType<HostHands["session"]> {

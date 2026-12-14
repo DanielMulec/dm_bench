@@ -58,6 +58,8 @@ const startHost = async (options: HostOptions): Promise<Result<RunningHost, "can
     return listening;
   }
 
+  host.startHeartbeat();
+
   const port = listening.value;
 
   const stop = async (): Promise<StopReport> => {
