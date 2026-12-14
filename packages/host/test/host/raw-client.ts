@@ -113,6 +113,29 @@ class RawClient {
     this.#socket.send(text);
   }
 
+  /* Sends the frames, waits until the last has been written to the socket, and then cuts the
+     connection at once, without a close of the WebSocket; gives how it closed. */
+  public async sendAndCut(texts: readonly string[]): Promise<Closed> {
+    const written = texts.map(async (text) => {
+      const sent = Promise.withResolvers<"written">();
+
+      this.#socket.send(text, () => {
+        sent.resolve("written");
+      });
+
+      const done = await sent.promise;
+
+      return done;
+    });
+
+    await Promise.all(written);
+    this.#socket.terminate();
+
+    const closed = await this.#closed.promise;
+
+    return closed;
+  }
+
   #arrived(text: string): void {
     const waiter = this.#waiting.shift();
 

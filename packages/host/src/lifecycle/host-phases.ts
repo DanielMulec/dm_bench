@@ -44,7 +44,10 @@ const hostEvents = [
     event: "socketError",
     label: "A connection breaks: a frame above the size limit, broken framing, or a reset",
   },
-  { event: "connectionClosed", label: "A connection closes" },
+  {
+    event: "connectionClosed",
+    label: "A connection closes; it comes after every frame the connection sent before its close",
+  },
   { event: "heartbeatTick", label: "The heartbeat's interval passes" },
   { event: "pong", label: "A connection answers a ping" },
   { event: "forSession", label: "An event for one Session: from its Harness, or its limit" },

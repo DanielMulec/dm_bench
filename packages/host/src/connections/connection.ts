@@ -8,8 +8,9 @@ import { z } from "zod";
 /* One Client's WebSocket. It reads each frame with the Host's reader from the contract, keeps the
    ids of the requests it still has to answer and the Sessions it is attached to, sends what the
    Host sends, and counts the pings its Client has not answered. What a frame means is the
-   business of the Host's table. Its frames are read as a stream in the background, which ends
-   when the WebSocket closes. */
+   business of the Host's table. Its frames are read as a stream in the background, and its close
+   is the end of that stream: the stream ends only after every frame that came before the close
+   has been handed over, so no frame of a connection reaches the Host after its close. */
 
 type Frame =
   | { readonly kind: "message"; readonly message: ClientMessage }
@@ -29,10 +30,31 @@ const goingAway = 1001;
 const noneUnanswered = 0;
 
 // The WebSocket library gives every message as one Buffer, and says whether it was binary.
-const messageSchema = z.tuple([z.instanceof(Buffer), z.boolean()]);
+const socketMessageSchema = z.tuple([z.instanceof(Buffer), z.boolean()]);
+
+// The connection hands both on as the data of one event of its own (framesUntilClose).
+const messageSchema = z.tuple([z.object({ data: socketMessageSchema })]);
 
 const notText: Refusal = {
   failure: { code: "invalidMessage", message: "A frame must be text; this one was binary." },
+};
+
+/* The socket's frames, in order, as a stream that ends when the socket closes, after every frame
+   that came before. A stream of the socket's own events would also end at the socket's error,
+   which the WebSocket library reports before its close, sometimes long before; so the frames and
+   the close are first put into one EventTarget of their own, in the order they came, and it
+   reports no error. */
+const framesUntilClose = (socket: Readonly<WebSocket>): AsyncIterable<unknown> => {
+  const arrivals = new EventTarget();
+
+  socket.on("message", (...frame: readonly unknown[]) => {
+    arrivals.dispatchEvent(new MessageEvent("frame", { data: frame }));
+  });
+  socket.on("close", () => {
+    arrivals.dispatchEvent(new Event("closed"));
+  });
+
+  return on(arrivals, "frame", { close: ["closed"] });
 };
 
 class Connection {
@@ -58,12 +80,13 @@ class Connection {
     socket.on("error", () => {
       events.broke(this);
     });
-    socket.on("close", () => {
-      events.closed(this);
-    });
     background.hear({
       each: (heard) => {
-        const [data, isBinary] = heard();
+        const [
+          {
+            data: [data, isBinary],
+          },
+        ] = heard();
 
         events.frame(
           this,
@@ -71,9 +94,9 @@ class Connection {
         );
       },
       ended: () => {
-        // A stream that ends by an error has already been reported by the socket's error.
+        events.closed(this);
       },
-      items: () => on(socket, "message", { close: ["close"] }),
+      items: () => framesUntilClose(socket),
       name: "the frames of a connection",
       promised: messageSchema,
     });
