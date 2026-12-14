@@ -1,0 +1,69 @@
+import type { JsonValue, SessionView } from "@dm-bench/contract";
+import { differentViews, shownLateAsks, unreported } from "./checks.ts";
+import type { Named } from "./slots.ts";
+import type { Seen } from "./checks.ts";
+import type { Stage } from "./stage.ts";
+import { failuresOf } from "#test/host/views.ts";
+
+/* What both properties ask at the end of a run, of the Clients the run still holds: no failure
+   went unreported, no late ask was shown, and every Client holds the observer's view of each
+   Session it attached to. */
+
+// A Client's view of one Session.
+interface SeenOf extends Seen {
+  readonly sessionId: string;
+}
+
+const viewsOf = (clients: readonly Named[]): readonly SeenOf[] =>
+  clients.flatMap(({ client, name, sessions }) =>
+    [...sessions].flatMap((sessionId) => {
+      const view = client.view(sessionId);
+
+      return view.ok ? [{ name, sessionId, view: view.value }] : [];
+    }),
+  );
+
+const lateInputs = (stage: Readonly<Stage>): readonly JsonValue[] =>
+  stage.parts.standIn.processes.flatMap(({ asks }) =>
+    asks.flatMap(({ input, late }) => (late ? [input] : [])),
+  );
+
+// Each Session's view as the observer holds it, against the view of every other Client.
+const viewsApart = (seen: readonly SeenOf[]): readonly string[] => {
+  const observed = seen.filter(({ name }) => name === "the observer");
+
+  return observed.flatMap(({ sessionId, view }) =>
+    differentViews(
+      view,
+      seen.filter((other) => other.sessionId === sessionId && other.name !== "the observer"),
+    ).map((name) => `${name} does not hold the observer's view of Session ${sessionId}.`),
+  );
+};
+
+/* The findings common to both properties. `reports` holds what the Host reported beyond its
+   failure report and the Clients, such as the reasons in a stop's report. */
+const findings = (
+  stage: Readonly<Stage>,
+  clients: readonly Named[],
+  reports: readonly string[],
+): readonly string[] => {
+  const seen = viewsOf(clients);
+  const views: readonly SessionView[] = seen.map(({ view }) => view);
+
+  const places = [
+    ...stage.failures,
+    ...views.flatMap((view) => failuresOf(view)),
+    ...stage.parts.reported,
+    ...reports,
+  ];
+
+  return [
+    ...unreported(stage.expected, places).map((message) => `Never reported: ${message}`),
+    ...shownLateAsks(lateInputs(stage), views).map(
+      (input) => `A late ask was shown: ${JSON.stringify(input)}`,
+    ),
+    ...viewsApart(seen),
+  ];
+};
+
+export { findings };

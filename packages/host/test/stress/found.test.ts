@@ -1,0 +1,125 @@
+import type { Plan, Step, StoppingPlan } from "./plan.ts";
+import { describe, expect, it } from "vitest";
+import { runWithStop, runWithoutStop } from "./run.ts";
+
+/* Each failure the stress test found, kept as a test of its own with the sequence fixed
+   (CODING_STANDARDS.md, "A found failure stays"). Each sequence is the one fast-check shrank it
+   to, with its seed, written in the form plans have now; a Client settles after each step where
+   the failure shows that way, and a comment says so where it needs the timing. */
+
+// How the stand-in's processes answered when these were found: the stand-in's default.
+const obliging = { onClose: "end", onInterrupt: "endTurn" } as const;
+
+// The Client settles: it waits until the Host answered all it sent.
+const settled: Step = { action: { act: "settle", client: 0 }, pause: "none" };
+
+const plan = (steps: readonly Step[]): Plan => ({
+  behaviour: obliging,
+  clients: 1,
+  sessions: 1,
+  steps,
+});
+
+const stopping = (beforeTheStop: readonly Step[], afterTheStop: readonly Step[]): StoppingPlan => ({
+  afterTheStop,
+  beforeTheStop,
+  behaviour: obliging,
+  clients: 1,
+  sessions: 1,
+});
+
+describe("failures of the Host the stress test found", () => {
+  /* Seed 1535950667 (property 1). A Harness that throws an object with words when the Host opens
+     a process: the Host said only "Something that is not an Error was thrown.", so the failure's
+     words were never reported. Fixed in described.ts (d427ec1). */
+  it("reports the words of an object a Harness throws on opening a process", async () => {
+    expect.hasAssertions();
+
+    const problems = await runWithoutStop(
+      plan([
+        {
+          action: { act: "failNext", call: "open", harness: true, how: "throwOther" },
+          pause: "none",
+        },
+        { action: { act: "prompt", client: 0, session: 0 }, pause: "none" },
+        settled,
+        { action: { act: "piece", harness: true, session: 0 }, pause: "1 ms" },
+      ]),
+    );
+
+    expect(problems).toStrictEqual([]);
+  });
+
+  /* Seed -699551045 (property 2). The same, for an interrupt that throws such an object: the
+     stop's answer and its failure item lacked the words. */
+  it("reports the words of an object a Harness throws on an interrupt", async () => {
+    expect.hasAssertions();
+
+    const problems = await runWithStop(
+      stopping(
+        [
+          {
+            action: { act: "failNext", call: "interrupt", harness: true, how: "throwOther" },
+            pause: "none",
+          },
+          { action: { act: "prompt", client: 0, session: 0 }, pause: "none" },
+          settled,
+          { action: { act: "stopTurn", client: 0, session: 0 }, pause: "1 ms" },
+          settled,
+        ],
+        [],
+      ),
+    );
+
+    expect(problems).toStrictEqual([]);
+  });
+});
+
+describe("failures of the stress test itself that it found", () => {
+  /* Seed 1424136177 (property 2). A Client begins to connect and stop() comes at once: the Host
+     stops listening before it takes the connection, and refuses it. The runner called that a
+     refusal while the Host served; it is one only when stop() had not been called when the
+     refusal came. This one needs the timing: the connect and the stop with no pause between. */
+  it("takes a connection begun just before the stop and refused as no failure", async () => {
+    expect.hasAssertions();
+
+    const problems = await runWithStop(
+      stopping([{ action: { act: "connect", client: 0 }, pause: "none" }], []),
+    );
+
+    expect(problems).toStrictEqual([]);
+  });
+
+  /* Property 2. A frame that is not a message, sent while the Host stops: the connection closed
+     before the Host answered, and the test Client failed the call. A closed connection is an
+     outcome the Host may give; the runner now takes it as one. */
+  it("takes a connection that closes before the answer to an invalid frame as no failure", async () => {
+    expect.hasAssertions();
+
+    const problems = await runWithStop(
+      stopping([], [{ action: { act: "invalidFrame", client: 0 }, pause: "none" }]),
+    );
+
+    expect(problems).toStrictEqual([]);
+  });
+
+  /* Property 2. An upgrade begun and finished by hand before the stop: the WebSocket it became
+     read nothing after the switch, so it never saw the Host close it and looked open after the
+     stop. The upgrade begun by hand now reads and drops what comes, so that it sees the close. */
+  it("sees the Host close a WebSocket opened by hand", async () => {
+    expect.hasAssertions();
+
+    const problems = await runWithStop(
+      stopping(
+        [
+          { action: { act: "beginUpgrade", upgrade: true }, pause: "none" },
+          { action: { act: "finishUpgrade", upgrade: true }, pause: "1 turn" },
+          { action: { act: "prompt", client: 0, session: 0 }, pause: "3 ms" },
+        ],
+        [],
+      ),
+    );
+
+    expect(problems).toStrictEqual([]);
+  });
+});

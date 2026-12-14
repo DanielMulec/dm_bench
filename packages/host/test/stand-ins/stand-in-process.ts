@@ -393,4 +393,4 @@ class StandInProcess implements HarnessProcess {
 
 export { StandInProcess, failedWith };
 
-export type { Behaviour, Call, HowItFails, Injected, Owner };
+export type { Behaviour, Call, HowItFails, Injected, OnClose, OnInterrupt, Owner };

@@ -17,13 +17,6 @@ type Answer =
   | { readonly answer: "closed" }
   | { readonly answer: "upgraded" };
 
-// An upgrade request whose first line is sent, and whose headers follow when the test says.
-interface SlowKnock {
-  readonly finish: () => Promise<Answer>;
-  // Sends the rest of the request and then neither reads nor answers; gives what ends the socket.
-  readonly hang: () => Promise<() => void>;
-}
-
 interface Knock {
   // The Origin header, as a page in a browser sends it.
   readonly origin?: string;
@@ -115,47 +108,88 @@ const restOf = (host: string): string => {
   return `${head.join("\r\n")}\r\n\r\n`;
 };
 
+// An upgrade request whose first line is sent, and whose headers follow when the test says.
+interface Upgrading {
+  // Settles when the connection has closed, whichever side closed it.
+  readonly closed: Readonly<Promise<"closed">>;
+  // Ends the connection from the test's side.
+  readonly end: () => void;
+  /* Sends the rest of the request, and gives the Host's answer as soon as its head has come; a
+     refusal with its body, once the Host has ended the socket. A WebSocket stays open, and what
+     comes on it is read and dropped, so that its close is seen. */
+  readonly finish: () => Promise<Answer>;
+  // Reads nothing more, as a Client that hangs: the Host's frames and its close stay unread.
+  readonly stopReading: () => void;
+}
+
+const switching = "HTTP/1.1 101";
+
 /* Opens a TCP connection and sends the first line of an upgrade request, so that the Host has a
    request under way; the rest comes with `finish`, at a moment of the test's choosing. */
-const knockSlowly = async (url: string): Promise<SlowKnock> => {
+const beginUpgrade = async (url: string): Promise<Upgrading> => {
   const { host, pathname, port, search } = new URL(url.replace(/^ws:/v, "http:"));
   const socket = connect(Number(port), "127.0.0.1");
+  const closed = Promise.withResolvers<"closed">();
+  const answered = Promise.withResolvers<Answer>();
+  const received: string[] = [];
 
+  socket
+    .setEncoding("utf8")
+    .on("data", (chunk: string) => {
+      received.push(chunk);
+
+      if (received.join("").startsWith(switching)) {
+        answered.resolve({ answer: "upgraded" });
+      }
+    })
+    .once("close", () => {
+      answered.resolve(answerIn(received.join("")));
+      closed.resolve("closed");
+    })
+    .on("error", () => {
+      // A reset ends the socket, which `closed` and the answer tell; it is no failure of the test.
+    });
   await once(socket, "connect");
   socket.write(`GET ${pathname}${search} HTTP/1.1\r\n`);
-  await sleep(arrives);
 
   return {
+    closed: closed.promise,
+    end: (): void => {
+      socket.destroy();
+    },
     finish: async (): Promise<Answer> => {
       socket.write(restOf(host));
 
-      const raw = await text(socket);
+      const answer = await answered.promise;
 
-      return answerIn(raw);
+      return answer;
     },
-    hang: async (): Promise<() => void> => {
-      const switched = once(socket, "data");
-
-      socket.write(restOf(host));
-      await switched;
+    stopReading: (): void => {
       socket.pause();
-
-      return (): void => {
-        socket.destroy();
-      };
     },
   };
+};
+
+// An upgrade under way when the test does what it tests: the first line has reached the Host.
+const knockSlowly = async (url: string): Promise<Upgrading> => {
+  const upgrading = await beginUpgrade(url);
+
+  await sleep(arrives);
+
+  return upgrading;
 };
 
 /* Opens a WebSocket by hand and then reads nothing and answers nothing, as a Client that hangs
    does: the Host's close frame is never answered. Gives the function that ends it. */
 const hangingWebSocket = async (url: string): Promise<() => void> => {
-  const slow = await knockSlowly(url);
-  const end = await slow.hang();
+  const upgrading = await beginUpgrade(url);
 
-  return end;
+  await upgrading.finish();
+  upgrading.stopReading();
+
+  return upgrading.end;
 };
 
-export { hangingWebSocket, knock, knockSlowly };
+export { beginUpgrade, hangingWebSocket, knock, knockSlowly };
 
-export type { Answer, Knock };
+export type { Answer, Knock, Upgrading };
