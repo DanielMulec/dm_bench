@@ -78,6 +78,8 @@ interface Unavailable {
 
 const noError = "";
 
+const noFlood = "";
+
 const none = 0;
 
 // Far longer than the words of a failure may be.
@@ -101,6 +103,11 @@ const circular = (message: string): Circular => {
 
   return thrown;
 };
+
+const pieceOf = (text: string): Next => ({
+  happening: { text, type: "textPiece" },
+  kind: "happening",
+});
 
 const failedResult = (message: string): Unavailable => ({
   failure: { code: "harnessUnavailable", message },
@@ -168,6 +175,9 @@ class StandInProcess implements HarnessProcess {
   readonly #asks: Ask[] = [];
 
   #ending = false;
+
+  // The text of the piece the output always has waiting while it floods; empty when it does not.
+  #flood = noFlood;
 
   #turn: Turn = "none";
 
@@ -255,6 +265,7 @@ class StandInProcess implements HarnessProcess {
   // Ends the process's output, as when the process has ended; with an error, the output fails.
   public end(error = noError): void {
     this.#ending = true;
+    this.#flood = noFlood;
     this.#turn = "none";
     this.#push({ error, kind: "end" });
   }
@@ -266,6 +277,18 @@ class StandInProcess implements HarnessProcess {
       happening: failure === noError ? { type: "turnEnded" } : { failure, type: "turnEnded" },
       kind: "happening",
     });
+  }
+
+  /* From now on the output always has a piece of this text waiting, until the process ends: a
+     Harness whose output never runs dry. */
+  public flood(text: string): void {
+    this.#flood = text;
+
+    const waiter = this.#waiters.shift();
+
+    if (waiter) {
+      waiter(pieceOf(text));
+    }
   }
 
   public async interrupt(): Promise<Done> {
@@ -290,7 +313,7 @@ class StandInProcess implements HarnessProcess {
   }
 
   public piece(text: string): void {
-    this.#push({ happening: { text, type: "textPiece" }, kind: "happening" });
+    this.#push(pieceOf(text));
   }
 
   // Lets every interrupt that waits to fail (`later`) reject now.
@@ -342,7 +365,9 @@ class StandInProcess implements HarnessProcess {
       return { done: true, value: "ended" };
     }
 
-    const next = this.#queue.shift() ?? (await this.#arrival());
+    const next =
+      this.#queue.shift() ??
+      (this.#flood === noFlood ? await this.#arrival() : pieceOf(this.#flood));
 
     if (next.kind === "happening") {
       return { done: false, value: next.happening };

@@ -15,6 +15,10 @@ const neverAsked = "never-asked";
 
 const newest = -1;
 
+/* The pieces of a burst: several times as many as the Host takes from one stream before other
+   events get their turn, so that Clients and the stop act between the parts of a burst. */
+const burstPieces = 300;
+
 /* The process ends its turn or its output, with a failure in the run's words if the step says
    so, which the Host must then report. */
 const end = (
@@ -49,6 +53,10 @@ const actInProcess = (stage: Readonly<Stage>, action: ProcessAction, step: numbe
     process.ask("Write", { step });
   } else if (action.act === "piece") {
     process.piece(`piece at step ${step}`);
+  } else if (action.act === "burst") {
+    for (const text of Array.from({ length: burstPieces }, () => `burst at step ${step} `)) {
+      process.piece(text);
+    }
   } else if (action.act === "withdraw") {
     process.withdraw(process.asks.at(newest)?.askId ?? neverAsked);
   } else {

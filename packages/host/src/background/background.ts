@@ -1,6 +1,7 @@
 import { clearInterval, clearTimeout, setInterval, setTimeout } from "node:timers";
 import type { ZodSafeParseResult } from "zod";
 import { describe } from "#host/described.ts";
+import { setImmediate as turnOfTheLoop } from "node:timers/promises";
 
 /* The one place where the Host starts work that takes time: a call that settles later, the
    reading of a stream (a Harness process's output, the server's and the sockets' events), a time
@@ -59,6 +60,19 @@ const lateAfter = 1.5;
 
 const firstId = 0;
 
+/* How many items of one stream the Host takes in a row before it gives the event loop a turn.
+   Items that already wait come one microtask after another, and without a turn of the loop no
+   Client's frame, pong, time limit or stop would be taken until the stream runs dry, which a
+   Harness that floods never does. The number is chosen for the hold: measured with pieces of
+   text, 100 items hold the thread about 3 ms with one attached Client and about 10 ms with ten,
+   within one frame of a Client's screen, and the turns cost no measurable time over a burst of
+   20,000 pieces. A count and not a clock, so that the same items always take the same turns. */
+const itemsBeforeATurn = 100;
+
+const noItems = 0;
+
+const anItem = 1;
+
 const pending = <Value>(): Pending<Value> => {
   const { promise, resolve } = Promise.withResolvers<Value>();
 
@@ -69,10 +83,18 @@ const read = async <Item>(
   reading: Reading<Item>,
   deliver: (step: () => void) => void,
 ): Promise<"ended"> => {
+  let inARow = noItems;
+
   for await (const item of reading.items()) {
     deliver(() => {
       reading.each(item);
     });
+    inARow += anItem;
+
+    if (inARow === itemsBeforeATurn) {
+      inARow = noItems;
+      await turnOfTheLoop();
+    }
   }
 
   return "ended";
@@ -136,8 +158,9 @@ class Background {
     });
   }
 
-  /* Reads every item of a stream, handing each to `each`, and tells `ended` how the stream
-     ended: by its end, or by a failure. */
+  /* Reads every item of a stream in order, handing each to `each` as a step of its own, and
+     tells `ended` how the stream ended: by its end, or by a failure. A stream that floods does
+     not hold the Host: other events take their turn between its items (itemsBeforeATurn). */
   public read<Item>(reading: Reading<Item>): void {
     this.#own({
       name: reading.name,

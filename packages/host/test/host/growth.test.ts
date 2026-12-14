@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { InASession } from "./with-host.ts";
-import type { SessionView } from "@dm-bench/contract";
 import { allocatedBytesWhile } from "#test/allocated-bytes.ts";
 import { connectTestClient } from "#test/test-client/test-client.ts";
+import { textLengthOf } from "./views.ts";
 import { valueOf } from "./steps.ts";
 import { withTurn } from "./with-host.ts";
 
@@ -25,13 +25,8 @@ const pieces = 200;
 // Work that does not grow with the conversation stays about the same; noise is allowed for.
 const mostChange = 3;
 
-const none = 0;
-
 // Each piece is one character, so that the text's length counts the pieces.
 const piece = "x";
-
-const lengthOf = (view: SessionView): number =>
-  view.items.reduce((sum, item) => sum + (item.type === "text" ? item.text.length : none), none);
 
 // The Harness asks this many times in the turn, so that the Session holds as many items.
 const askedMany = async (
@@ -78,7 +73,7 @@ const piecesInto = async (count: number): Promise<number> => {
         process.piece(text);
       }
 
-      await session.client.waitForView(session.sessionId, (view) => lengthOf(view) === pieces);
+      await session.client.waitForView(session.sessionId, (view) => textLengthOf(view) === pieces);
     });
 
     await session.client.close();

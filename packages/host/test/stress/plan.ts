@@ -42,6 +42,7 @@ type ConnectionAct =
 // What the stand-in does in a Session's process, when the Session has one whose output goes on.
 type ProcessAct =
   | { readonly act: "ask" }
+  | { readonly act: "burst" }
   | { readonly act: "end"; readonly failing: boolean }
   | { readonly act: "endTurn"; readonly failing: boolean }
   | { readonly act: "piece" }
@@ -149,7 +150,8 @@ const upgradeActions: Arbitrary<Action> = record(
 // A Session or a Client of the plan, by its number.
 const numberBelow = (count: number): Arbitrary<number> => nat(count - one);
 
-// The stand-in asks and sends pieces most, as a Harness in a turn does.
+/* The stand-in asks and sends pieces most, as a Harness in a turn does; now and then a burst of
+   pieces that wait all at once, as from a Harness that floods. */
 const processActions = (sessions: number): Arbitrary<Action> => {
   const session = numberBelow(sessions);
 
@@ -162,6 +164,7 @@ const processActions = (sessions: number): Arbitrary<Action> => {
       arbitrary: record({ act: constant("piece"), harness: constant(true), session }, plain),
       weight: 2,
     },
+    record({ act: constant("burst"), harness: constant(true), session }, plain),
     record({ act: constant("withdraw"), harness: constant(true), session }, plain),
     {
       arbitrary: record(

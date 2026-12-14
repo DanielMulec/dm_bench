@@ -20,4 +20,10 @@ const statusesOf = (view: SessionView): readonly string[] =>
 
 const typesOf = (view: SessionView): readonly string[] => view.items.map(({ type }) => type);
 
-export { failuresOf, hello, showing, statusesOf, typesOf };
+const none = 0;
+
+// The length of all the text of a view's answers; with pieces of one character, their count.
+const textLengthOf = (view: SessionView): number =>
+  view.items.reduce((sum, item) => sum + (item.type === "text" ? item.text.length : none), none);
+
+export { failuresOf, hello, showing, statusesOf, textLengthOf, typesOf };

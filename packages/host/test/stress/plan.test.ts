@@ -63,6 +63,7 @@ const asked = [
   "invalidFrame",
   "settle",
   "piece",
+  "burst",
   "ask",
   "withdraw",
   "endTurn",
