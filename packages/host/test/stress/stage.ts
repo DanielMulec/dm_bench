@@ -22,11 +22,17 @@ const waitsToFail = (message: string): boolean =>
 // The words the Host reports a thrown value with whose description throws: its own words are lost.
 const undescribable = "Something was thrown that cannot be described.";
 
+// The words the Host reports an output with whose iterator is none: the stand-in's words never reach it.
+const noIterator = "its iterator has no next() to call.";
+
 // The words the Host must report an injected failure with.
-const reportedAs = (message: string): string =>
-  message.endsWith(", throwUndescribable)") || message.endsWith(", throwRevoked)")
-    ? undescribable
-    : message;
+const reportedAs = (message: string): string => {
+  if (message.endsWith(", throwUndescribable)") || message.endsWith(", throwRevoked)")) {
+    return undescribable;
+  }
+
+  return message.endsWith("(iterate, result)") ? noIterator : message;
+};
 
 /* A request a generated Client sent about a Session, and its answer: "ok", the code of its
    failure, or connectionClosed when the answer was lost with the connection; with the state the

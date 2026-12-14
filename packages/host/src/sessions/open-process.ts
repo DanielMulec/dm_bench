@@ -12,6 +12,7 @@ import type { Failure, Result } from "@dm-bench/contract";
 import { guarded, interruptOf } from "#host/harness/guard.ts";
 import type { Misfit } from "#host/harness/reports.ts";
 import { reportSchema } from "#host/harness/reports.ts";
+import { z } from "zod";
 
 /* The Harness process of a Session, while the Session has one. Every call to it is made inside
    the failure handling; its interrupt settles later, in the background. A Session holds one only
@@ -103,16 +104,29 @@ interface Unread {
 // A process opened and read, one that could not be opened, or one whose output cannot be read.
 type Opened = Result<Readonly<OpenProcess>, "harnessUnavailable"> | Unread;
 
-// The iterator of a process's output, given; a Harness may fail to give it, by a throw.
-interface Output {
-  readonly ok: true;
-  readonly value: Readonly<AsyncIterator<Happening>>;
-}
-
-const outputOf = (process: HarnessProcess): Output => ({
-  ok: true,
-  value: process.happenings[Symbol.asyncIterator](),
+/* What reading an output needs of the iterator a Harness gives for it: a `next` to call. A Harness
+   module that breaks its types could give something else, and reading it would fail at once, which
+   the Host would take for the end of the process. */
+const iteratorSchema = z.looseObject({
+  next: z.instanceof(Function),
 });
+
+const noIterator: Failure<"harnessUnavailable"> = {
+  code: "harnessUnavailable",
+  message: "its iterator has no next() to call.",
+};
+
+/* The iterator of a process's output; a Harness may fail to give one, by a throw or by giving
+   something that is no iterator. */
+const outputOf = (
+  process: HarnessProcess,
+): Result<Readonly<AsyncIterator<Happening>>, "harnessUnavailable"> => {
+  const iterator = process.happenings[Symbol.asyncIterator]();
+
+  return iteratorSchema.safeParse(iterator).success
+    ? { ok: true, value: iterator }
+    : { failure: noIterator, ok: false };
+};
 
 /* Reads what the process reports until its output ends. It is heard as anything, and taken only
    when it is what the seam promises. */

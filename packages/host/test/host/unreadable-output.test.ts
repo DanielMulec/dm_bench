@@ -3,6 +3,7 @@ import { codeOf, viewWhen, within } from "./steps.ts";
 import { describe, expect, it } from "vitest";
 import { failuresOf, hello, showing } from "./views.ts";
 import type { InASession } from "./with-host.ts";
+import type { RequestResult } from "#test/test-client/test-client.ts";
 import { withSession } from "./with-host.ts";
 
 /* A Harness whose process opens but whose output cannot be read: its `happenings` throw, or the
@@ -127,5 +128,46 @@ describe("a Session whose process's output cannot be read", () => {
     });
 
     expect(closesAndNamed(run)).toStrictEqual({ closes: 2, named: [run.seen.sessionId] });
+  });
+});
+
+// The code of an answer, or "late" when it did not come.
+const codeOrLate = (sent: RequestResult<"sendPrompt"> | "late"): string =>
+  sent === "late" ? sent : codeOf(sent);
+
+describe("a process whose output gives something that is no iterator", () => {
+  it("is held as a process whose output cannot be read, and named in the report of the Host's stop", async () => {
+    expect.hasAssertions();
+
+    const run = await withSession(async (session) => {
+      const { client, sessionId, standIn } = session;
+
+      standIn.failNext("iterate", "result");
+
+      const sent = await within(
+        answerLimit,
+        client.request("sendPrompt", { prompt: hello, sessionId }),
+        "late" as const,
+      );
+
+      const view = await viewWhen(client, sessionId, showing("stopNotConfirmed"));
+      const left = await leftWithProcess(session);
+
+      return { ...left, failures: failuresOf(view), sent: codeOrLate(sent) };
+    });
+
+    expect({
+      ...closesAndNamed(run),
+      failures: run.seen.failures,
+      sent: run.seen.sent,
+    }).toStrictEqual({
+      closes: 2,
+      failures: [
+        "The Harness's output could not be read: its iterator has no next() to call.",
+        cannotGoOn,
+      ],
+      named: [run.seen.sessionId],
+      sent: "harnessUnavailable",
+    });
   });
 });
