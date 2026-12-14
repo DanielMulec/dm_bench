@@ -1,17 +1,16 @@
-import type { Counts } from "./resources.ts";
 import type { Stage } from "./stage.ts";
 import type { StopReport } from "@dm-bench/host";
 import { connectTestClient } from "#test/test-client/test-client.ts";
 import { findings } from "./findings.ts";
 import { hostLimits } from "./opening.ts";
-import { leftOver } from "./resources.ts";
 import { outcomeOf } from "#test/outcome.ts";
 import { within } from "#test/host/steps.ts";
 
 /* The end of a run of the second property, in which the Host stops at some moment of the
    sequence: stop() resolves within its limits, every connection is closed and a new one is
-   refused, every process of the stand-in is confirmed ended or named in the report, and the Host
-   leaves no socket and no timer behind. */
+   refused, and every process of the stand-in is confirmed ended or named in the report. That the
+   Host leaves no socket and no timer behind is looked at after this end (run.ts), when the end's
+   own limit is no longer a timer of its own. */
 
 // A margin for a loaded Mac, in ms.
 const margin = 1000;
@@ -77,7 +76,7 @@ const newConnection = async (stage: Readonly<Stage>): Promise<readonly string[]>
   return [];
 };
 
-const endWithStop = async (stage: Readonly<Stage>, before: Counts): Promise<readonly string[]> => {
+const endWithStop = async (stage: Readonly<Stage>): Promise<readonly string[]> => {
   const report = await within(stopLimit, stage.stop(), "late" as const);
 
   if (report === "late") {
@@ -90,14 +89,12 @@ const endWithStop = async (stage: Readonly<Stage>, before: Counts): Promise<read
   const clients = await stage.clients();
   const open = await stillOpen(stage);
   const accepted = await newConnection(stage);
-  const left = await leftOver(before, closeLimit);
 
   return [
     ...(report.took <= stopLimit ? [] : [`The report says the stop took ${report.took} ms.`]),
     ...open,
     ...accepted,
     ...unaccounted(stage, report),
-    ...left.map((kind) => `Left after the stop: ${kind}`),
     ...findings(stage, clients, [...reasons, ...report.unsettled]),
   ];
 };

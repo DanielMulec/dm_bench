@@ -48,5 +48,3 @@ const leftOver = async (before: Counts, limit: number): Promise<readonly string[
 };
 
 export { countResources, leftOver };
-
-export type { Counts };

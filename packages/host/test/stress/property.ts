@@ -30,8 +30,9 @@ interface InFlight<Plan> {
   readonly run: Readonly<Promise<readonly string[]>>;
 }
 
-// How long the property waits for the run in flight to clean up after the limit passed, in ms.
-const cleanupLimit = 4000;
+/* How long the property waits for the run in flight to end after the limit passed, in ms: a run
+   ends within about 8.5 s whatever the Host does (opening.ts, waits). */
+const cleanupLimit = 9000;
 
 const none = 0;
 

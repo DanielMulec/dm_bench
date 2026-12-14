@@ -1,13 +1,11 @@
 import type { Plan, StoppingPlan } from "./plan.ts";
-import { Recorders } from "./recorders.ts";
-import { Stage } from "./stage.ts";
-import { countResources } from "./resources.ts";
-import { describe } from "./ledger.ts";
+import { countResources, leftOver } from "./resources.ts";
 import { endWithStop } from "./with-stop.ts";
 import { endWithoutStop } from "./without-stop.ts";
-import { openStage } from "./opening.ts";
-import { outcomeOf } from "#test/outcome.ts";
+import { onStage } from "./on-stage.ts";
 import { runSteps } from "./acts.ts";
+import { waits } from "./opening.ts";
+import { within } from "#test/host/steps.ts";
 
 /* One run of each property of the stress test, from the start of a Host to the end of everything
    the run started. A run gives what went wrong, in words; nothing when all held. Whatever
@@ -15,36 +13,11 @@ import { runSteps } from "./acts.ts";
 
 const none = 0;
 
-const onNewStage = async (
-  plan: Readonly<Pick<Plan, "behaviour" | "clients" | "sessions">>,
-  act: (stage: Readonly<Stage>) => Promise<readonly string[]>,
-): Promise<readonly string[]> => {
-  const stage = new Stage(await openStage(plan.sessions, plan.clients));
+// The end of a run, within its limit, so that a Host that hangs fails the run instead of stalling it.
+const ended = async (end: Readonly<Promise<readonly string[]>>): Promise<readonly string[]> => {
+  const found = await within(waits.end, end, "late" as const);
 
-  stage.parts.standIn.behave(plan.behaviour);
-
-  try {
-    const problems = await act(stage);
-
-    return [...problems, ...stage.ledger.problems];
-  } finally {
-    await stage.close();
-  }
-};
-
-// Runs the act on a new stage, cleans up in every case, and adds what the recorders heard.
-const onStage = async (
-  plan: Readonly<Pick<Plan, "behaviour" | "clients" | "sessions">>,
-  act: (stage: Readonly<Stage>) => Promise<readonly string[]>,
-): Promise<readonly string[]> => {
-  const recorders = new Recorders();
-  const problems = await outcomeOf(onNewStage(plan, act));
-  const heard = await recorders.stop();
-
-  return [
-    ...(problems.ok ? problems.value : [`The run failed: ${describe(problems.error)}`]),
-    ...heard,
-  ];
+  return found === "late" ? [`The end of the run did not finish within ${waits.end} ms.`] : found;
 };
 
 // A run of the first property: the sequence, then the end without a stop of the Host.
@@ -52,7 +25,7 @@ const runWithoutStop = async (plan: Plan): Promise<readonly string[]> => {
   const problems = await onStage(plan, async (stage) => {
     await runSteps(stage, plan.steps, none);
 
-    const found = await endWithoutStop(stage);
+    const found = await ended(endWithoutStop(stage));
 
     return found;
   });
@@ -69,9 +42,10 @@ const runWithStop = async (plan: StoppingPlan): Promise<readonly string[]> => {
     stage.beginStop();
     await runSteps(stage, plan.afterTheStop, plan.beforeTheStop.length);
 
-    const found = await endWithStop(stage, before);
+    const found = await ended(endWithStop(stage));
+    const left = await leftOver(before, waits.one);
 
-    return found;
+    return [...found, ...left.map((kind) => `Left after the stop: ${kind}`)];
   });
 
   return problems;

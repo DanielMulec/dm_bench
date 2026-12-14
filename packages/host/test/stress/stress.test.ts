@@ -11,11 +11,13 @@ import { stressProperty } from "./property.ts";
    goes unreported, and every Client holds the observer's view.
 
    Each property has a limit of real time below the limit of the test around it, so that a run
-   that hangs fails with its seed and its sequence, which Vitest's own limit would not print. */
+   that hangs fails with its seed and its sequence, which Vitest's own limit would not print: the
+   property's 15 s, and the up to 9 s that the run in flight then needs to end, within the
+   test's 25 s. */
 
 const propertyLimit = 15_000;
 
-const testLimit = 20_000;
+const testLimit = 25_000;
 
 describe("the Host under any sequence of Clients and a failing Harness", () => {
   it(

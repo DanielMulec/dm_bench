@@ -11,8 +11,10 @@ import { startHost } from "@dm-bench/host";
 // Limits small enough for many runs in a few seconds.
 const hostLimits = { connections: 40, heartbeat: 60_000, process: 40, turnStop: 40, work: 40 };
 
-// How long the run waits for one thing, and for all the waits of the sequence together, in ms.
-const waits = { one: 400, sequence: 2000 } as const;
+/* How long the run waits, in ms: for one thing; for all the waits of the sequence together; for
+   the Sessions and Clients at its start; and for its end, after the sequence. With the cleanup's
+   2 s, a run ends within about 8.5 s whatever the Host does. */
+const waits = { end: 3000, one: 400, opening: 1500, sequence: 2000 } as const;
 
 interface StageParts {
   // The generated Clients, connected and attached to every Session.
@@ -91,7 +93,11 @@ const openStage = async (sessions: number, clients: number): Promise<StageParts>
   const host = await started();
 
   try {
-    const parts = await peopled(host, sessions, clients);
+    const parts = await within(waits.opening, peopled(host, sessions, clients), "late" as const);
+
+    if (parts === "late") {
+      throw new Error(`The run could not begin within ${waits.opening} ms.`);
+    }
 
     return parts;
   } catch (error) {
