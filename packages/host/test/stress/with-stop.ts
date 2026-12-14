@@ -21,15 +21,20 @@ const stopLimit = hostLimits.process + hostLimits.connections + hostLimits.work 
 // How long the end waits for a connection to close, or a new one to be refused.
 const closeLimit = 500;
 
-// The processes of the stand-in that are neither confirmed ended nor named in the report.
+/* The processes of the stand-in that were neither ended when the report came nor named in it.
+   A Session has one process at a time, so only its last one may be the one the report names. */
 const unaccounted = (stage: Readonly<Stage>, report: StopReport): readonly string[] => {
   const named = new Set(report.sessions.notConfirmed.map(({ sessionId }) => sessionId));
+  const { processes } = stage.parts.standIn;
 
-  return stage.parts.standIn.processes.flatMap(({ ended, place }) =>
-    ended || named.has(place.sessionId)
+  return processes.flatMap((process) => {
+    const { sessionId } = process.place;
+    const isLast = processes.findLast(({ place }) => place.sessionId === sessionId) === process;
+
+    return stage.endedAtTheReport.has(process) || (isLast && named.has(sessionId))
       ? []
-      : [`A process of Session ${place.sessionId} is neither ended nor named in the report.`],
-  );
+      : [`A process of Session ${sessionId} was neither ended nor named when the report came.`];
+  });
 };
 
 // A connection of the run, and its close to come.

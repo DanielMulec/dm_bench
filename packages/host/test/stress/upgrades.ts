@@ -72,7 +72,9 @@ class Upgrades {
     this.#underWay.add(upgrading);
     this.#begun.push(upgrading);
     this.#parts.ledger.track(label, upgrading, (begun) => {
-      this.#judgeRefusal(label, begun === "refused");
+      if (begun === "refused") {
+        this.#parts.ledger.refused(label, this.#parts.stopCalled());
+      }
     });
     await within(waitLimit, upgrading, "late");
   }
@@ -97,19 +99,13 @@ class Upgrades {
      the Host refused or closed must be so only once stop() was called. */
   #judge(label: string, answer: Answer | "refused", begunAfterStop: boolean): void {
     if (answer === "refused" || answer.answer === "closed") {
-      this.#judgeRefusal(label, true);
+      this.#parts.ledger.refused(label, this.#parts.stopCalled());
     } else if (answer.answer === "upgraded") {
       if (begunAfterStop) {
         this.#parts.ledger.problem(`${label}: the Host let an upgrade in after stop() was called.`);
       }
     } else if (answer.status !== stopping || !this.#parts.stopCalled()) {
       this.#parts.ledger.problem(`${label}: the Host refused an upgrade with ${answer.status}.`);
-    }
-  }
-
-  #judgeRefusal(label: string, refused: boolean): void {
-    if (refused && !this.#parts.stopCalled()) {
-      this.#parts.ledger.problem(`${label}: the Host refused a connection while it served.`);
     }
   }
 }

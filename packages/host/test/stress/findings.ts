@@ -14,12 +14,25 @@ interface SeenOf extends Seen {
   readonly sessionId: string;
 }
 
+// The view each Client holds of each Session it attached to, where it can read it.
 const viewsOf = (clients: readonly Named[]): readonly SeenOf[] =>
   clients.flatMap(({ client, name, sessions }) =>
     [...sessions].flatMap((sessionId) => {
       const view = client.view(sessionId);
 
       return view.ok ? [{ name, sessionId, view: view.value }] : [];
+    }),
+  );
+
+// A view a Client attached to and cannot read is a finding of its own, also the observer's.
+const unreadableViews = (clients: readonly Named[]): readonly string[] =>
+  clients.flatMap(({ client, name, sessions }) =>
+    [...sessions].flatMap((sessionId) => {
+      const view = client.view(sessionId);
+
+      return view.ok
+        ? []
+        : [`${name} cannot read its view of Session ${sessionId}: ${view.failure.message}`];
     }),
   );
 
@@ -62,6 +75,7 @@ const findings = (
     ...shownLateAsks(lateInputs(stage), views).map(
       (input) => `A late ask was shown: ${JSON.stringify(input)}`,
     ),
+    ...unreadableViews(clients),
     ...viewsApart(seen),
   ];
 };

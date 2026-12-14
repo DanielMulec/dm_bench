@@ -1,11 +1,12 @@
 import type { Result, SessionState, SessionView } from "@dm-bench/contract";
 import type { Named } from "./slots.ts";
 import type { Stage } from "./stage.ts";
+import type { StandInProcess } from "#test/stand-ins/stand-in-process.ts";
 import type { TestClient } from "#test/test-client/test-client.ts";
 import { connectTestClient } from "#test/test-client/test-client.ts";
 import { findings } from "./findings.ts";
-import { hello } from "#test/host/views.ts";
 import { hostLimits } from "./opening.ts";
+import { isDeepStrictEqual } from "node:util";
 import { outcomeOf } from "#test/outcome.ts";
 import { within } from "#test/host/steps.ts";
 
@@ -25,9 +26,14 @@ const roundsToFree = 4;
 
 const lastText = "the last turn";
 
+// The prompt of the last turn, which no action of the run sends, so that the Harness's getting it shows.
+const lastPrompt = [{ text: "The last prompt", type: "text" }] as const;
+
 const none = 0;
 
 const oneRound = 1;
+
+const last = -1;
 
 const turnDone = (view: SessionView): boolean =>
   view.state === "ready" &&
@@ -60,19 +66,14 @@ const free = async (client: TestClient, sessionId: string, rounds: number): Prom
   await free(client, sessionId, rounds - oneRound);
 };
 
-// Frees one Session and runs a complete turn in it; gives what went wrong.
-const turnIn = async (
-  stage: Readonly<Stage>,
+// The Harness answers the last prompt and ends the turn; gives what went wrong.
+const lastTurn = async (
   client: TestClient,
   sessionId: string,
+  process: Readonly<StandInProcess>,
 ): Promise<string> => {
-  await free(client, sessionId, roundsToFree);
-
-  const prompted = await waitAtEnd(client.request("sendPrompt", { prompt: hello, sessionId }));
-  const process = stage.processOf(sessionId);
-
-  if (prompted === "late" || !prompted.ok || process === "none") {
-    return `Session ${sessionId} took no prompt at the end: ${JSON.stringify(prompted)}, state ${stateOf(client, sessionId)}.`;
+  if (!isDeepStrictEqual(process.prompts.at(last), lastPrompt)) {
+    return `The Harness never got the last prompt of Session ${sessionId}: ${JSON.stringify(process.prompts)}`;
   }
 
   process.piece(lastText);
@@ -83,6 +84,26 @@ const turnIn = async (
   return done === "late"
     ? `Session ${sessionId} did not end its last turn: ${JSON.stringify(client.view(sessionId))}`
     : "";
+};
+
+// Frees one Session and runs a complete turn in it; gives what went wrong.
+const turnIn = async (
+  stage: Readonly<Stage>,
+  client: TestClient,
+  sessionId: string,
+): Promise<string> => {
+  await free(client, sessionId, roundsToFree);
+
+  const prompted = await waitAtEnd(client.request("sendPrompt", { prompt: lastPrompt, sessionId }));
+  const process = stage.processOf(sessionId);
+
+  if (prompted === "late" || !prompted.ok || process === "none") {
+    return `Session ${sessionId} took no prompt at the end: ${JSON.stringify(prompted)}, state ${stateOf(client, sessionId)}.`;
+  }
+
+  const problem = await lastTurn(client, sessionId, process);
+
+  return problem;
 };
 
 const notAttached = (message: string): Result<never, "notAttached"> => ({

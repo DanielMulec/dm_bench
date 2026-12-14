@@ -49,7 +49,12 @@ const send = (
   request: (on: TestClient) => Promise<Readonly<Result<unknown, string>>>,
 ): void => {
   stage.ledger.track(label, request(client), (result) => {
-    if (!result.ok) {
+    // The run's requests are valid, so an invalidMessage says that the Host's answer was not.
+    if (!result.ok && result.failure.code === "invalidMessage") {
+      stage.ledger.problem(
+        `${label}: the Host's answer could not be read: ${result.failure.message}`,
+      );
+    } else if (!result.ok) {
       stage.keepFailure(result.failure.message);
     }
   });
@@ -71,10 +76,10 @@ const answer = (doing: Doing, action: Extract<SessionAction, { readonly act: "an
   });
 };
 
-const attach = (doing: Doing, number: number, sessionId: string): void => {
+const attach = (doing: Doing, sessionId: string): void => {
   doing.stage.ledger.track(doing.label, doing.client.attach(sessionId), (result) => {
     if (result.ok) {
-      doing.stage.slots.markAttached(number, sessionId);
+      doing.stage.slots.markAttached(doing.client, sessionId);
     }
   });
 };
@@ -85,7 +90,7 @@ const askAboutSession = (doing: Doing, action: SessionAction): void => {
   if (action.act === "answer") {
     answer(doing, action);
   } else if (action.act === "attach") {
-    attach(doing, action.client, sessionId);
+    attach(doing, sessionId);
   } else {
     const { act } = action;
 

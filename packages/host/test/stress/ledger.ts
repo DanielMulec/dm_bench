@@ -33,6 +33,13 @@ class Ledger {
     this.#problems.push(text);
   }
 
+  // A connection the Host refused is a problem unless stop() was called.
+  public refused(label: string, stopCalled: boolean): void {
+    if (!stopCalled) {
+      this.#problems.push(`${label}: the Host refused a connection while it served.`);
+    }
+  }
+
   // Waits until every work tracked so far has ended, and names the ones that did not.
   public async settled(limit: number): Promise<void> {
     const all = Promise.all(this.#ending);

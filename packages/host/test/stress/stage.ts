@@ -44,6 +44,9 @@ class Stage {
   // The interrupts that waited to fail and were let fail before stop() was called.
   readonly #released = new Set<string>();
 
+  // The processes whose end the Host had read when its stop's report came.
+  #endedAtTheReport: Readonly<ReadonlySet<Readonly<StandInProcess>>> = new Set();
+
   #stopping: Promise<StopReport> | "serving" = "serving";
 
   #stopped = false;
@@ -85,6 +88,11 @@ class Stage {
   // The words of the failed answers the Clients got.
   public get failures(): readonly string[] {
     return [...this.#failures];
+  }
+
+  // The processes whose end the Host had read when its stop's report came; empty before it.
+  public get endedAtTheReport(): Readonly<ReadonlySet<Readonly<StandInProcess>>> {
+    return this.#endedAtTheReport;
   }
 
   public get stopCalled(): boolean {
@@ -200,6 +208,7 @@ class Stage {
     const report = await this.parts.host.stop();
 
     this.#stopped = true;
+    this.#endedAtTheReport = new Set(this.parts.standIn.processes.filter(({ ended }) => ended));
 
     return report;
   }

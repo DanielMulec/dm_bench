@@ -6,6 +6,10 @@ import type { StandInProcess } from "#test/stand-ins/stand-in-process.ts";
    while that process's output goes on, or for every process. A failure it reports in words of
    its own is one the Host must report. */
 
+/* The words of a failure the run makes the stand-in report at a step. The full stop ends the
+   number, so that the words of step 1 are not found in those of step 10. */
+const failureAt = (act: string, step: number): string => `${act} failure at step ${step}.`;
+
 type HarnessAction = Extract<Action, { readonly harness: true }>;
 
 type ProcessAction = Extract<HarnessAction, { readonly session: number }>;
@@ -32,7 +36,7 @@ const end = (
     readonly step: number;
   },
 ): void => {
-  const failure = `${act} failure at step ${step}`;
+  const failure = failureAt(act, step);
 
   if (failing) {
     stage.expect(failure);
@@ -76,4 +80,4 @@ const actAsHarness = (stage: Readonly<Stage>, action: HarnessAction, step: numbe
   }
 };
 
-export { actAsHarness };
+export { actAsHarness, failureAt };

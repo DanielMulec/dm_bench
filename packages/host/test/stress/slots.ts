@@ -4,13 +4,13 @@ import { connectTestClient } from "#test/test-client/test-client.ts";
 import { waits } from "./opening.ts";
 import { within } from "#test/host/steps.ts";
 
-/* The generated Clients of a run, each in a slot of its own: connected or connecting, or gone,
-   and the Sessions it attached to. A connection begun after stop() was called must be refused;
+/* The generated Clients of a run, each in a slot of its own: connected or connecting, or gone;
+   and the Sessions each connection attached to, kept by the connection, so that an attach that
+   answers after its slot connected anew does not count for the new connection. A connection begun after stop() was called must be refused;
    one begun before may be refused too, when the stop came first; a refusal while the Host
    serves is wrong. */
 
 interface Slot {
-  readonly attached: Readonly<ReadonlySet<string>>;
   readonly connection: Readonly<Promise<TestClient | "refused">>;
   readonly left: boolean;
 }
@@ -35,7 +35,7 @@ interface SlotParts {
   readonly wait: <Value>(work: Readonly<Promise<Value>>, label: string) => Promise<Value | "late">;
 }
 
-const gone: Slot = { attached: new Set(), connection: Promise.resolve("refused"), left: true };
+const gone: Slot = { connection: Promise.resolve("refused"), left: true };
 
 const connectOrRefused = async (url: string): Promise<TestClient | "refused"> => {
   try {
@@ -58,6 +58,9 @@ const leaveWhenConnected = async (
 };
 
 class Slots {
+  // The Sessions each connection attached to.
+  readonly #attached = new Map<TestClient, ReadonlySet<string>>();
+
   readonly #parts: SlotParts;
 
   readonly #slots = new Map<number, Slot>();
@@ -70,11 +73,8 @@ class Slots {
     this.#parts = parts;
 
     for (const [number, client] of clients.entries()) {
-      this.#slots.set(number, {
-        attached: new Set(sessionIds),
-        connection: Promise.resolve(client),
-        left: false,
-      });
+      this.#attached.set(client, new Set(sessionIds));
+      this.#slots.set(number, { connection: Promise.resolve(client), left: false });
     }
   }
 
@@ -102,7 +102,7 @@ class Slots {
     const connection = connectOrRefused(this.#parts.url);
     const begunAfterStop = this.#parts.stopCalled();
 
-    this.#slots.set(number, { attached: new Set(), connection, left: false });
+    this.#slots.set(number, { connection, left: false });
     this.#parts.ledger.track(label, connection, (client) => {
       this.#judge(label, client, begunAfterStop);
     });
@@ -112,32 +112,29 @@ class Slots {
     this.#slots.set(number, { ...(this.#slots.get(number) ?? gone), left: true });
   }
 
-  public markAttached(number: number, sessionId: string): void {
-    const slot = this.#slots.get(number) ?? gone;
-
-    this.#slots.set(number, { ...slot, attached: new Set([...slot.attached, sessionId]) });
+  public markAttached(client: TestClient, sessionId: string): void {
+    this.#attached.set(client, new Set([...(this.#attached.get(client) ?? []), sessionId]));
   }
 
   // The Clients that have not left and are connected, each with the Sessions it attached to.
   public async named(): Promise<readonly Named[]> {
     const slots = await Promise.all(
-      [...this.#slots].map(
-        async ([number, { attached, connection, left }]: readonly [number, Slot]) => ({
-          client: left ? "refused" : await within(waits.one, connection, "refused" as const),
-          name: `client ${number}`,
-          sessions: attached,
-        }),
-      ),
+      [...this.#slots].map(async ([number, { connection, left }]: readonly [number, Slot]) => ({
+        client: left ? "refused" : await within(waits.one, connection, "refused" as const),
+        name: `client ${number}`,
+      })),
     );
 
-    return slots.flatMap(({ client, name, sessions }: Held) =>
-      client === "refused" ? [] : [{ client, name, sessions }],
+    return slots.flatMap(({ client, name }: Omit<Held, "sessions">) =>
+      client === "refused"
+        ? []
+        : [{ client, name, sessions: this.#attached.get(client) ?? new Set<string>() }],
     );
   }
 
   #judge(label: string, client: TestClient | "refused", begunAfterStop: boolean): void {
-    if (client === "refused" && !this.#parts.stopCalled()) {
-      this.#parts.ledger.problem(`${label}: the Host refused a connection while it served.`);
+    if (client === "refused") {
+      this.#parts.ledger.refused(label, this.#parts.stopCalled());
     }
 
     if (client !== "refused" && begunAfterStop) {

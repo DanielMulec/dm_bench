@@ -1,6 +1,7 @@
 import type { Item, JsonValue, SessionView } from "@dm-bench/contract";
 import { describe, expect, it } from "vitest";
 import { differentViews, shownLateAsks, unreported } from "./checks.ts";
+import { failureAt } from "./harness-acts.ts";
 
 /* The checks the stress test makes at the end of a run, on what it collected: each says what it
    found wrong, and nothing when all is well. */
@@ -26,6 +27,22 @@ describe("the check that no failure goes unreported", () => {
         ["The Harness failed: injected failure 1 (send, throw)", "turn failure at step 4"],
       ),
     ).toStrictEqual(["process error at step 9"]);
+  });
+});
+
+const stepOne = 1;
+
+const stepTen = 10;
+
+describe("the words of a failure the run injects at a step", () => {
+  it("are not found in the words of a later step whose number begins the same", () => {
+    expect.hasAssertions();
+
+    const atOne = failureAt("endTurn", stepOne);
+
+    expect(
+      unreported([atOne], [`The turn failed: ${failureAt("endTurn", stepTen)}`]),
+    ).toStrictEqual([atOne]);
   });
 });
 
