@@ -12,7 +12,7 @@ import type { OpenRequest, PermissionRequest } from "./requests.ts";
 import type { TextItem, Watcher } from "./conversation.ts";
 import { takeSessionEvent, takeWithoutProcess } from "./dispatch.ts";
 import { Conversation } from "./conversation.ts";
-import type { Limits } from "#host/limits.ts";
+import type { HostLimits } from "#host/limits.ts";
 import type { OpenProcess } from "./open-process.ts";
 import { Requests } from "./requests.ts";
 import type { Result } from "@dm-bench/contract";
@@ -28,7 +28,7 @@ import { openProcess } from "./open-process.ts";
 interface SessionContext {
   readonly background: Readonly<Background>;
   readonly harness: Harness;
-  readonly limits: Limits;
+  readonly limits: HostLimits;
   readonly place: SessionPlace;
   // Puts an event for this Session at the end of the Host's line.
   readonly raise: (occurrence: SessionOccurrence) => void;
@@ -69,7 +69,7 @@ const occurrenceOf = <Type extends Happening["type"]>(
 const hasProcess = (session: SessionHands): session is ProcessHands => session.process !== "none";
 
 class Session implements SessionHands {
-  public readonly limits: Limits;
+  public readonly limits: HostLimits;
 
   public readonly requests: Readonly<Requests> = new Requests();
 
@@ -212,7 +212,10 @@ class Session implements SessionHands {
     this.#context.report(message);
   }
 
-  public showFailure(message: string): void {
+  // A failure item; a Harness may give a failure without words, which no Client could read.
+  public showFailure(words: string): void {
+    const message = words === "" ? "The Harness reported a failure without words." : words;
+
     this.#conversation.add((place) => ({ ...place, message, type: "failure" }));
 
     if (this.#context.unseen()) {

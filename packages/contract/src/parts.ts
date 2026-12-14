@@ -1,17 +1,13 @@
 import type { Event, Snapshot } from "./messages.ts";
 import type { Item, Slice } from "./items.ts";
-import type { Result } from "./failure.ts";
+import type { MessageLimit } from "./message-limit.ts";
 import type { SessionState } from "./session-state.ts";
 
 /* How the Host keeps every message at or below the largest size it allows, whatever that size
    is: a snapshot comes in as many parts as it needs, and an item too large for the room left in
    one message comes as portions. The size of a message is the number of bytes of its text in
-   UTF-8. The contract never knows the limit's value; the Host passes it in. */
-
-/* The smallest limit this shape works for, in bytes. It holds the largest envelope of a snapshot
-   part or an event (ids of 100 characters that JSON writes with six bytes each, the longest
-   state, numbers of 16 digits) and a portion with one character. */
-const smallestMessageLimit = 4096;
+   UTF-8. The contract never knows the limit's value; the Host passes it in, checked by
+   MessageLimit.read, so that every limit here is at least the smallest one and cutting cannot fail. */
 
 // A Session as the Host holds it at one moment, which a snapshot shows.
 interface SessionNow {
@@ -36,8 +32,6 @@ interface TextAppended {
   readonly text: string;
 }
 
-type Parts<Message> = Result<readonly Message[], "limitTooSmall">;
-
 const encoder = new TextEncoder();
 
 const sizeOf = (text: string): number => encoder.encode(text).byteLength;
@@ -52,14 +46,6 @@ const nothing = 0;
 const quotes = sizeOf('""');
 
 const emptyObject = sizeOf("{}");
-
-const tooSmall = (limit: number): Parts<never> => ({
-  failure: {
-    code: "limitTooSmall",
-    message: `A limit of ${limit} bytes is below the smallest one, ${smallestMessageLimit}.`,
-  },
-  ok: false,
-});
 
 const escapedSizes = new Map<string, number>();
 
@@ -190,13 +176,13 @@ const slicesOfParts = (items: readonly Item[], room: number): readonly (readonly
   return filler.parts();
 };
 
-/* The snapshot parts that bring a Client up to date on a Session, each at most `limit` bytes.
+/* The snapshot parts that bring a Client up to date on a Session, each at most `limit.bytes` bytes.
    Items come newest first, so that a Client can draw the end of a conversation first. */
-const snapshotParts = (attachId: string, session: SessionNow, limit: number): Parts<Snapshot> => {
-  if (limit < smallestMessageLimit) {
-    return tooSmall(limit);
-  }
-
+const snapshotParts = (
+  attachId: string,
+  session: SessionNow,
+  limit: MessageLimit,
+): readonly Snapshot[] => {
   const { items, sequence, sessionId, state } = session;
   const [id, kind] = [attachId, "snapshot"] as const;
 
@@ -211,25 +197,21 @@ const snapshotParts = (attachId: string, session: SessionNow, limit: number): Pa
     state,
   };
 
-  const parts = slicesOfParts(items, limit - sizeOf(JSON.stringify(largestEmptyPart)));
+  const parts = slicesOfParts(items, limit.bytes - sizeOf(JSON.stringify(largestEmptyPart)));
 
-  return {
-    ok: true,
-    value: parts.map((slices, index) =>
-      index + one === parts.length
-        ? { id, kind, last: true, part: index + one, sequence, sessionId, slices, state }
-        : { id, kind, last: false, part: index + one, sessionId, slices },
-    ),
-  };
+  return parts.map((slices, index) =>
+    index + one === parts.length
+      ? { id, kind, last: true, part: index + one, sequence, sessionId, slices, state }
+      : { id, kind, last: false, part: index + one, sessionId, slices },
+  );
 };
 
-/* The itemPut events that carry one item, each at most `limit` bytes: one event when it fits,
+/* The itemPut events that carry one item, each at most `limit.bytes` bytes: one event when it fits,
    and otherwise one event for each portion, numbered on from `sequence`. */
-const itemPutEvents = ({ item, sequence, sessionId }: ItemPut, limit: number): Parts<Event> => {
-  if (limit < smallestMessageLimit) {
-    return tooSmall(limit);
-  }
-
+const itemPutEvents = (
+  { item, sequence, sessionId }: ItemPut,
+  limit: MessageLimit,
+): readonly Event[] => {
   const envelope = {
     event: { slice: {}, type: "itemPut" },
     kind: "event",
@@ -237,19 +219,16 @@ const itemPutEvents = ({ item, sequence, sessionId }: ItemPut, limit: number): P
     sessionId,
   };
 
-  const room = limit - sizeOf(JSON.stringify(envelope)) + emptyObject;
+  const room = limit.bytes - sizeOf(JSON.stringify(envelope)) + emptyObject;
   const whole = { item };
   const slices = sliceSizeOf(whole) <= room ? [whole] : portionsOf(item, room, room);
 
-  return {
-    ok: true,
-    value: slices.map((slice, index) => ({
-      event: { slice, type: "itemPut" },
-      kind: "event",
-      sequence: sequence + index,
-      sessionId,
-    })),
-  };
+  return slices.map((slice, index) => ({
+    event: { slice, type: "itemPut" },
+    kind: "event",
+    sequence: sequence + index,
+    sessionId,
+  }));
 };
 
 /* The textAppended events that carry one piece of a streaming answer, each at most `limit`
@@ -257,12 +236,8 @@ const itemPutEvents = ({ item, sequence, sessionId }: ItemPut, limit: number): P
    `sequence`, whose texts joined are the piece. */
 const textAppendedEvents = (
   { itemId, sequence, sessionId, text }: TextAppended,
-  limit: number,
-): Parts<Event> => {
-  if (limit < smallestMessageLimit) {
-    return tooSmall(limit);
-  }
-
+  limit: MessageLimit,
+): readonly Event[] => {
   const envelope = {
     event: { itemId, text: "", type: "textAppended" },
     kind: "event",
@@ -270,19 +245,16 @@ const textAppendedEvents = (
     sessionId,
   };
 
-  const room = limit - sizeOf(JSON.stringify(envelope));
+  const room = limit.bytes - sizeOf(JSON.stringify(envelope));
 
-  return {
-    ok: true,
-    value: cutText(text, room, room).map((piece, index) => ({
-      event: { itemId, text: piece, type: "textAppended" },
-      kind: "event",
-      sequence: sequence + index,
-      sessionId,
-    })),
-  };
+  return cutText(text, room, room).map((piece, index) => ({
+    event: { itemId, text: piece, type: "textAppended" },
+    kind: "event",
+    sequence: sequence + index,
+    sessionId,
+  }));
 };
 
-export { itemPutEvents, smallestMessageLimit, snapshotParts, textAppendedEvents };
+export { itemPutEvents, snapshotParts, textAppendedEvents };
 
 export type { ItemPut, SessionNow, TextAppended };

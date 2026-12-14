@@ -7,6 +7,16 @@ import type {
   viewOf,
 } from "@dm-bench/contract";
 import {
+  MessageLimit,
+  itemPutEvents,
+  jsonValueSchema,
+  readHostMessage,
+  smallestMessageLimit,
+  snapshotParts,
+  textAppendedEvents,
+  writeMessage,
+} from "@dm-bench/contract";
+import {
   array,
   boolean,
   check,
@@ -25,15 +35,6 @@ import {
   tuple,
 } from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-  itemPutEvents,
-  jsonValueSchema,
-  readHostMessage,
-  smallestMessageLimit,
-  snapshotParts,
-  textAppendedEvents,
-  writeMessage,
-} from "@dm-bench/contract";
 import { viewAfterParts } from "./follow-through.ts";
 
 const encoder = new TextEncoder();
@@ -134,7 +135,11 @@ const limitsTried = 4;
 
 const largestLimitTried = smallestMessageLimit * limitsTried;
 
-const aLimit = integer({ max: largestLimitTried, min: smallestMessageLimit });
+// A limit the contract checked, from any number of bytes it accepts; a refused one is no limit.
+const aLimit = integer({ max: largestLimitTried, min: smallestMessageLimit })
+  .map((bytes) => MessageLimit.read(bytes))
+  .filter((limit) => limit.ok)
+  .map((limit) => limit.value);
 
 /* A property stops after this time and counts as failed then, so that a run that does not end
    comes back as a failure. Shrinking a counterexample of long texts takes most of the time. */
@@ -176,10 +181,9 @@ const arrivalOrder = (parts: readonly Snapshot[]): readonly string[] =>
 const snapshotAt = (
   attachId: string,
   session: SessionNow,
-  limit: number,
+  limit: MessageLimit,
 ): Delivered & { readonly order: readonly string[] } => {
-  const parts = snapshotParts(attachId, session, limit);
-  const texts = parts.ok ? parts.value.map((message) => writeMessage(message)) : [];
+  const texts = snapshotParts(attachId, session, limit).map((message) => writeMessage(message));
   const received = read(texts).filter((message) => message.kind === "snapshot");
 
   return { order: arrivalOrder(received), texts, view: viewAfterParts(received, []) };
@@ -188,17 +192,17 @@ const snapshotAt = (
 const emptySession = { items: [], sequence: 0, sessionId: "session-1", state: "running" } as const;
 
 // What a Client gets from the events that put one item after an empty snapshot.
-const itemPutAt = (item: Item, limit: number): Delivered => {
+const itemPutAt = (item: Item, limit: MessageLimit): Delivered => {
   const empty = snapshotParts("attach-1", emptySession, limit);
   const events = itemPutEvents({ item, sequence: 1, sessionId: "session-1" }, limit);
-  const texts = events.ok ? events.value.map((message) => writeMessage(message)) : [];
+  const texts = events.map((message) => writeMessage(message));
   const received = read(texts).filter((message) => message.kind === "event");
 
-  return { texts, view: viewAfterParts(empty.ok ? empty.value : [], received) };
+  return { texts, view: viewAfterParts(empty, received) };
 };
 
 // What a Client gets from the events that append a text to an empty text item of a snapshot.
-const textAppendedAt = (text: string, limit: number): Delivered => {
+const textAppendedAt = (text: string, limit: MessageLimit): Delivered => {
   const item: Item = { complete: false, itemId: "item-1", position: 0, text: "", type: "text" };
   const before = snapshotParts("attach-1", { ...emptySession, items: [item] }, limit);
 
@@ -207,10 +211,10 @@ const textAppendedAt = (text: string, limit: number): Delivered => {
     limit,
   );
 
-  const texts = events.ok ? events.value.map((message) => writeMessage(message)) : [];
+  const texts = events.map((message) => writeMessage(message));
   const received = read(texts).filter((message) => message.kind === "event");
 
-  return { texts, view: viewAfterParts(before.ok ? before.value : [], received) };
+  return { texts, view: viewAfterParts(before, received) };
 };
 
 const oversized = (texts: readonly string[], limit: number): readonly number[] =>
@@ -223,18 +227,23 @@ describe("the largest size of a message, for any limit", () => {
     expect.hasAssertions();
 
     const details = check(
-      property(anId, aSession, aLimit, (attachId: string, session: SessionNow, limit: number) => {
-        const { order, texts, view } = snapshotAt(attachId, session, limit);
-        const { sequence, state } = session;
-        const newestFirst = session.items.toSorted(byPosition).toReversed();
+      property(
+        anId,
+        aSession,
+        aLimit,
+        (attachId: string, session: SessionNow, limit: MessageLimit) => {
+          const { order, texts, view } = snapshotAt(attachId, session, limit);
+          const { sequence, state } = session;
+          const newestFirst = session.items.toSorted(byPosition).toReversed();
 
-        expect(oversized(texts, limit)).toStrictEqual([]);
-        expect(order).toStrictEqual(newestFirst.map(({ itemId }) => itemId));
-        expect(view).toStrictEqual({
-          ok: true,
-          value: { items: session.items.toSorted(byPosition), sequence, state },
-        });
-      }),
+          expect(oversized(texts, limit.bytes)).toStrictEqual([]);
+          expect(order).toStrictEqual(newestFirst.map(({ itemId }) => itemId));
+          expect(view).toStrictEqual({
+            ok: true,
+            value: { items: session.items.toSorted(byPosition), sequence, state },
+          });
+        },
+      ),
       propertyTime,
     );
 
@@ -245,11 +254,11 @@ describe("the largest size of a message, for any limit", () => {
     expect.hasAssertions();
 
     const details = check(
-      property(someItems, aLimit, (items: readonly Item[], limit: number) => {
+      property(someItems, aLimit, (items: readonly Item[], limit: MessageLimit) => {
         for (const item of items) {
           const { texts, view } = itemPutAt(item, limit);
 
-          expect(oversized(texts, limit)).toStrictEqual([]);
+          expect(oversized(texts, limit.bytes)).toStrictEqual([]);
           expect(view).toMatchObject({ ok: true, value: { items: [item] } });
         }
       }),
@@ -265,10 +274,10 @@ describe("a piece of a streaming answer, for any limit", () => {
     expect.hasAssertions();
 
     const details = check(
-      property(anyText, aLimit, (text: string, limit: number) => {
+      property(anyText, aLimit, (text: string, limit: MessageLimit) => {
         const { texts, view } = textAppendedAt(text, limit);
 
-        expect(oversized(texts, limit)).toStrictEqual([]);
+        expect(oversized(texts, limit.bytes)).toStrictEqual([]);
         expect(view).toMatchObject({ ok: true, value: { items: [{ text }] } });
       }),
       propertyTime,
@@ -282,20 +291,17 @@ describe("a piece of a streaming answer, for any limit", () => {
 
     const events = textAppendedEvents(
       { itemId: "item-1", sequence: 7, sessionId: "session-1", text: "Hello." },
-      smallestMessageLimit,
+      MessageLimit.smallest,
     );
 
-    expect(events).toStrictEqual({
-      ok: true,
-      value: [
-        {
-          event: { itemId: "item-1", text: "Hello.", type: "textAppended" },
-          kind: "event",
-          sequence: 7,
-          sessionId: "session-1",
-        },
-      ],
-    });
+    expect(events).toStrictEqual([
+      {
+        event: { itemId: "item-1", text: "Hello.", type: "textAppended" },
+        kind: "event",
+        sequence: 7,
+        sessionId: "session-1",
+      },
+    ]);
   });
 });
 
@@ -322,21 +328,53 @@ describe("the smallest limit", () => {
       state: "stopNotConfirmed",
     } as const;
 
-    const { texts, view } = snapshotAt(longestId, session, smallestMessageLimit);
+    const { texts, view } = snapshotAt(longestId, session, MessageLimit.smallest);
 
     expect(oversized(texts, smallestMessageLimit)).toStrictEqual([]);
     expect(view).toMatchObject({ ok: true, value: { items: [item] } });
   });
+});
 
-  it("refuse a limit below the smallest one", () => {
+describe("a checked limit", () => {
+  it("is the smallest one, of its number of bytes", () => {
+    expect.hasAssertions();
+    expect(MessageLimit.smallest.bytes).toBe(smallestMessageLimit);
+  });
+
+  it("reads any number of bytes at or above it as a checked limit of that many bytes", () => {
+    expect.hasAssertions();
+
+    const details = check(
+      property(integer({ max: largestLimitTried, min: smallestMessageLimit }), (bytes: number) => {
+        expect(MessageLimit.read(bytes)).toMatchObject({ ok: true, value: { bytes } });
+      }),
+      propertyTime,
+    );
+
+    expect(defaultReportMessage(details)).toBeUndefined();
+  });
+
+  it("is refused below the smallest one, and for a number that is no limit", () => {
     expect.hasAssertions();
 
     const oneByte = 1;
     const belowTheSmallest = smallestMessageLimit - oneByte;
 
-    expect(snapshotParts("attach-1", emptySession, belowTheSmallest)).toMatchObject({
-      failure: { code: "limitTooSmall" },
-      ok: false,
-    });
+    expect([belowTheSmallest, Number.NaN].map((bytes) => MessageLimit.read(bytes))).toStrictEqual([
+      {
+        failure: {
+          code: "limitTooSmall",
+          message: "A limit of 4095 bytes is below the smallest one, 4096.",
+        },
+        ok: false,
+      },
+      {
+        failure: {
+          code: "limitTooSmall",
+          message: "A limit of NaN bytes is below the smallest one, 4096.",
+        },
+        ok: false,
+      },
+    ]);
   });
 });

@@ -1,6 +1,7 @@
 import type { Harness } from "./harness/harness.ts";
 import type { Limits } from "./limits.ts";
 import type { StopReport } from "./host/parts.ts";
+import { describe } from "./described.ts";
 import { startHost } from "./start.ts";
 
 /* The Host as a program: it starts a Host, writes one JSON line with the address a Client
@@ -23,6 +24,8 @@ const allEnded = 0;
 
 const notAllEnded = 1;
 
+const none = 0;
+
 const failureLine = (message: string): string => JSON.stringify({ failure: message });
 
 // The exit code of a stop, after each process not confirmed ended is named.
@@ -31,7 +34,20 @@ const codeOf = (report: StopReport, writeError: (line: string) => void): number 
     writeError(failureLine(`Session ${sessionId} was not confirmed ended: ${reason}`));
   }
 
-  return report.sessions.notConfirmed.length === allEnded ? allEnded : notAllEnded;
+  return report.sessions.notConfirmed.length === none ? allEnded : notAllEnded;
+};
+
+/* Waits until the program is to stop. A wait that fails, such as an input that breaks, stops the
+   program as well, so that the Host is never left running; its error output says why. */
+const waitForTheStop = async (
+  stopWhen: Readonly<Promise<string>>,
+  writeError: (line: string) => void,
+): Promise<void> => {
+  try {
+    await stopWhen;
+  } catch (error) {
+    writeError(failureLine(`The wait for the stop failed: ${describe(error)}`));
+  }
 };
 
 const runProgram = async ({
@@ -57,7 +73,7 @@ const runProgram = async ({
   }
 
   writeOutput(JSON.stringify({ url: started.value.url }));
-  await stopWhen;
+  await waitForTheStop(stopWhen, writeError);
 
   const report = await started.value.stop();
 

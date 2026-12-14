@@ -1,4 +1,4 @@
-import type { Event, Item, Result, SessionState } from "@dm-bench/contract";
+import type { Event, Item, MessageLimit, SessionState } from "@dm-bench/contract";
 import { itemPutEvents, snapshotParts, textAppendedEvents, writeMessage } from "@dm-bench/contract";
 
 /* What a Session holds for its Clients: its items in the order of their positions, the number of
@@ -25,15 +25,10 @@ const start = 0;
 // Each event's sequence number is one more than the last.
 const step = 1;
 
-/* The contract cuts to a limit at least its smallest, and limitsOf never gives a smaller one; a
-   cut that fails would send nothing. */
-const partsWithin = <Part>(parts: Result<readonly Part[], "limitTooSmall">): readonly Part[] =>
-  parts.ok ? parts.value : [];
-
 class Conversation {
   readonly #items: Item[] = [];
 
-  readonly #limit: number;
+  readonly #limit: MessageLimit;
 
   readonly #sessionId: string;
 
@@ -43,7 +38,7 @@ class Conversation {
 
   #state: SessionState = "ready";
 
-  public constructor(sessionId: string, limit: number) {
+  public constructor(sessionId: string, limit: MessageLimit) {
     this.#sessionId = sessionId;
     this.#limit = limit;
   }
@@ -64,16 +59,14 @@ class Conversation {
 
     this.#items[grown.position] = grown;
     this.#emit(
-      partsWithin(
-        textAppendedEvents(
-          {
-            itemId: grown.itemId,
-            sequence: this.#sequence + step,
-            sessionId: this.#sessionId,
-            text: piece,
-          },
-          this.#limit,
-        ),
+      textAppendedEvents(
+        {
+          itemId: grown.itemId,
+          sequence: this.#sequence + step,
+          sessionId: this.#sessionId,
+          text: piece,
+        },
+        this.#limit,
       ),
     );
 
@@ -92,7 +85,7 @@ class Conversation {
       this.#limit,
     );
 
-    for (const part of partsWithin(parts)) {
+    for (const part of parts) {
       watcher.send(writeMessage(part));
     }
 
@@ -107,11 +100,9 @@ class Conversation {
   public put(item: Item): void {
     this.#items[item.position] = item;
     this.#emit(
-      partsWithin(
-        itemPutEvents(
-          { item, sequence: this.#sequence + step, sessionId: this.#sessionId },
-          this.#limit,
-        ),
+      itemPutEvents(
+        { item, sequence: this.#sequence + step, sessionId: this.#sessionId },
+        this.#limit,
       ),
     );
   }

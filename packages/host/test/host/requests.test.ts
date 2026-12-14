@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { showing, statusesOf } from "./views.ts";
 import { valueOf, viewWhen } from "./steps.ts";
 import type { SessionView } from "@dm-bench/contract";
 import type { TestClient } from "#test/test-client/test-client.ts";
-import { statusesOf } from "./views.ts";
 import { withTurn } from "./with-host.ts";
 
 /* What becomes of a permission request within its turn: answered, denied, or withdrawn by the
    Harness; and a turn with two of them open. */
-
-const isRunning = (view: SessionView): boolean => view.state === "running";
 
 const waitingFor =
   (requests: number) =>
@@ -20,13 +18,13 @@ const one = 1;
 
 const two = 2;
 
-// Allows a request, and gives the state the Session shows once everything the Host sent has come.
-const allowAndLook = async (
+// Answers a request, and gives the state the Session shows once everything the Host sent has come.
+const answerAndLook = async (
   client: TestClient,
   sessionId: string,
-  requestId: string,
+  { decision, requestId }: { readonly decision: "allow" | "deny"; readonly requestId: string },
 ): Promise<string> => {
-  await client.request("answerPermission", { answer: { decision: "allow" }, requestId, sessionId });
+  await client.request("answerPermission", { answer: { decision }, requestId, sessionId });
   await client.settle();
 
   return valueOf(client.view(sessionId)).state;
@@ -46,7 +44,7 @@ describe("a permission request of a running turn", () => {
         sessionId,
       });
 
-      const view = await viewWhen(client, sessionId, isRunning);
+      const view = await viewWhen(client, sessionId, showing("running"));
 
       await client.close();
 
@@ -69,7 +67,7 @@ describe("a permission request of a running turn", () => {
       await viewWhen(client, sessionId, waitingFor(one));
       standIn.last(sessionId).withdraw(askId);
 
-      const view = await viewWhen(client, sessionId, isRunning);
+      const view = await viewWhen(client, sessionId, showing("running"));
 
       await client.close();
 
@@ -81,25 +79,43 @@ describe("a permission request of a running turn", () => {
 });
 
 describe("two permission requests of one turn", () => {
-  it("keep the Session waiting until both are answered", async () => {
+  it("keep the Session waiting until both are answered, and each answer reaches the Harness for its own request", async () => {
     expect.hasAssertions();
 
     const { seen } = await withTurn(async ({ client, sessionId, standIn }) => {
-      standIn.last(sessionId).ask("Write");
-      standIn.last(sessionId).ask("Bash");
+      const write = standIn.last(sessionId).ask("Write");
+      const bash = standIn.last(sessionId).ask("Bash");
+
       await viewWhen(client, sessionId, waitingFor(two));
 
-      const between = await allowAndLook(client, sessionId, "request-1");
+      // The second first, so that an answer handed over for the wrong request shows.
+      const between = await answerAndLook(client, sessionId, {
+        decision: "deny",
+        requestId: "request-2",
+      });
 
-      await allowAndLook(client, sessionId, "request-2");
+      await answerAndLook(client, sessionId, { decision: "allow", requestId: "request-1" });
 
-      const view = await viewWhen(client, sessionId, isRunning);
+      const view = await viewWhen(client, sessionId, showing("running"));
 
       await client.close();
 
-      return { between, statuses: statusesOf(view) };
+      return {
+        answers: [...standIn.last(sessionId).answers],
+        asked: { bash, write },
+        between,
+        statuses: statusesOf(view),
+      };
     });
 
-    expect(seen).toStrictEqual({ between: "waitingForAnswer", statuses: ["allowed", "allowed"] });
+    expect(seen).toStrictEqual({
+      answers: [
+        { askId: seen.asked.bash, decision: "deny" },
+        { askId: seen.asked.write, decision: "allow" },
+      ],
+      asked: { bash: "ask-2", write: "ask-1" },
+      between: "waitingForAnswer",
+      statuses: ["allowed", "denied"],
+    });
   });
 });

@@ -63,7 +63,7 @@ class Host implements HostHands {
           raise({ event: "upgrade", payload: upgrade });
         },
       },
-      messageLimit: parts.limits.message,
+      messageLimit: parts.limits.message.bytes,
     });
     this.#stopping = new Stopping({ host: parts, raise, server: this.#server });
     this.listening = this.#server.listening;

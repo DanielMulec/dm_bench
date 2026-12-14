@@ -1,11 +1,12 @@
 import type { Item, SessionNow } from "@dm-bench/contract";
-import { describe, expect, it } from "vitest";
 import {
+  MessageLimit,
   itemPutEvents,
   smallestMessageLimit,
   snapshotParts,
   writeMessage,
 } from "@dm-bench/contract";
+import { describe, expect, it } from "vitest";
 import type { AttachResult } from "./sessions.ts";
 import type { Script } from "./scripted-peer.ts";
 import type { TestClient } from "./test-client.ts";
@@ -31,9 +32,9 @@ const snapshotsOf =
       ];
     }
 
-    const parts = snapshotParts(message.id, session, smallestMessageLimit);
-
-    return parts.ok ? parts.value.map((part) => writeMessage(part)) : [];
+    return snapshotParts(message.id, session, MessageLimit.smallest).map((part) =>
+      writeMessage(part),
+    );
   };
 
 // Attaches the test Client to one Session and gives the result.
@@ -72,9 +73,7 @@ const sessionTwo: SessionNow = { items: [], sequence: 9, sessionId: "session-2",
 
 const onePart = 1;
 
-const partsOfSessionOne = snapshotParts("attach-1", sessionOne, smallestMessageLimit);
-
-const partCountOfSessionOne = partsOfSessionOne.ok ? partsOfSessionOne.value.length : onePart;
+const partCountOfSessionOne = snapshotParts("attach-1", sessionOne, MessageLimit.smallest).length;
 
 const stateChanged = (sessionId: string, sequence: number): string =>
   writeMessage({
@@ -160,20 +159,57 @@ describe("many Sessions", () => {
   });
 });
 
+const secondAttach = 2;
+
+/* The peer answers the second attach to Session 1 with an event of the Session between the first
+   two parts of its snapshot, which the contract does not allow (E5). */
+const eventInsideTheSecondSnapshot = (): Script => {
+  const answer = snapshotsOf(() => [sessionOne]);
+  let attaches = 0;
+
+  return (message) => {
+    const [first = "", ...rest] = answer(message);
+
+    if (message.kind === "attach") {
+      attaches += onePart;
+    }
+
+    return attaches === secondAttach
+      ? [first, stateChanged("session-1", nextAfter(sessionOne)), ...rest]
+      : [first, ...rest];
+  };
+};
+
+describe("a Client that attaches again", () => {
+  it("refuses an event that comes between the parts of the new snapshot", async () => {
+    expect.hasAssertions();
+
+    const [firstReason] = await talkTo(eventInsideTheSecondSnapshot(), async (client) => {
+      await client.attach("session-1");
+
+      await expect(client.attach("session-1")).rejects.toThrow("between the parts");
+      await expect(client.close()).rejects.toThrow("between the parts");
+
+      return client.takeRefusals().map(({ reason }) => reason);
+    });
+
+    expect(firstReason).toBe(
+      "An event of Session session-1 came between the parts of its snapshot.",
+    );
+  });
+});
+
 // A second long answer that the Host puts while the first Client follows the Session.
 const laterAnswer: Item = { ...longAnswer, itemId: "item-3", position: 2 };
 
 const putLaterAnswer = itemPutEvents(
   { item: laterAnswer, sequence: nextAfter(sessionOne), sessionId: "session-1" },
-  smallestMessageLimit,
+  MessageLimit.smallest,
 );
 
 const eventsAfterSessionOne = [
-  ...(putLaterAnswer.ok ? putLaterAnswer.value.map((message) => writeMessage(message)) : []),
-  stateChanged(
-    "session-1",
-    nextAfter(sessionOne) + (putLaterAnswer.ok ? putLaterAnswer.value.length : onePart),
-  ),
+  ...putLaterAnswer.map((message) => writeMessage(message)),
+  stateChanged("session-1", nextAfter(sessionOne) + putLaterAnswer.length),
 ];
 
 describe("a late Client", () => {

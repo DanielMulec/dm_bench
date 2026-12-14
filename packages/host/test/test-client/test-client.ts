@@ -87,6 +87,10 @@ const responseTo =
 interface TestClient {
   readonly attach: (sessionId: string) => Promise<AttachResult>;
   readonly close: () => Promise<void>;
+  // Waits until the connection has closed, whichever side closed it.
+  readonly closed: () => Promise<"closed">;
+  // Closes at once, without waiting for the answers still to come; they end as connectionClosed.
+  readonly leave: () => Promise<void>;
   readonly request: <Method extends MethodName>(
     method: Method,
     params: Params<Method>,
@@ -142,11 +146,10 @@ class WebSocketTestClient implements TestClient {
 
   public async attach(sessionId: string): Promise<AttachResult> {
     const id = crypto.randomUUID();
-    const attached = hear(this.#listenFor(id), this.#sessions.attaching(sessionId));
 
-    this.#socket.send(writeMessage({ id, kind: "attach", sessionId }));
-
-    const result = await attached;
+    const result = await hear(this.#listenFor(id), this.#sessions.attaching(sessionId), () => {
+      this.#socket.send(writeMessage({ id, kind: "attach", sessionId }));
+    });
 
     return result;
   }
@@ -162,36 +165,47 @@ class WebSocketTestClient implements TestClient {
     this.#inbox.failOnUntakenRefusals();
   }
 
+  public async closed(): Promise<"closed"> {
+    await this.#listening;
+
+    return "closed";
+  }
+
+  public async leave(): Promise<void> {
+    this.#socket.close();
+    await this.#listening;
+    this.#inbox.failOnUntakenRefusals();
+  }
+
   public async request<Method extends MethodName>(
     method: Method,
     params: Params<Method>,
   ): Promise<RequestResult<Method>> {
     const id = crypto.randomUUID();
-    const answered = hear(this.#listenFor(id), (arrival) => resultHeard(method, arrival));
 
-    this.#socket.send(writeRequest({ id, kind: "request", method, params }));
-
-    const result = await answered;
+    const result = await hear(
+      this.#listenFor(id),
+      (arrival) => resultHeard(method, arrival),
+      () => {
+        this.#socket.send(writeRequest({ id, kind: "request", method, params }));
+      },
+    );
 
     return result;
   }
 
   public async sendBinary(text: string): Promise<Response> {
-    const answer = hear(this.#listenFor(noOwner), responseTo(text));
-
-    this.#socket.send(new TextEncoder().encode(text));
-
-    const response = await answer;
+    const response = await hear(this.#listenFor(noOwner), responseTo(text), () => {
+      this.#socket.send(new TextEncoder().encode(text));
+    });
 
     return response;
   }
 
   public async sendText(text: string): Promise<Response> {
-    const answer = hear(this.#listenFor(readableIdOf(text)), responseTo(text));
-
-    this.#socket.send(text);
-
-    const response = await answer;
+    const response = await hear(this.#listenFor(readableIdOf(text)), responseTo(text), () => {
+      this.#socket.send(text);
+    });
 
     return response;
   }
@@ -228,6 +242,9 @@ class WebSocketTestClient implements TestClient {
         arrival.arrived === "closed"
           ? { description: "The connection closed before the view met it.", heard: "failure" }
           : meetsCondition(),
+      () => {
+        // A wait for a view sends nothing; it listens to what changes the view.
+      },
     );
 
     return view;
@@ -260,10 +277,9 @@ class WebSocketTestClient implements TestClient {
      comes, nothing sent before it is still on the way. */
   public async settle(): Promise<void> {
     const id = crypto.randomUUID();
-    const settled = hear(this.#listenFor(id), settledBy(id));
-
-    this.#socket.send(JSON.stringify({ id, kind: "settle" }));
-    await settled;
+    await hear(this.#listenFor(id), settledBy(id), () => {
+      this.#socket.send(JSON.stringify({ id, kind: "settle" }));
+    });
   }
 }
 

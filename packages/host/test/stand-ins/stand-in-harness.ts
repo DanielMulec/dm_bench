@@ -1,7 +1,9 @@
-import type { Behaviour, Call, HowItFails, Injected, Owner } from "./stand-in-process.ts";
+import type { Behaviour, Owner } from "./stand-in-process.ts";
+import type { Call, HowItFails, Injected } from "./failures.ts";
 import type { Harness, HarnessProcess, SessionPlace } from "@dm-bench/host";
-import { StandInProcess, failedWith } from "./stand-in-process.ts";
 import type { Result } from "@dm-bench/contract";
+import { StandInProcess } from "./stand-in-process.ts";
+import { failedWith } from "./failures.ts";
 
 /* The stand-in for a Harness that the tests write themselves (spec, "Substitution"). The test acts
    as the Harness through it: it pushes what a Harness reports, decides how each process answers
@@ -16,6 +18,15 @@ const obliging: Behaviour = { onClose: "end", onInterrupt: "endTurn" };
 // Injected failures are counted from one.
 const firstCount = 1;
 
+// A failure planned without words of its own is named by its count; its words may be empty.
+const counted: unique symbol = Symbol("counted");
+
+// A planned failure, and its words.
+interface Planned {
+  readonly how: HowItFails;
+  readonly words: string | typeof counted;
+}
+
 class StandIn implements Harness, Owner {
   public readonly behaviour: () => Behaviour;
 
@@ -25,7 +36,7 @@ class StandIn implements Harness, Owner {
 
   readonly #last = new Map<string, StandInProcess>();
 
-  readonly #planned = new Map<Call, HowItFails[]>();
+  readonly #planned = new Map<Call, Planned[]>();
 
   #current: Behaviour;
 
@@ -56,19 +67,24 @@ class StandIn implements Harness, Owner {
     this.#failing = failing;
   }
 
-  // Makes the next call of this kind fail in this way.
-  public failNext(call: Call, how: HowItFails): void {
-    this.#planned.set(call, [...(this.#planned.get(call) ?? []), how]);
+  // Makes the next call of this kind fail in this way, with these words or with words that count it.
+  public failNext(call: Call, how: HowItFails, words: string | typeof counted = counted): void {
+    this.#planned.set(call, [...(this.#planned.get(call) ?? []), { how, words }]);
   }
 
   public failure(call: Call): Injected | "works" {
-    const how = this.#failing ? (this.#planned.get(call)?.shift() ?? "works") : "works";
+    const planned = this.#failing ? (this.#planned.get(call)?.shift() ?? "works") : "works";
 
-    if (how === "works") {
+    if (planned === "works") {
       return "works";
     }
 
-    const message = `injected failure ${this.#injected.length + firstCount} (${call}, ${how})`;
+    const { how, words } = planned;
+
+    const message =
+      words === counted
+        ? `injected failure ${this.#injected.length + firstCount} (${call}, ${how})`
+        : words;
 
     this.#injected.push(message);
 

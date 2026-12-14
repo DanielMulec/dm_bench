@@ -19,27 +19,9 @@ const sampling = {
 
 /* The bytes a piece of code allocates while it runs, from V8's sampling heap profiler. A count of
    work, not a time: load on the machine does not change it, so a test of how work grows with the
-   size of its input can hold it. */
-const allocatedBytes = async (run: () => void): Promise<number> => {
-  const session = new Session();
-
-  session.connect();
-
-  try {
-    await session.post("HeapProfiler.startSampling", sampling);
-    run();
-
-    const { profile } = await session.post("HeapProfiler.stopSampling");
-
-    return bytesBelow(profile.head);
-  } finally {
-    session.disconnect();
-  }
-};
-
-/* The bytes allocated while an asynchronous piece of work runs, for work that goes over a socket:
-   everything the process allocates meanwhile counts, the Host's work and the Client's alike. */
-const allocatedBytesWhile = async (run: () => Promise<void>): Promise<number> => {
+   size of its input can hold it. For work that goes over a socket, everything the process
+   allocates meanwhile counts, the Host's work and the Client's alike. */
+const allocatedBytes = async (run: () => Promise<void> | void): Promise<number> => {
   const session = new Session();
 
   session.connect();
@@ -56,4 +38,4 @@ const allocatedBytesWhile = async (run: () => Promise<void>): Promise<number> =>
   }
 };
 
-export { allocatedBytes, allocatedBytesWhile };
+export { allocatedBytes };

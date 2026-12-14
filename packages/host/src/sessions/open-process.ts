@@ -1,3 +1,4 @@
+import type { Background, Settled } from "#host/background/background.ts";
 import type {
   Decision,
   Done,
@@ -8,7 +9,6 @@ import type {
   SessionPlace,
 } from "#host/harness/harness.ts";
 import { guarded, interruptOf } from "#host/harness/guard.ts";
-import type { Background } from "#host/background/background.ts";
 import type { Result } from "@dm-bench/contract";
 
 /* The Harness process of a Session, while the Session has one. Every call to it is made inside
@@ -27,8 +27,18 @@ interface ProcessContext {
   readonly sessionId: string;
 }
 
-// Why a call that gives nothing back failed, or nothing when it worked.
-const reasonOf = (done: Done): string => (done.ok ? "" : done.failure.message);
+// The words of a failure, also when the Harness gave none.
+const wordsOf = (reason: string): string =>
+  reason === "" ? "The Harness gave no reason." : reason;
+
+// Why an interrupt failed, by a failed result or by a rejection, or "worked".
+const failureOf = (outcome: Settled<Done>): string => {
+  if (!outcome.ok) {
+    return wordsOf(outcome.reason);
+  }
+
+  return outcome.value.ok ? "worked" : wordsOf(outcome.value.failure.message);
+};
 
 class OpenProcess {
   readonly #context: ProcessContext;
@@ -55,9 +65,9 @@ class OpenProcess {
     this.#context.background.run({
       name: `the interrupt of Session ${this.#context.sessionId}`,
       settled: (outcome) => {
-        const reason = outcome.ok ? reasonOf(outcome.value) : outcome.reason;
+        const reason = failureOf(outcome);
 
-        if (reason !== "") {
+        if (reason !== "worked") {
           this.#context.interruptFailed({ reason, stop });
         }
       },

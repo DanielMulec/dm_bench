@@ -26,8 +26,6 @@ interface HttpRefusal {
   readonly statusText: string;
 }
 
-type Verdict = { readonly let: true } | { readonly let: false; readonly refusal: HttpRefusal };
-
 const forbidden = 403;
 
 const unauthorized = 401;
@@ -44,39 +42,27 @@ const sameToken = (given: string, token: string): boolean =>
 const tokenIn = (url: string | undefined): string =>
   URL.parse(url ?? "/", "http://127.0.0.1")?.searchParams.get(tokenParameter) ?? "";
 
-const judgeUpgrade = (door: Door, { origin = "", url }: Knock): Verdict => {
+// The gate's judgement as the Host's table uses it: a refusal, or "let in".
+const judgeRequest = (door: Door, { origin = "", url }: Knock): HttpRefusal | "let in" => {
   if (origin !== "" && !door.allowedOrigins.includes(origin)) {
     return {
-      let: false,
-      refusal: {
-        code: "originNotAllowed",
-        message: `A connection from ${origin} is not allowed.`,
-        status: forbidden,
-        statusText: "Forbidden",
-      },
+      code: "originNotAllowed",
+      message: `A connection from ${origin} is not allowed.`,
+      status: forbidden,
+      statusText: "Forbidden",
     };
   }
 
   if (!sameToken(tokenIn(url), door.token)) {
     return {
-      let: false,
-      refusal: {
-        code: "tokenNotValid",
-        message: "The connection needs the token of this launch of the Host.",
-        status: unauthorized,
-        statusText: "Unauthorized",
-      },
+      code: "tokenNotValid",
+      message: "The connection needs the token of this launch of the Host.",
+      status: unauthorized,
+      statusText: "Unauthorized",
     };
   }
 
-  return { let: true };
-};
-
-// The gate's judgement as the Host's table uses it: a refusal, or "let in".
-const judgeRequest = (door: Door, knock: Knock): HttpRefusal | "let in" => {
-  const verdict = judgeUpgrade(door, knock);
-
-  return verdict.let ? "let in" : verdict.refusal;
+  return "let in";
 };
 
 export { judgeRequest, tokenParameter };

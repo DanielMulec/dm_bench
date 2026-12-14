@@ -10,7 +10,7 @@ Daniel agreed to the stop with `interrupt` and `close` and to the rule for reque
 
 ## What the SDK's `close` does
 
-This was read in Agent SDK 0.3.337 and not run, and Daniel agreed on 14 December 2026 to record it here. `close()` ends the input of the `claude` process and sends SIGTERM after 2 s if the process still lives, and SIGKILL 5 s later. SIGTERM asks a process to end; SIGKILL is an order it cannot refuse. Both go to that process only and not to what it started. `close()` returns nothing, and the SDK's own wait for the exit gives up after 2 s. So "never kills the process outright" holds for the Host's own code, and the Host learns of an end only from the process's own exit.
+This was read in Agent SDK 0.3.337 and not run, and Daniel agreed on 14 December 2026 to record it here. `close()` ends the input of the `claude` process and sends SIGTERM after 2 s if the process still lives, and SIGKILL 5 s later. SIGTERM asks a process to end; SIGKILL is an order it cannot refuse. Both go to that process only and not to what it started. `close()` returns nothing, and the SDK's own wait for the exit gives up after 2 s. These timers run in the Host's own process, so the SIGKILL comes only while the Host lives; when the Host's process exits, the SDK's exit hook sends SIGTERM to every `claude` it started, and nothing more. So "never kills the process outright" holds for the Host's own code, and the Host learns of an end only from the process's own exit.
 
 ## What was measured
 
@@ -32,7 +32,7 @@ The check of 6 December 2026 (Claude Code 2.1.337, Agent SDK 0.3.337) adds three
 - **`return` on the message loop.** T3 Code's source says that it "queues behind a pending CLI read and deadlocks interruption". In the probe it returned only when the loop ended, about 2 s after the call.
 - **Relying on the SDK's own guard.** It covers `close` and not `interrupt`, and it was seen in one SDK version only. The Host's rule holds for any Harness, also for the stand-in of the tests and for a later Harness without such a guard.
 
-T3 Code drops a withdrawn request, refuses a request when no turn is running, and always calls `close` after `interrupt`. Orca drops a withdrawn request, has no refusal for a request without a turn, and ends the process without the SDK's `close`. When a user's stop of a turn is not confirmed in time, T3 Code goes no further by itself, as the Host does: the turn stays open, and a "Force stop" button is offered. Orca goes on by itself, up to a kill of the process tree, and when it still cannot prove the exit it keeps the Session and reports no end. All of this was read, not run: the path of a stop that is not confirmed was observed in neither app.
+T3 Code drops a withdrawn request, refuses a request when no turn is running, and always calls `close` after `interrupt`. Orca drops a withdrawn request, has no refusal for a request without a turn, and ends the process without the SDK's `close`. When a user's stop of a turn is not confirmed in time, T3 Code has already closed the process by itself and goes no further: the turn stays open, and a "Force stop" button is offered. The Host stops one step earlier: it does not close by itself, and a second Stop asks for the close. Orca goes on by itself, up to a kill of the process tree, and when it still cannot prove the exit it keeps the Session and reports no end. All of this was read, not run: the path of a stop that is not confirmed was observed in neither app.
 
 ## Consequences
 

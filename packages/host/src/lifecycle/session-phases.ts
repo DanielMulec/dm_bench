@@ -25,12 +25,12 @@ const sessionPhases = [
   },
   {
     means:
-      "The Host asked the Harness to interrupt the turn and waits for the turn's end, at most for the turn-stop limit (10 s).",
+      "The Host asked the Harness to interrupt the turn and waits for the turn's end, at most for the turn-stop limit (10 s by default).",
     phase: "stopping",
   },
   {
     means:
-      "The Host asked the Harness to close the process and waits until its end is confirmed, at most for the process limit (8 s).",
+      "The Host asked the Harness to close the process and waits until its end is confirmed, at most for the process limit (8 s by default).",
     phase: "closing",
   },
   {
@@ -56,7 +56,10 @@ const sessionEvents = [
   { event: "withdrawn", label: "The Harness withdraws a permission request" },
   { event: "turnEnded", label: "The Harness says the turn ended" },
   { event: "processEnded", label: "The process's output ends: the process has ended" },
-  { event: "interruptFailed", label: "The Harness's interrupt fails" },
+  {
+    event: "interruptFailed",
+    label: "The Harness's interrupt fails: a failed result or a rejection, with or without words",
+  },
   { event: "limitPassed", label: "The limit of the stop under way passes" },
   { event: "hostStops", label: "The Host begins to stop" },
 ] as const satisfies readonly EventEntry<string>[];

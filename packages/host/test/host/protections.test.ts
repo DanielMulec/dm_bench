@@ -43,6 +43,17 @@ describe("the token of a launch", () => {
     expect(seen).toStrictEqual({ answer: "upgraded" });
   });
 
+  it("lets in a Client that brings it as `?token=` in an address it wrote itself", async () => {
+    expect.hasAssertions();
+
+    const { seen } = await withHost(
+      { harness: new StandIn() },
+      knocking((host) => withToken(host, host.token)),
+    );
+
+    expect(seen).toStrictEqual({ answer: "upgraded" });
+  });
+
   it("refuses a connection without a token with 401 and tokenNotValid", async () => {
     expect.hasAssertions();
 
@@ -126,5 +137,23 @@ describe("a request that is not a WebSocket", () => {
       body: JSON.stringify({ code: "upgradeRequired", message: "The Host speaks only WebSocket." }),
       status: 426,
     });
+  });
+
+  it("names the protocol it speaks in the answer's Upgrade header, as HTTP asks of a 426", async () => {
+    expect.hasAssertions();
+
+    const { seen } = await withHost({ harness: new StandIn() }, async (host: RunningHost) => {
+      const response = await fetch(`http://127.0.0.1:${host.port}/`);
+
+      await response.body?.cancel();
+
+      return {
+        connection: response.headers.get("connection"),
+        status: response.status,
+        upgrade: response.headers.get("upgrade"),
+      };
+    });
+
+    expect(seen).toStrictEqual({ connection: "Upgrade", status: 426, upgrade: "websocket" });
   });
 });

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { readHostMessage, writeRequest } from "@dm-bench/contract";
-import type { RawClient } from "./raw-client.ts";
 import type { TestClient } from "#test/test-client/test-client.ts";
 import { codeOf } from "./steps.ts";
 import { openRawClient } from "./raw-client.ts";
@@ -19,16 +18,6 @@ const stillServes = async (client: TestClient): Promise<string> => {
   await client.close();
 
   return codeOf(after);
-};
-
-// Sends the same text twice, and gives the first frame that comes back.
-const sendTwice = async (raw: Readonly<RawClient>, text: string): Promise<string> => {
-  raw.send(text);
-  raw.send(text);
-
-  const first = await raw.next();
-
-  return first;
 };
 
 describe("a message the Host refuses", () => {
@@ -59,44 +48,64 @@ describe("a message the Host refuses", () => {
   });
 });
 
-describe("a request whose id is still open on its connection", () => {
-  it("whose id is still open on the connection gets a response without an id", async () => {
-    expect.hasAssertions();
+/* A frame sent while a stopTurn with the id "held" waits for its turn to end: the same request
+   again, or an invalid message with that id. */
+const secondFrames = [
+  {
+    frame: "the same request",
+    text: (sessionId: string): string => stopTurnWithId("held", sessionId),
+  },
+  {
+    frame: "an invalid message",
+    text: (): string => JSON.stringify({ id: "held", kind: "request", method: "noSuchMethod" }),
+  },
+] as const;
 
-    const { seen } = await withSession(
-      async ({ client, host, sessionId, standIn }) => {
-        await client.request("sendPrompt", { prompt: [{ text: "Hi", type: "text" }], sessionId });
-        await client.close();
+describe("a frame that carries the id of a request still open on its connection", () => {
+  it.each(secondFrames)(
+    "($frame) gets a response without an id, and the open request its one response with that id",
+    async ({ text }) => {
+      expect.hasAssertions();
 
-        const raw = await openRawClient(host.url);
-        const refusal = await sendTwice(raw, stopTurnWithId("held", sessionId));
+      const { seen } = await withSession(
+        async ({ client, host, sessionId, standIn }) => {
+          await client.request("sendPrompt", { prompt: [{ text: "Hi", type: "text" }], sessionId });
+          await client.close();
 
-        standIn.last(sessionId).endTurn();
+          const raw = await openRawClient(host.url);
 
-        const answer = await raw.next();
+          raw.send(stopTurnWithId("held", sessionId));
+          raw.send(text(sessionId));
 
-        await raw.close();
+          const refusal = await raw.next();
 
-        return { answer: readHostMessage(answer), refusal: readHostMessage(refusal) };
-      },
-      { behaviour: { onClose: "end", onInterrupt: "nothing" } },
-    );
+          standIn.last(sessionId).endTurn();
 
-    expect(seen).toStrictEqual({
-      answer: { ok: true, value: { id: "held", kind: "response", ok: true, value: {} } },
-      refusal: {
-        ok: true,
-        value: {
-          failure: {
-            code: "invalidMessage",
-            message: "The id held belongs to a request still open on this connection.",
-          },
-          kind: "response",
-          ok: false,
+          const answer = await raw.next();
+
+          await raw.close();
+
+          return { answer: readHostMessage(answer), refusal: readHostMessage(refusal) };
         },
-      },
-    });
-  });
+        { behaviour: { onClose: "end", onInterrupt: "nothing" } },
+      );
+
+      expect(seen).toStrictEqual({
+        answer: { ok: true, value: { id: "held", kind: "response", ok: true, value: {} } },
+        refusal: {
+          ok: true,
+          value: {
+            failure: {
+              code: "invalidMessage",
+              message: "The id held belongs to a request still open on this connection.",
+            },
+            kind: "response",
+            ok: false,
+          },
+        },
+      });
+    },
+  );
 });
 
 describe("startSession in a Project that does not exist", () => {

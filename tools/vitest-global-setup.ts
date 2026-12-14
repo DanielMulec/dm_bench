@@ -2,9 +2,11 @@ import type { Project } from "./test-watchdog.ts";
 import { checkRunningNode } from "./running-node.ts";
 import { watchForStall } from "./test-watchdog.ts";
 
-/* A run in which no test has ended for this long holds a test that never hands control back. No
-   test may take longer than Vitest's `testTimeout` of 5 seconds, nor a hook longer than its
-   `hookTimeout` of 10 seconds, so a minute leaves room for a Mac under load. */
+/* A run in which no test has ended for this long holds a test that never hands control back. A
+   test takes at most Vitest's `testTimeout` of 5 seconds unless it sets its own limit, and a hook
+   at most its `hookTimeout` of 10 seconds; the longest limit a test sets is the stress test's
+   25 seconds (packages/host/test/stress/stress.test.ts). A minute leaves room above that for a
+   Mac under load. */
 const stallLimit = 60_000;
 
 /* Vitest runs this once before any test, in its main process. It stops the run on a Node of

@@ -1,6 +1,7 @@
 import { clearInterval, clearTimeout, setInterval, setTimeout } from "node:timers";
 import type { ZodSafeParseResult } from "zod";
 import { describe } from "#host/described.ts";
+import { setImmediate as turnOfTheLoop } from "node:timers/promises";
 
 /* The one place where the Host starts work that takes time: a call that settles later, the
    reading of a stream (a Harness process's output, the server's and the sockets' events), a time
@@ -46,10 +47,10 @@ interface Promised<Item> {
 }
 
 /* A stream of a library that types its items as `any`, and what the library promises each item
-   is. `each` gets a function that gives the checked item, because Node's objects cannot be the
-   parameter of a function of the Host (prefer-readonly-parameter-types): they stay local. */
+   is. `each` gets the checked item itself. Node's objects in it cannot be readonly, and decision 24
+   of docs/rule-decisions.md allows five of their types as parameters here and in connections/. */
 interface Hearing<Item> extends Omit<Reading<Item>, "each" | "items"> {
-  readonly each: (heard: () => Item) => void;
+  readonly each: (heard: Item) => void;
   readonly items: () => Readonly<AsyncIterable<unknown>>;
   readonly promised: Promised<Item>;
 }
@@ -59,20 +60,60 @@ const lateAfter = 1.5;
 
 const firstId = 0;
 
+/* How many items of one stream the Host takes in a row before it gives the event loop a turn.
+   Items that already wait come one microtask after another, and without a turn of the loop no
+   Client's frame, pong, time limit or stop would be taken until the stream runs dry, which a
+   Harness that floods never does. The number is chosen for the hold: measured with pieces of
+   text, 100 items hold the thread about 3 ms with one attached Client and about 10 ms with ten,
+   within one frame of a Client's screen, and the turns cost no measurable time over a burst of
+   20,000 pieces. A count and not a clock, so that the same items always take the same turns. */
+const itemsBeforeATurn = 100;
+
+const noItems = 0;
+
+const anItem = 1;
+
 const pending = <Value>(): Pending<Value> => {
   const { promise, resolve } = Promise.withResolvers<Value>();
 
   return { promise, settle: resolve };
 };
 
+// A stream being read, and whether the Host has given up reading it.
+interface Stream<Item> {
+  readonly givenUp: () => boolean;
+  readonly items: Readonly<AsyncIterator<Item>>;
+}
+
+// Tells a stream that it is read no more; a stream without `return` needs no telling.
+const tellGivenUp = async <Item>(items: Readonly<AsyncIterator<Item>>): Promise<"told"> => {
+  await items.return?.();
+
+  return "told";
+};
+
 const read = async <Item>(
   reading: Reading<Item>,
+  stream: Readonly<Stream<Item>>,
   deliver: (step: () => void) => void,
 ): Promise<"ended"> => {
-  for await (const item of reading.items()) {
+  let inARow = noItems;
+
+  // Leaving the loop early tells the stream that it is read no more (its `return`).
+  for await (const item of { [Symbol.asyncIterator]: () => stream.items }) {
+    if (stream.givenUp()) {
+      break;
+    }
+
     deliver(() => {
       reading.each(item);
     });
+    inARow += anItem;
+
+    if (inARow === itemsBeforeATurn) {
+      inARow = noItems;
+      await turnOfTheLoop();
+    }
   }
 
   return "ended";
@@ -80,6 +121,9 @@ const read = async <Item>(
 
 class Background {
   readonly #names = new Map<number, string>();
+
+  // How to give up each stream that is still read, by the id of its work.
+  readonly #readings = new Map<number, () => void>();
 
   readonly #report: (message: string) => void;
 
@@ -109,10 +153,16 @@ class Background {
     });
   }
 
-  // Ends every timer that is still set, so that nothing of the Host keeps running.
-  public cancelTimers(): void {
+  /* Ends every timer that is still set and gives up every stream that is still read, so that
+     nothing of the Host keeps running once it has stopped. A stream given up is told so, and no
+     item of it is taken any more. */
+  public end(): void {
     for (const cancel of this.#timers.values()) {
       cancel();
+    }
+
+    for (const giveUp of this.#readings.values()) {
+      giveUp();
     }
   }
 
@@ -136,13 +186,33 @@ class Background {
     });
   }
 
-  /* Reads every item of a stream, handing each to `each`, and tells `ended` how the stream
-     ended: by its end, or by a failure. */
+  /* Reads every item of a stream in order, handing each to `each` as a step of its own, and
+     tells `ended` how the stream ended: by its end, or by a failure. A stream that floods does
+     not hold the Host: other events take their turn between its items (itemsBeforeATurn). */
   public read<Item>(reading: Reading<Item>): void {
+    const id = this.#nextTask;
+    const items = reading.items()[Symbol.asyncIterator]();
+    let givenUp = false;
+
+    this.#readings.set(id, () => {
+      givenUp = true;
+      this.#readings.delete(id);
+      this.#own({
+        name: `the end of ${reading.name}`,
+        settled: () => {
+          // The stream was given up after the stop's report; how it ends concerns no one.
+        },
+        work: tellGivenUp(items),
+      });
+    });
+
     this.#own({
       name: reading.name,
-      settled: reading.ended,
-      work: read(reading, (step) => {
+      settled: (outcome) => {
+        this.#readings.delete(id);
+        reading.ended(outcome);
+      },
+      work: read(reading, { givenUp: () => givenUp, items }, (step) => {
         this.#deliver(reading.name, step);
       }),
     });
@@ -157,7 +227,7 @@ class Background {
 
         // Guards against a library that hands over what it never promised: reported, not taken.
         if (heard.success) {
-          each(() => heard.data);
+          each(heard.data);
         } else {
           this.#report(`${name} gave something the Host could not read.`);
         }

@@ -1,4 +1,4 @@
-import type { HostActs, HostHands, Link, RequestMessage } from "./hands.ts";
+import type { HostActs, HostHands, HostOccurrences, Link, RequestMessage } from "./hands.ts";
 import type { Reply, SessionOccurrence } from "#host/sessions/hands.ts";
 import type { MethodName } from "@dm-bench/contract";
 
@@ -95,6 +95,16 @@ const handle = <Method extends MethodName>(
   handlers[request.method](host, connection, request);
 };
 
+// An event of one Session goes to that Session's table.
+const routeToSession = (
+  _host: HostHands,
+  { payload: { occurrence, session } }: HostOccurrences["forSession"],
+): "stays" => {
+  session.take(occurrence);
+
+  return "stays";
+};
+
 const requestActs: Pick<
   HostActs,
   | "answerStopping"
@@ -139,16 +149,9 @@ const requestActs: Pick<
 
     return "stays";
   },
-  routeSessionEvent: (_host, { payload: { occurrence, session } }) => {
-    session.take(occurrence);
-
-    return "stays";
-  },
-  routeSessionEventUnseen: (_host, { payload: { occurrence, session } }) => {
-    session.take(occurrence);
-
-    return "stays";
-  },
+  routeSessionEvent: routeToSession,
+  // The Session itself asks the Host's phase whether a failure it shows can still be seen.
+  routeSessionEventUnseen: routeToSession,
 };
 
 export { requestActs };

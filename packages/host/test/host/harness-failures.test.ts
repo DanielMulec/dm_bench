@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { failuresOf, hello, showing, statusesOf } from "./views.ts";
 import { withSession, withTurn } from "./with-host.ts";
 import type { TestClient } from "#test/test-client/test-client.ts";
+import { largestFailureMessageLength } from "@dm-bench/contract";
 
 /* A Harness that fails at every call the Host makes to it: by a throw although its types say it
    returns a result, or by a failed result. Each failure is a failure of its Session, shown as a
@@ -214,6 +215,30 @@ describe("an interrupt that never settles", () => {
     expect({ stop: seen.stop, unsettled: stopped.unsettled }).toStrictEqual({
       stop: "stopNotConfirmed",
       unsettled: [`the interrupt of Session ${seen.sessionId}`],
+    });
+  });
+});
+
+describe("the words of a Harness's failure in a response", () => {
+  it("reach the Client cut to the longest a failure's words may be, and words of that length whole", async () => {
+    expect.hasAssertions();
+
+    const atTheLimit = "y".repeat(largestFailureMessageLength);
+    const longest = "z".repeat(largestFailureMessageLength);
+
+    const { seen } = await withSession(async ({ client, sessionId, standIn }) => {
+      standIn.failNext("send", "result", atTheLimit);
+      standIn.failNext("send", "result", `${longest} and more`);
+
+      const whole = await client.request("sendPrompt", { prompt: hello, sessionId });
+      const cut = await client.request("sendPrompt", { prompt: hello, sessionId });
+
+      return { cut, whole };
+    });
+
+    expect(seen).toStrictEqual({
+      cut: { failure: { code: "harnessUnavailable", message: longest }, ok: false },
+      whole: { failure: { code: "harnessUnavailable", message: atTheLimit }, ok: false },
     });
   });
 });

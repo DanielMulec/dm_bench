@@ -1,7 +1,7 @@
 import type { Decision, Happening, Prompt } from "#host/harness/harness.ts";
 import type { FailureCode, MethodName, Result, Value } from "@dm-bench/contract";
 import type { OpenRequest, PermissionRequest, Requests } from "./requests.ts";
-import type { Limits } from "#host/limits.ts";
+import type { HostLimits } from "#host/limits.ts";
 import type { OpenProcess } from "./open-process.ts";
 import type { SessionCells } from "#host/lifecycle/session-cells.ts";
 import type { SessionEvent } from "#host/lifecycle/session-phases.ts";
@@ -63,7 +63,7 @@ interface SessionHands {
   readonly detach: (watcher: Watcher) => void;
   // Puts the turn's text item as complete, if the turn has one, and ends the turn.
   readonly endTurn: () => void;
-  readonly limits: Limits;
+  readonly limits: HostLimits;
   // Opens a Harness process for the Session, inside the failure handling.
   readonly openProcess: () => Result<Readonly<OpenProcess>, "harnessUnavailable">;
   // Opens a permission request of this turn and puts its item.

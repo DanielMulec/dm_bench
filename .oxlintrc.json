@@ -117,6 +117,27 @@
       "rules": { "import/no-nodejs-modules": "off" }
     },
     {
+      // Request 24: Node hands the Host these five objects, and they cannot be readonly.
+      "files": ["./packages/host/src/connections/**", "./packages/host/src/background/**"],
+      "rules": {
+        "typescript/prefer-readonly-parameter-types": [
+          "error",
+          {
+            "allow": [
+              {
+                "from": "package",
+                "package": "http",
+                "name": ["IncomingMessage", "ServerResponse"]
+              },
+              { "from": "package", "package": "stream", "name": "Duplex" },
+              { "from": "package", "package": "net", "name": "Socket" },
+              { "from": "package", "package": "@types/node", "name": "Buffer" }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // Request 25: Oxlint loads a plugin, here our own, only from the default export of its file.
       "files": ["./tools/oxlint/dm-bench/index.ts"],
       "rules": { "import/no-default-export": "off" }

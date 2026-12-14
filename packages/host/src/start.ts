@@ -37,8 +37,21 @@ const withoutReport = (): void => {
   // A Host started without a failure report drops what it would report.
 };
 
+/* The caller's failure report, kept from failing the Host: the line and the background work
+   report through it from inside their own failure handling, where a second throw would stop
+   them. A report that fails has nowhere left to say so. */
+const guarded =
+  (report: (message: string) => void) =>
+  (message: string): void => {
+    try {
+      report(message);
+    } catch {
+      // The report itself failed; nothing is left to tell.
+    }
+  };
+
 const startHost = async (options: HostOptions): Promise<Result<RunningHost, "cannotListen">> => {
-  const report = options.reportFailure ?? withoutReport;
+  const report = guarded(options.reportFailure ?? withoutReport);
   const token = randomBytes(tokenBytes).toString("base64url");
 
   const host = new Host({

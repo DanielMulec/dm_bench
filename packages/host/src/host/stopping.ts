@@ -28,7 +28,8 @@ class Stopping {
 
   readonly #stopped = pending<StopReport>();
 
-  // The Sessions that had a process when the stop began.
+  /* The Sessions that had a process when the stop began, also one whose earlier close was not
+     confirmed: the stop closes it again, and the report names it. */
   readonly #stoppedSessions = new Set<string>();
 
   #began = none;
@@ -54,7 +55,7 @@ class Stopping {
     this.#parts.server.close();
 
     for (const session of sessions) {
-      if (!session.settled) {
+      if (session.phase !== "noProcess") {
         this.#stoppedSessions.add(session.sessionId);
       }
 
@@ -89,7 +90,8 @@ class Stopping {
     }
   }
 
-  // Counts a connection that closed during the stop, and says whether it was the last.
+  /* Counts a connection that closed after the stop asked it to (closingConnections), and says
+     whether it was the last. One that closes once cut off ends the wait for it, uncounted. */
   public countClosed(left: number): boolean {
     this.#closed += 1;
 
@@ -123,7 +125,7 @@ class Stopping {
 
   // Resolves stop() with the report, made from what the Sessions are now.
   public finish(sessions: readonly Readonly<Session>[], unsettled: readonly string[]): void {
-    this.#parts.host.background.cancelTimers();
+    this.#parts.host.background.end();
 
     const stopped = sessions.filter(({ sessionId }) => this.#stoppedSessions.has(sessionId));
 

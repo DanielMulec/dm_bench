@@ -1,25 +1,17 @@
 import type { JsonValue, SessionView } from "@dm-bench/contract";
+import { hello, showing } from "./views.ts";
 import { valueOf, viewWhen } from "./steps.ts";
 import type { InASession } from "./with-host.ts";
 import type { RequestResult } from "#test/test-client/test-client.ts";
-import { hello } from "./views.ts";
 
 /* Steps many tests of a Session take: the Harness ends the turn or asks for a permission, a
    Client stops the turn or sends a prompt twice. Each waits until the Client sees its outcome. */
-
-const isReady = (view: SessionView): boolean => view.state === "ready";
-
-const isWaiting = (view: SessionView): boolean => view.state === "waitingForAnswer";
-
-const isStopping = (view: SessionView): boolean => view.state === "stopping";
-
-const isNotConfirmed = (view: SessionView): boolean => view.state === "stopNotConfirmed";
 
 // The Harness ends the turn, and the Client sees the Session ready.
 const turnEnded = async ({ client, sessionId, standIn }: InASession): Promise<SessionView> => {
   standIn.last(sessionId).endTurn();
 
-  const view = await viewWhen(client, sessionId, isReady);
+  const view = await viewWhen(client, sessionId, showing("ready"));
 
   return view;
 };
@@ -31,7 +23,7 @@ const askedFor = async (
 ): Promise<string> => {
   const askId = standIn.last(sessionId).ask("Write", input);
 
-  await viewWhen(client, sessionId, isWaiting);
+  await viewWhen(client, sessionId, showing("waitingForAnswer"));
 
   return askId;
 };
@@ -43,7 +35,7 @@ const stopping = async ({
 }: InASession): Promise<{ readonly answer: Promise<RequestResult<"stopTurn">> }> => {
   const answer = client.request("stopTurn", { sessionId });
 
-  await viewWhen(client, sessionId, isStopping);
+  await viewWhen(client, sessionId, showing("stopping"));
 
   return { answer };
 };
@@ -57,9 +49,22 @@ const notConfirmed = async ({
   readonly view: SessionView;
 }> => {
   const stopped = await client.request("stopTurn", { sessionId });
-  const view = await viewWhen(client, sessionId, isNotConfirmed);
+  const view = await viewWhen(client, sessionId, showing("stopNotConfirmed"));
 
   return { stopped, view };
+};
+
+/* A turn runs and ends, and then the Harness sends a piece of text, which the Host drops and
+   reports, for no turn runs. */
+const strayPiece = async ({
+  client,
+  sessionId,
+  standIn,
+}: Pick<InASession, "client" | "sessionId" | "standIn">): Promise<void> => {
+  await client.request("sendPrompt", { prompt: hello, sessionId });
+  standIn.last(sessionId).endTurn();
+  await viewWhen(client, sessionId, showing("ready"));
+  standIn.last(sessionId).piece("stray");
 };
 
 // The Client sends a prompt, looks at the Session once all has come, and sends a prompt again.
@@ -83,4 +88,4 @@ const promptTwice = async ({
   return { next, sent, view };
 };
 
-export { askedFor, notConfirmed, promptTwice, stopping, turnEnded };
+export { askedFor, notConfirmed, promptTwice, stopping, strayPiece, turnEnded };
