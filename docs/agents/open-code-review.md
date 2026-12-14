@@ -8,21 +8,23 @@ A trial that Daniel started on 14 December 2026 and ends when he says so. [Open 
 
 ## Running it
 
-In the ticket's folder, with the ticket's work committed:
+In the ticket's folder, with the ticket's work committed. `out` is the ticket's folder in `/tmp`, here for issue 26:
 
 ```bash
-mkdir -p /tmp/t<issue number>
-OCR_NO_UPDATE=1 ocr review --from main --format json --audience agent \
-  --output /tmp/t<issue number>/ocr-review.json
+out=/tmp/t26
+mkdir -p "$out"
+git fetch origin
+OCR_NO_UPDATE=1 ocr review --from origin/main --format json --audience agent \
+  --output "$out/ocr-review.json"
 ```
 
-It reviews what the branch added since it left `main`. `OCR_NO_UPDATE=1` keeps the tool from installing a newer version of itself in the background.
+It reviews what the branch added since it left `main` as GitHub has it. `OCR_NO_UPDATE=1` keeps the tool from installing a newer version of itself in the background.
 
 To read the findings, one per block with file, lines, kind and weight:
 
 ```bash
 jq -r '.comments[] | "\(.path):\(.start_line)-\(.end_line) [\(.category)/\(.severity)]\n\(.content)\n"' \
-  /tmp/t<issue number>/ocr-review.json
+  "$out/ocr-review.json"
 ```
 
 ## What to do with the findings
@@ -32,12 +34,12 @@ The developer reads every finding against the code. On ticket 2 about half of th
 ## What is set up, and where
 
 - **In the repo:** `.opencodereview/rule.json`. It adds test files and `docs/` to what is reviewed, which the tool skips by default, and gives the tool the Limits and the "Judged in review" section of `CODING_STANDARDS.md` as rules. That text is a copy of 14 December 2026: it does not follow later changes of `CODING_STANDARDS.md`.
-- **On this Mac:** the program (`npm i -g @alibaba-group/open-code-review`, version 1.14.12), and `~/.opencodereview/` with the configuration, the sign-in to Daniel's ChatGPT account and a record of every review, which contains the reviewed code.
+- **On this Mac:** the program (`@alibaba-group/open-code-review`, version 1.14.12), and `~/.opencodereview/` with the configuration, the sign-in to Daniel's ChatGPT account and a record of every review, which contains the reviewed code.
 
 Setting it up on another machine:
 
 ```bash
-npm i -g @alibaba-group/open-code-review
+npm i -g @alibaba-group/open-code-review@1.14.12
 ocr auth login        # a browser window: sign in with the ChatGPT account
 ocr config set provider chatgpt
 ocr config set providers.chatgpt.model gpt-6.2-sol
