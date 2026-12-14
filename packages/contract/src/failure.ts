@@ -5,8 +5,9 @@ const largestFailureMessageLength = 500;
 // A failure's code is one word of a closed list, such as "unknownSession".
 const largestFailureCodeLength = 100;
 
-// Two failures that any request can meet, besides the ones its method names.
-const protocolFailureCodes = ["invalidMessage", "internalError"] as const;
+/* Failures that any request and any attach can meet, besides the ones its method names. The Host
+   answers hostStopping to everything that reaches it once its stop has begun. */
+const protocolFailureCodes = ["invalidMessage", "internalError", "hostStopping"] as const;
 
 /* A failure as it travels: a code from a closed list, and plain words for a person. The code
    list is the method's own plus the protocol's two; the reader of a response checks which. */

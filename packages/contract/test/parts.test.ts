@@ -31,6 +31,7 @@ import {
   readHostMessage,
   smallestMessageLimit,
   snapshotParts,
+  textAppendedEvents,
   writeMessage,
 } from "@dm-bench/contract";
 import { viewAfterParts } from "./follow-through.ts";
@@ -196,6 +197,22 @@ const itemPutAt = (item: Item, limit: number): Delivered => {
   return { texts, view: viewAfterParts(empty.ok ? empty.value : [], received) };
 };
 
+// What a Client gets from the events that append a text to an empty text item of a snapshot.
+const textAppendedAt = (text: string, limit: number): Delivered => {
+  const item: Item = { complete: false, itemId: "item-1", position: 0, text: "", type: "text" };
+  const before = snapshotParts("attach-1", { ...emptySession, items: [item] }, limit);
+
+  const events = textAppendedEvents(
+    { itemId: "item-1", sequence: 1, sessionId: "session-1", text },
+    limit,
+  );
+
+  const texts = events.ok ? events.value.map((message) => writeMessage(message)) : [];
+  const received = read(texts).filter((message) => message.kind === "event");
+
+  return { texts, view: viewAfterParts(before.ok ? before.value : [], received) };
+};
+
 const oversized = (texts: readonly string[], limit: number): readonly number[] =>
   texts.flatMap((text) => (sizeOf(text) > limit ? [sizeOf(text)] : []));
 
@@ -240,6 +257,45 @@ describe("the largest size of a message, for any limit", () => {
     );
 
     expect(defaultReportMessage(details)).toBeUndefined();
+  });
+});
+
+describe("a piece of a streaming answer, for any limit", () => {
+  it("is appended in events at or below the limit, and joins into the text it was", () => {
+    expect.hasAssertions();
+
+    const details = check(
+      property(anyText, aLimit, (text: string, limit: number) => {
+        const { texts, view } = textAppendedAt(text, limit);
+
+        expect(oversized(texts, limit)).toStrictEqual([]);
+        expect(view).toMatchObject({ ok: true, value: { items: [{ text }] } });
+      }),
+      propertyTime,
+    );
+
+    expect(defaultReportMessage(details)).toBeUndefined();
+  });
+
+  it("is one event when it fits", () => {
+    expect.hasAssertions();
+
+    const events = textAppendedEvents(
+      { itemId: "item-1", sequence: 7, sessionId: "session-1", text: "Hello." },
+      smallestMessageLimit,
+    );
+
+    expect(events).toStrictEqual({
+      ok: true,
+      value: [
+        {
+          event: { itemId: "item-1", text: "Hello.", type: "textAppended" },
+          kind: "event",
+          sequence: 7,
+          sessionId: "session-1",
+        },
+      ],
+    });
   });
 });
 

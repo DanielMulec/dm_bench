@@ -28,6 +28,14 @@ interface ItemPut {
   readonly sessionId: string;
 }
 
+// A piece of a streaming answer the Host appends, and the sequence number of its first event.
+interface TextAppended {
+  readonly itemId: string;
+  readonly sequence: number;
+  readonly sessionId: string;
+  readonly text: string;
+}
+
 type Parts<Message> = Result<readonly Message[], "limitTooSmall">;
 
 const encoder = new TextEncoder();
@@ -244,6 +252,37 @@ const itemPutEvents = ({ item, sequence, sessionId }: ItemPut, limit: number): P
   };
 };
 
-export { itemPutEvents, smallestMessageLimit, snapshotParts };
+/* The textAppended events that carry one piece of a streaming answer, each at most `limit`
+   bytes: one event when it fits, and otherwise the piece cut into several, numbered on from
+   `sequence`, whose texts joined are the piece. */
+const textAppendedEvents = (
+  { itemId, sequence, sessionId, text }: TextAppended,
+  limit: number,
+): Parts<Event> => {
+  if (limit < smallestMessageLimit) {
+    return tooSmall(limit);
+  }
 
-export type { ItemPut, SessionNow };
+  const envelope = {
+    event: { itemId, text: "", type: "textAppended" },
+    kind: "event",
+    sequence: largestNumber,
+    sessionId,
+  };
+
+  const room = limit - sizeOf(JSON.stringify(envelope));
+
+  return {
+    ok: true,
+    value: cutText(text, room, room).map((piece, index) => ({
+      event: { itemId, text: piece, type: "textAppended" },
+      kind: "event",
+      sequence: sequence + index,
+      sessionId,
+    })),
+  };
+};
+
+export { itemPutEvents, smallestMessageLimit, snapshotParts, textAppendedEvents };
+
+export type { ItemPut, SessionNow, TextAppended };

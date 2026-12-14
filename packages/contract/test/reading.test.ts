@@ -231,6 +231,31 @@ describe("the second step of reading a response", () => {
     });
   });
 
+  it("passes hostStopping for every method and for an attach: any of them can meet a Host that stops", () => {
+    expect.hasAssertions();
+
+    const stopping = { ...failedResponse, failure: { code: "hostStopping", message: "Stopping." } };
+
+    expect(methodNames.map((method) => readResponseValue(method, stopping))).toStrictEqual(
+      methodNames.map(() => ({ failure: stopping.failure, ok: false })),
+    );
+    expect(readAttachFailure(stopping)).toStrictEqual(stopping.failure);
+  });
+
+  it("passes harnessUnavailable for an answer to a permission request that the Harness did not take", () => {
+    expect.hasAssertions();
+
+    const notTaken = {
+      ...failedResponse,
+      failure: { code: "harnessUnavailable", message: "The Harness did not take the answer." },
+    };
+
+    expect(readResponseValue("answerPermission", notTaken)).toStrictEqual({
+      failure: notTaken.failure,
+      ok: false,
+    });
+  });
+
   it("passes the failure codes an attach can have, and refuses other codes and a value", () => {
     expect.hasAssertions();
 

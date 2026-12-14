@@ -18,9 +18,10 @@ const methods = {
     value: z.strictObject({ projectId: idSchema }).readonly(),
   },
   /* The answer to a permission request is an object with fields, so that a note and a scope can
-     be added to it later ("deny with a note", "allow for the rest of the Session"). */
+     be added to it later ("deny with a note", "allow for the rest of the Session").
+     `harnessUnavailable`: the Harness did not take the answer, and the request stays open. */
   answerPermission: {
-    failures: ["unknownSession", "requestNotOpen"],
+    failures: ["unknownSession", "requestNotOpen", "harnessUnavailable"],
     params: z
       .strictObject({
         answer: z.strictObject({ decision: z.enum(["allow", "deny"]) }).readonly(),
