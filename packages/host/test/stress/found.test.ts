@@ -204,3 +204,28 @@ describe("a check of the stress test that was wrong", () => {
     expect(problems).toStrictEqual([]);
   });
 });
+
+describe("a check of the stress test that a change of the Host made wrong", () => {
+  /* Seed 290953031 (property 2), found by developer 15: once the Host read only the `next` of an
+     iterator, an iterator whose other parts throw was no iterator to it, and the check still
+     expected the words of the throw. */
+  it("expects the Host's own words for an iterator whose parts throw", async () => {
+    expect.hasAssertions();
+
+    const problems = await runWithStop(
+      stopping(
+        [
+          {
+            action: { act: "failNext", call: "iterate", harness: true, how: "giveThrowingParts" },
+            pause: "none",
+          },
+          { action: { act: "prompt", client: 0, session: 0 }, pause: "none" },
+          { action: { act: "askAgain", harness: true, session: 0 }, pause: "1 ms" },
+        ],
+        [],
+      ),
+    );
+
+    expect(problems).toStrictEqual([]);
+  });
+});

@@ -26,9 +26,11 @@ const undescribable = "Something was thrown that cannot be described.";
    the stand-in's words never reach it. */
 const noResult = "Something that is not a result was given back.";
 
-// A call that gave back no result; one whose parts throw when read is a throw with its words.
+/* A call that gave back no result. One whose parts throw when read is a throw with its words,
+   but for an iterator, of which the Host reads only its `next`, which it lacks. */
 const gaveNoResult = (message: string): boolean =>
   message.endsWith("(iterate, result)") ||
+  message.endsWith("(iterate, giveThrowingParts)") ||
   (/, give[A-Za-z]+\)$/v.test(message) && !message.endsWith(", giveThrowingParts)"));
 
 // The words the Host must report an injected failure with.

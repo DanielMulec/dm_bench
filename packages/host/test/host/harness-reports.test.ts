@@ -191,6 +191,11 @@ describe.each([
   ["a value that has no JSON text, not an Error", "throwNothing", notAnError],
   ["an Error whose message throws when it is read", "throwUndescribable", undescribable],
   ["a revoked Proxy, which throws at every look", "throwRevoked", undescribable],
+  [
+    "an Error whose message is not text",
+    "throwMessageNotText",
+    'An error named TypeError was thrown whose message is not text: {"words":"injected failure 1 (open, throwMessageNotText)"}',
+  ],
 ] as const)("a Harness that throws %s", (_what, how, words) => {
   it("is a failure of its Session, in plain words", async () => {
     expect.hasAssertions();

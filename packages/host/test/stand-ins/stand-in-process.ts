@@ -7,7 +7,7 @@ import type {
   Prompt,
   SessionPlace,
 } from "@dm-bench/host";
-import { failedWith, interruptFailing, lookFailing } from "./failures.ts";
+import { failedWith, interruptFailing, lookFailing, withAnUnreadPart } from "./failures.ts";
 import type { Ask } from "./asks.ts";
 import { Asks } from "./asks.ts";
 import type { JsonValue } from "@dm-bench/contract";
@@ -108,7 +108,7 @@ class StandInProcess implements HarnessProcess {
   // Whether the Host gave up reading the output before it ended.
   #givenUp = false;
 
-  // Whether a look at the output threw, as planned: then the Host can never read it.
+  // Whether a look at the output threw or gave what is none, as planned: then the Host can never read it.
   #unreadable = false;
 
   // How many items of the output the Host has taken.
@@ -136,7 +136,7 @@ class StandInProcess implements HarnessProcess {
       : asOutput.parse(failed.given);
   }
 
-  // Whether a look at the output threw, so that the Host could never read it.
+  // Whether a look at the output threw or gave what is none, so that the Host could never read it.
   public get unreadable(): boolean {
     return this.#unreadable;
   }
@@ -328,7 +328,7 @@ class StandInProcess implements HarnessProcess {
       return asIterator.parse(failed.given);
     }
 
-    return {
+    return withAnUnreadPart({
       next: async (): Promise<IteratorResult<Happening, "ended">> => {
         const result = await this.#next();
 
@@ -342,7 +342,7 @@ class StandInProcess implements HarnessProcess {
 
         return ended;
       },
-    };
+    });
   }
 
   /* A look at the output that the stand-in planned to fail: it throws, or gives what it gives

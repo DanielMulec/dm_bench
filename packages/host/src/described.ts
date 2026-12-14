@@ -6,8 +6,7 @@ const textSchema = z.string();
 const notAnError = "Something that is not an Error was thrown";
 
 /* What a thrown value is called that cannot be put in words: one whose every look throws (a
-   revoked Proxy, an Error whose message throws when it is read), or an Error whose message is no
-   text. */
+   revoked Proxy, an Error whose message throws when it is read). */
 const undescribable = "Something was thrown that cannot be described.";
 
 // JSON.stringify never gives an empty text, so an empty one says that there is none.
@@ -25,10 +24,25 @@ const jsonTextOf = (cause: unknown): string => {
   }
 };
 
+/* An Error whose message is no text keeps what can be said of it: its name, if that is text, and
+   its message's JSON text, if it has one. */
+const notTextWords = (error: Readonly<Error>): string => {
+  const name = textSchema.safeParse(error.name);
+  const json = jsonTextOf(error.message);
+
+  const named = name.success ? `An error named ${name.data}` : "An error";
+  const words = `${named} was thrown whose message is not text`;
+
+  return json === noJsonText
+    ? `${words}.`
+    : `${words}: ${json}`.slice(start, largestFailureMessageLength);
+};
+
 const wordsOf = (cause: unknown): string => {
-  // An Error whose message is no text cannot be described: the parse throws.
   if (cause instanceof Error) {
-    return textSchema.parse(cause.message);
+    const message = textSchema.safeParse(cause.message);
+
+    return message.success ? message.data : notTextWords(cause);
   }
 
   const text = textSchema.safeParse(cause);

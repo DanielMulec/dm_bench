@@ -5,12 +5,15 @@ import { describe } from "#host/described.ts";
 import { isPromise } from "node:util/types";
 import { z } from "zod";
 
-/* Every call the Host makes to a Harness goes through here. A Harness may throw although its types
+/* Every call the Host makes to a Harness goes through here, but for the `next` of an output's
+   iterator: the background work calls that one (background/background.ts, read), inside its own
+   failure handling, and each item it gives is checked as a report (reports.ts). A Harness may throw although its types
    say it returns a result, or give back something that is no result: nothing, a number, an object
    of another shape, a promise. The guard turns either into the same typed failure as a failed
    result, so that a broken Harness is a failure of its Session and never a failure of the Host.
-   Of a result it hands on the Host's own copy, checked once, so that nothing the Host holds of it
-   changes or throws when it is read later; a process and an iterator are kept as they are, for
+   Of a result it hands on the Host's own copy, which the check makes, so that nothing the Host
+   holds of it changes or throws when it is read later (the check may read a part once for each
+   shape it tries; each try copies only what it read); a process and an iterator are kept as they are, for
    each call to them comes through here as well. An interrupt that rejects is a failure of
    the background work that waits for it. A promise that a call gives back, whether refused or
    taken as a result, is waited for in the background as well, with its outcome left aside:
@@ -39,7 +42,8 @@ const doneSchema: z.ZodType<Done> = z.union([z.object({ ok: z.literal(true) }), 
 
 const aFunction = z.instanceof(Function);
 
-const callsSchema = z.looseObject({
+// Reads only the four calls: a part of the process besides them is not read, so it cannot throw.
+const callsSchema = z.object({
   answer: aFunction,
   close: aFunction,
   interrupt: aFunction,
@@ -56,9 +60,9 @@ const openedSchema: z.ZodType<Result<HarnessProcess, "harnessUnavailable">> = z.
 ]);
 
 /* What reading an output needs of the iterator a Harness gives for it: a `next` to call. It is
-   kept as it is, for reading calls its `next` on it; checking it reads each of its own
-   properties once. */
-const withNext = z.looseObject({ next: z.instanceof(Function) });
+   kept as it is, for reading calls its `next` on it; checking it reads its `next` once and no
+   other part of it, so that a part the Host never calls cannot fail the check. */
+const withNext = z.object({ next: z.instanceof(Function) });
 
 const iteratorSchema = z.custom<AsyncIterator<Happening>>(
   (given) => withNext.safeParse(given).success,

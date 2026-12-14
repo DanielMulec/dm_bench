@@ -126,11 +126,13 @@ const throws: readonly HowItFails[] = [
   "throwUndescribable",
 ];
 
-/* Every way a call of the stand-in can fail, also by a throw of a value whose description throws,
-   and by giving back something that is no result; a look at a process's output (its happenings,
-   their iterator), which only throws or, for the iterator, gives what is none; an interrupt also
-   by a rejection or by never settling. Happenings that are none are left to the Host's tests: the
-   words the Host reports them with are the engine's, which a run cannot foresee. */
+/* The ways a call of the stand-in can fail, but for a throw of a value that holds itself, of one
+   with words far too long and of a function, which the Host's tests hold: also by a throw of a
+   value whose description throws, and by giving back something that is no result; a look at a
+   process's output (its happenings, their iterator), which only throws or, for the iterator,
+   gives what is none; an interrupt also by a rejection or by never settling. Happenings that are
+   none are left to the Host's tests: for an object without an iterator the Host reports the
+   engine's words, which a run cannot foresee. */
 const failNext = oneof(
   record(
     {

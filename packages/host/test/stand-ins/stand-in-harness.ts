@@ -1,9 +1,9 @@
 import type { Behaviour, Owner } from "./stand-in-process.ts";
 import type { Call, HowItFails, Injected } from "./failures.ts";
 import type { Harness, HarnessProcess, SessionPlace } from "@dm-bench/host";
+import { failedWith, withAnUnreadPart } from "./failures.ts";
 import type { Result } from "@dm-bench/contract";
 import { StandInProcess } from "./stand-in-process.ts";
-import { failedWith } from "./failures.ts";
 
 /* The stand-in for a Harness that the tests write themselves (spec, "Substitution"). The test acts
    as the Harness through it: it pushes what a Harness reports, decides how each process answers
@@ -114,7 +114,7 @@ class StandIn implements Harness, Owner {
     this.#processes.push(process);
     this.#last.set(place.sessionId, process);
 
-    return { ok: true, value: process };
+    return { ok: true, value: withAnUnreadPart(process) };
   }
 }
 

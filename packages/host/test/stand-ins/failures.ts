@@ -13,7 +13,7 @@ type Call = "answer" | "close" | "happenings" | "interrupt" | "iterate" | "open"
 
 /* How a call fails: by a throw of an Error, of a text, of an object with the failure's words, of
    a value that holds itself, of one with words far longer than a failure's, of a function, which
-   has no JSON text, or of a value whose description itself throws (an Error whose message
+   has no JSON text, of an Error whose message is not text, or of a value whose description itself throws (an Error whose message
    throws when it is read, a revoked Proxy); by a failed result; and for an interrupt also by a
    rejection, by a promise that never settles, or by one that rejects only when the test lets it
    (`rejectInterrupts`). A Harness module that breaks its types can also give back, in place of a
@@ -36,6 +36,7 @@ type HowItFails =
   | "throw"
   | "throwCircular"
   | "throwLong"
+  | "throwMessageNotText"
   | "throwNothing"
   | "throwOther"
   | "throwRevoked"
@@ -129,6 +130,10 @@ const rejectingLater = (message: string): Unavailable => {
   return noResult.parse(promise);
 };
 
+// A TypeError whose message is an object with the failure's words, not a text.
+const messageNotText = (message: string): Error =>
+  Object.defineProperty(new TypeError(message), "message", { value: { words: message } });
+
 const failedResult = (message: string): Unavailable => ({
   failure: { code: "harnessUnavailable", message },
   ok: false,
@@ -152,6 +157,7 @@ const failing = {
   throw: (message): never => throwValue(new Error(message)),
   throwCircular: (message): never => throwValue(circular(message)),
   throwLong: (message): never => throwValue({ message: `${message}${longWords}` }),
+  throwMessageNotText: (message): never => throwValue(messageNotText(message)),
   throwNothing: (message): never => throwValue((): string => message),
   throwOther: (message): never => throwValue({ message }),
   throwRevoked: (message): never => throwValue(revoked(message)),
@@ -206,6 +212,15 @@ const interruptFailing = async (injected: Injected): Promise<Done> => {
   return failedWith(injected);
 };
 
-export { failedWith, interruptFailing, lookFailing };
+/* Gives an object of the stand-in a part besides the ones the Host calls, which throws when it is
+   read, as an object of a library may have one: the Host reads only what it calls, so the part
+   changes nothing. */
+const withAnUnreadPart = <Given extends object>(given: Given): Given =>
+  Object.defineProperty(given, "unread", {
+    enumerable: true,
+    get: (): never => throwValue(new Error("This part of the stand-in is not to be read.")),
+  });
+
+export { failedWith, interruptFailing, lookFailing, withAnUnreadPart };
 
 export type { Call, HowItFails, Injected };

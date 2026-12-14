@@ -10,8 +10,9 @@ import type { StopReport } from "@dm-bench/host";
 /* A Harness module that breaks its types can give back, in place of the result of a call,
    something that is no result: nothing, null, a number, an object of another shape, a promise, a
    promise that rejects once the call is over, or an object whose parts throw when they are read. The Host trusts nothing a call gives back: each
-   such call fails as the same call fails by a throw, with the same answer to the Client, the same
-   failure items, the same state, and a stop of the Host that ends within its limits. */
+   such call fails as the same call fails by a throw, with the same answers to the Client, as many
+   failure items (their words differ), the same state, as many calls of close, and a stop of the
+   Host whose report and failure report are the same. */
 
 const givesNoResult = [
   "giveNothing",
@@ -25,12 +26,13 @@ const givesNoResult = [
 
 type Way = "giveEmptyProcess" | "throw" | (typeof givesNoResult)[number];
 
-// How long a test waits for an answer or for the Host's stop, well within the time limit of a test.
+// How long a test waits for an answer, well within the time limit of a test.
 const answerLimit = 1500;
 
 const noCloses = 0;
 
-// What a Client and the stand-in saw of one way of failing, without the failure's words.
+/* What a Client and the stand-in saw of one way of failing, without the failure's words: the
+   failure items are counted, and so are the calls of close the Harness got, taken or not. */
 interface Seen {
   readonly answers: readonly string[];
   readonly closes: number;
@@ -238,7 +240,8 @@ const namedIn = (stopped: StopReport | "not ended"): readonly string[] | "not en
     ? stopped
     : stopped.sessions.notConfirmed.map(({ sessionId }) => sessionId);
 
-// The limits of the test Host's stop together: the processes', the connections' and the work's.
+/* How long the test waits for the Host's stop: a deadline of the test, above the test Host's
+   limits for the processes, the connections and the work, which follow one another. */
 const stopLimit = 2000;
 
 describe("the Host's stop, when the close of a process gives back no result", () => {

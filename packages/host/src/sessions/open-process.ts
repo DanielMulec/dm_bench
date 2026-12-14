@@ -104,7 +104,7 @@ class OpenProcess {
 }
 
 /* A process that opened but whose output cannot be read: its `happenings`, or the iterator they
-   give, threw. The output is the one way the Host learns that a process ended (ADR 0012), so it
+   give, threw or gave something that is not one. The output is the one way the Host learns that a process ended (ADR 0012), so it
    can never learn that this one did: the Session holds it, as a process to close. */
 interface Unread {
   readonly failure: Failure<"harnessUnavailable">;
