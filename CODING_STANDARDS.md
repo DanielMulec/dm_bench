@@ -56,6 +56,7 @@ When Daniel has answered at least three requests of the same kind in the same wa
 - **Claude Code in named places.** Code that knows Claude Code sits in the Host's Harness module, or in a part that is named for it. General code works with the contract's items and never with Claude Code's own message shapes.
 - **Asked, not written down.** What Claude Code can report at run time is asked from it and never hard-coded: its slash commands, its skills and its Models. A feature of Claude Code is checked for before it is used.
 - **Our own code.** No code is taken from T3 Code or Orca (ADR 0001), and none is carried over from a spike or a probe. Their designs are a reference.
+- **Growth is stated.** For every loop over data that grows with a Session, the review says how its cost grows; code on the path of a speed limit of the spec has a growth test that counts its work (`packages/host/test/view-growth.test.ts` is the first).
 
 ### In the Host
 
