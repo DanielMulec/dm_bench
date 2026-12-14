@@ -160,6 +160,46 @@ describe("many Sessions", () => {
   });
 });
 
+const secondAttach = 2;
+
+/* The peer answers the second attach to Session 1 with an event of the Session between the first
+   two parts of its snapshot, which the contract does not allow (E5). */
+const eventInsideTheSecondSnapshot = (): Script => {
+  const answer = snapshotsOf(() => [sessionOne]);
+  let attaches = 0;
+
+  return (message) => {
+    const [first = "", ...rest] = answer(message);
+
+    if (message.kind === "attach") {
+      attaches += onePart;
+    }
+
+    return attaches === secondAttach
+      ? [first, stateChanged("session-1", nextAfter(sessionOne)), ...rest]
+      : [first, ...rest];
+  };
+};
+
+describe("a Client that attaches again", () => {
+  it("refuses an event that comes between the parts of the new snapshot", async () => {
+    expect.hasAssertions();
+
+    const [firstReason] = await talkTo(eventInsideTheSecondSnapshot(), async (client) => {
+      await client.attach("session-1");
+
+      await expect(client.attach("session-1")).rejects.toThrow("between the parts");
+      await expect(client.close()).rejects.toThrow("between the parts");
+
+      return client.takeRefusals().map(({ reason }) => reason);
+    });
+
+    expect(firstReason).toBe(
+      "An event of Session session-1 came between the parts of its snapshot.",
+    );
+  });
+});
+
 // A second long answer that the Host puts while the first Client follows the Session.
 const laterAnswer: Item = { ...longAnswer, itemId: "item-3", position: 2 };
 

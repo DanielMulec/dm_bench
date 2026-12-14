@@ -53,13 +53,16 @@ const takePart = (
       };
 
 class Sessions {
+  // The Sessions whose new snapshot has begun to arrive and is not complete yet (E5).
+  readonly #betweenParts = new Set<string>();
+
   readonly #followed = new Map<string, Following>();
 
   // Reads what arrives for one attach, until the snapshot is complete or the attach failed.
   public attaching(sessionId: string): (arrival: Arrival) => Heard<AttachResult> {
     let assembling = followSession();
 
-    return (arrival) => {
+    const heard = (arrival: Arrival): Heard<AttachResult> => {
       if (arrival.arrived === "refusal") {
         return failedWith(arrival.refusal.failure);
       }
@@ -80,10 +83,27 @@ class Sessions {
         ? { heard: "nothing yet" }
         : this.#ended(sessionId, step);
     };
+
+    return (arrival) => {
+      const outcome = heard(arrival);
+
+      if (outcome.heard === "nothing yet") {
+        this.#betweenParts.add(sessionId);
+      } else {
+        this.#betweenParts.delete(sessionId);
+      }
+
+      return outcome;
+    };
   }
 
-  // Takes an event of a followed Session, or says why it refuses it.
+  /* Takes an event of a followed Session, or says why it refuses it. While a new snapshot of the
+     Session arrives, no event of it may come: the snapshot will replace what it changed. */
   public takeEvent(event: Event): readonly string[] {
+    if (this.#betweenParts.has(event.sessionId)) {
+      return [`An event of Session ${event.sessionId} came between the parts of its snapshot.`];
+    }
+
     const following = this.#followed.get(event.sessionId);
 
     if (!following) {
