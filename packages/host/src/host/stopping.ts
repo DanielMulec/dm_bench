@@ -105,7 +105,7 @@ class Stopping {
     }
 
     this.#cutting = true;
-    this.#cutOff += connections.length;
+    this.#countTheRest(connections);
 
     for (const connection of connections) {
       connection.cutOff();
@@ -142,6 +142,15 @@ class Stopping {
       took: performance.now() - this.#began,
       unsettled,
     });
+  }
+
+  /* A connection whose socket closed when asked counts as closed, also while the Host still reads
+     the frames that came before its close; the others are cut off. */
+  #countTheRest(connections: readonly Link[]): void {
+    const closed = connections.filter(({ socketClosed }) => socketClosed).length;
+
+    this.#closed += closed;
+    this.#cutOff += connections.length - closed;
   }
 
   #settleWork(): void {

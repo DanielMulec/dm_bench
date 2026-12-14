@@ -76,12 +76,12 @@ const hostCells = {
   finishStop: {
     events: ["workSettled", "workLimitPassed"],
     next: ["stopped"],
-    says: "Ends every timer and gives up reading every output that has not ended: the output is told that it is read no more, and nothing more of it is taken. stop() resolves with its report, made from what the Sessions are at this moment, so that a process whose end came while the connections closed or the work finished counts as ended: how long the stop took; which of the Sessions that had a process when the stop began (also one whose earlier close was not confirmed) ended, and which were not confirmed ended, with the reason; how many connections closed when the stop asked them to and how many were cut off (a Client that left earlier in the stop is in neither); and which background work had not settled when the work limit passed.",
+    says: "Ends every timer and gives up reading every output and every connection's frames that have not ended: each is told that it is read no more, nothing more of it is taken, and its end raises no event. stop() resolves with its report, made from what the Sessions are at this moment, so that a process whose end came while the connections closed or the work finished counts as ended: how long the stop took; which of the Sessions that had a process when the stop began (also one whose earlier close was not confirmed) ended, and which were not confirmed ended, with the reason; how many connections closed when the stop asked them to and how many were cut off (a Client that left earlier in the stop is in neither); and which background work had not settled when the work limit passed.",
   },
   finishWork: {
     events: ["connectionsClosed", "connectionLimitPassed"],
     next: ["finishingWork"],
-    says: "Cuts off every connection that has not finished its close and counts it as cut off. Destroys every socket that never became a WebSocket, and starts the work limit. The Host now waits for its server's close and for its background work.",
+    says: "Cuts off every connection that has not finished its close and counts it as cut off; one whose socket has closed while the Host still reads the frames that came before its close counts as closed. Destroys every socket that never became a WebSocket, and starts the work limit. The Host now waits for its server's close and for its background work.",
   },
   gateUpgrade: {
     events: ["upgrade"],

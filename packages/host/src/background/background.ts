@@ -188,7 +188,8 @@ class Background {
   }
 
   /* Reads every item of a stream in order, handing each to `each` as a step of its own, and
-     tells `ended` how the stream ended: by its end, or by a failure. A stream that floods does
+     tells `ended` how the stream ended: by its end, or by a failure; a stream given up is not
+     told. A stream that floods does
      not hold the Host: other events take their turn between its items (itemsBeforeATurn). */
   public read<Item>(reading: Reading<Item>): void {
     const id = this.#nextTask;
@@ -211,7 +212,11 @@ class Background {
       name: reading.name,
       settled: (outcome) => {
         this.#readings.delete(id);
-        reading.ended(outcome);
+
+        // A stream given up at the end of the Host's stop ends for no one: nothing is left to tell.
+        if (!givenUp) {
+          reading.ended(outcome);
+        }
       },
       work: read(reading, { givenUp: () => givenUp, items }, (step) => {
         this.#deliver(reading.name, step);

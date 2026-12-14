@@ -87,6 +87,12 @@ class Connection {
     });
   }
 
+  /* Whether the socket has closed. Its frames may still wait to be read then: the Host takes the
+     connection's close only after them. */
+  public get socketClosed(): boolean {
+    return this.#socket.readyState === WebSocket.CLOSED;
+  }
+
   public get unanswered(): number {
     return this.#unanswered;
   }
