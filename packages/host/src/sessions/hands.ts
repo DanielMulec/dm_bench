@@ -102,9 +102,11 @@ interface ProcessHands extends SessionHands {
 type ProcessCell =
   | "closeTheProcess"
   | "interruptTheTurn"
+  | "openRequestUnlessAsked"
   | "passAnswer"
   | "refuseLateAsk"
   | "refuseUnreadable"
+  | "refuseUnreadableWhileWaiting"
   | "sendIntoProcess";
 
 type HandsOf<Name extends keyof SessionCells> = Name extends ProcessCell

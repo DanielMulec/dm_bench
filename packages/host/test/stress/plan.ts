@@ -38,6 +38,7 @@ type ConnectionAct =
 // What the stand-in does in a Session's process, when the Session has one whose output goes on.
 type ProcessAct =
   | { readonly act: "ask" }
+  | { readonly act: "askAgain" }
   | { readonly act: "misreport"; readonly report: string }
   | { readonly act: "burst" }
   | { readonly act: "end"; readonly failing: boolean }
@@ -205,6 +206,8 @@ const processActions = (sessions: number): Arbitrary<Action> => {
     },
     record({ act: constant("burst"), harness: constant(true), session }, plain),
     record({ act: constant("withdraw"), harness: constant(true), session }, plain),
+    // An ask under the id of the newest ask, as from a Harness that asks twice with one id.
+    record({ act: constant("askAgain"), harness: constant(true), session }, plain),
     record(
       {
         act: constant("misreport"),

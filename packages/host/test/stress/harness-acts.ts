@@ -77,8 +77,8 @@ const actInProcess = (stage: Readonly<Stage>, action: ProcessAction, step: numbe
     return;
   }
 
-  if (action.act === "ask") {
-    process.ask("Write", { step });
+  if (action.act === "ask" || action.act === "askAgain") {
+    process.ask("Write", { step }, action.act === "askAgain");
   } else if (action.act === "piece") {
     process.piece(`piece at step ${step}`);
   } else if (action.act === "burst") {

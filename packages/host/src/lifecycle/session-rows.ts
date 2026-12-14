@@ -116,7 +116,7 @@ const sessionRows = {
   },
   waitingForAnswer: {
     answer: "passAnswer",
-    asked: "openRequest",
+    asked: "openRequestUnlessAsked",
     ...inEveryPhase,
     hostStops: "closeTheProcess",
     interruptFailed: "lateInterruptFailure",
@@ -126,7 +126,7 @@ const sessionRows = {
     stopTurn: "interruptTheTurn",
     textPiece: "appendText",
     turnEnded: "endTurn",
-    unreadable: "refuseUnreadable",
+    unreadable: "refuseUnreadableWhileWaiting",
     withdrawn: "withdrawRequest",
   },
 } as const satisfies Rows<SessionCells, SessionPhase, SessionEvent>;

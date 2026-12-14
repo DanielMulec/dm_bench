@@ -101,8 +101,6 @@ class StandInProcess implements HarnessProcess {
   // The interrupts that fail only when the test lets them.
   readonly #heldInterrupts: (() => void)[] = [];
 
-  #asked = none;
-
   readonly #asks = new Asks();
 
   #ending = false;
@@ -149,6 +147,10 @@ class StandInProcess implements HarnessProcess {
 
   public get asks(): readonly Ask[] {
     return this.#asks.all();
+  }
+
+  public get answeredTwice(): readonly string[] {
+    return this.#asks.answeredTwice;
   }
 
   public get closes(): number {
@@ -198,15 +200,15 @@ class StandInProcess implements HarnessProcess {
     }
 
     this.#answers.push({ askId, decision });
+    this.#asks.answered(askId, decision);
 
     return { ok: true };
   }
 
-  // Asks for a permission, as a Harness does, and gives the id it asked under.
-  public ask(toolName: string, input: JsonValue = {}): string {
-    this.#asked += 1;
-
-    const askId = `ask-${this.#asked}`;
+  /* Asks for a permission, as a Harness does, and gives the id it asked under: a new one, or
+     `again` the id of its newest ask. */
+  public ask(toolName: string, input: JsonValue = {}, again = false): string {
+    const askId = this.#asks.idFor(again);
 
     this.#asks.made({ askId, input, late: this.#turn !== "running" });
     this.#push({ askId, happening: { askId, input, toolName, type: "asked" }, kind: "ask" });

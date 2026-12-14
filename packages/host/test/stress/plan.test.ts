@@ -88,6 +88,7 @@ const asked = [
   "piece",
   "burst",
   "ask",
+  "askAgain",
   "withdraw",
   "endTurn",
   "endTurn failing",

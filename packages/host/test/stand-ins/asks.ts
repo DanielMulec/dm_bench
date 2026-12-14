@@ -12,16 +12,58 @@ interface Ask {
   readonly late: boolean;
 }
 
-// The asks of one process, in the order it made them.
+const none = 0;
+
+const one = 1;
+
+const first = 0;
+
+// What happened to one id: the process asked under it, or the Host answered it.
+interface Moment {
+  readonly askId: string;
+  readonly what: "allow" | "asked" | "deny";
+}
+
+/* The asks of one process, in the order it made them, and each ask and answer in the order they
+   came, so that a test can see two answers to one ask, such as an allow that followed a deny. */
 class Asks {
   readonly #asks: Ask[] = [];
+
+  readonly #moments: Moment[] = [];
+
+  #asked = none;
+
+  /* The ids for which the Host gave a second answer to one ask: two answers with no new ask under
+     that id between them, such as an allow after a deny. Only ids this process asked under count.
+     Growth: quadratic in the asks and answers of the process, in the tests only. */
+  public get answeredTwice(): readonly string[] {
+    return this.#moments.flatMap(({ askId, what }, at) => {
+      const before = this.#moments.slice(first, at).filter((moment) => moment.askId === askId);
+      const lastAsk = before.findLastIndex((moment) => moment.what === "asked");
+      const answered = before.slice(lastAsk).some((moment) => moment.what !== "asked");
+
+      return what !== "asked" && lastAsk >= first && answered ? [askId] : [];
+    });
+  }
 
   public all(): readonly Ask[] {
     return [...this.#asks];
   }
 
+  public answered(askId: string, decision: "allow" | "deny"): void {
+    this.#moments.push({ askId, what: decision });
+  }
+
+  // The id of a new ask, or `again` that of the newest one.
+  public idFor(again: boolean): string {
+    this.#asked += again ? none : one;
+
+    return `ask-${this.#asked}`;
+  }
+
   public made(ask: Ask): void {
     this.#asks.push(ask);
+    this.#moments.push({ askId: ask.askId, what: "asked" });
   }
 
   /* The Host reads an ask, while the process runs a turn or not. Growth: linear in the asks of
