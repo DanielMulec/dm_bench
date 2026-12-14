@@ -89,7 +89,12 @@ interface StoppingPlan {
   readonly sessions: number;
 }
 
-const most = { clients: 3, sessions: 3, steps: 30 } as const;
+/* At most 60 steps, about 30 on average. A moment where a fault shows needs several steps in
+   order, such as a failure planned before a Session's first prompt, or an upgrade begun before
+   the stop and finished after it; with 30 steps at most, a property met one in about 30 runs and
+   missed a broken Host in about one try of twenty. A step costs far less than the start of a
+   run, so longer sequences buy more of these moments in the same time than more runs would. */
+const most = { clients: 3, sessions: 3, steps: 60 } as const;
 
 const one = 1;
 
