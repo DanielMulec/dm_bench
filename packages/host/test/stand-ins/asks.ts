@@ -25,7 +25,7 @@ interface Moment {
 }
 
 /* The asks of one process, in the order it made them, and each ask and answer in the order they
-   came, so that a test can see two answers to one ask, such as an allow that followed a deny. */
+   came, so that a test can see one ask decided both ways, such as an allow that followed a deny. */
 class Asks {
   readonly #asks: Ask[] = [];
 
@@ -33,16 +33,18 @@ class Asks {
 
   #asked = none;
 
-  /* The ids for which the Host gave a second answer to one ask: two answers with no new ask under
-     that id between them, such as an allow after a deny. Only ids this process asked under count.
-     Growth: quadratic in the asks and answers of the process, in the tests only. */
-  public get answeredTwice(): readonly string[] {
+  /* The ids for which the Harness got an allow and a deny, in either order, with no new ask under
+     that id between them: the Host decided one ask both ways. Two asks under one id that wait
+     together may each get a deny. Growth: quadratic in the asks and answers of the process, in
+     the tests only. */
+  public get answeredBothWays(): readonly string[] {
     return this.#moments.flatMap(({ askId, what }, at) => {
       const before = this.#moments.slice(first, at).filter((moment) => moment.askId === askId);
       const lastAsk = before.findLastIndex((moment) => moment.what === "asked");
-      const answered = before.slice(lastAsk).some((moment) => moment.what !== "asked");
+      const since = before.slice(lastAsk + one).map((moment) => moment.what);
+      const otherWay = what === "allow" ? "deny" : "allow";
 
-      return what !== "asked" && lastAsk >= first && answered ? [askId] : [];
+      return what !== "asked" && since.includes(otherWay) ? [askId] : [];
     });
   }
 

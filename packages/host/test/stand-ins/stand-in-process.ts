@@ -149,8 +149,8 @@ class StandInProcess implements HarnessProcess {
     return this.#asks.all();
   }
 
-  public get answeredTwice(): readonly string[] {
-    return this.#asks.answeredTwice;
+  public get answeredBothWays(): readonly string[] {
+    return this.#asks.answeredBothWays;
   }
 
   public get closes(): number {

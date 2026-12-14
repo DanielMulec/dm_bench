@@ -2,11 +2,13 @@ import type { Lint, Syntax } from "./syntax.ts";
 import { defineRule } from "@oxlint/plugins";
 import { memberName } from "./syntax.ts";
 
+// `Promise`, also read from the global object: `globalThis.Promise`, `globalThis["Promise"]`.
+const namesPromise = (node: Syntax): boolean =>
+  (node.type === "Identifier" && node.name === "Promise") ||
+  (node.type === "MemberExpression" && memberName(node) === "Promise");
+
 const isPromiseReject = (node: Syntax): boolean =>
-  node.type === "MemberExpression" &&
-  node.object.type === "Identifier" &&
-  node.object.name === "Promise" &&
-  memberName(node) === "reject";
+  node.type === "MemberExpression" && namesPromise(node.object) && memberName(node) === "reject";
 
 /* The rule dm-bench/host-no-throw: a failure the Host makes is a typed result that its caller
    must look at (CODING_STANDARDS.md, "Failures as typed results"), never a throw that skips every

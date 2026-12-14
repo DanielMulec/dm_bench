@@ -19,6 +19,9 @@ const onSettled = new Set(["catch", "finally", "then"]);
 // Node's timers, as a module, and their promises.
 const timerModules = new Set(["node:timers", "node:timers/promises", "timers", "timers/promises"]);
 
+// The name an identifier gives.
+const nameOf = (node: Syntax): string => (node.type === "Identifier" ? node.name : "");
+
 // A name that is imported is refused with its import, not a second time on its own.
 const namesAnImport = (node: Syntax): boolean =>
   node.parent?.type === "ImportSpecifier" || node.parent?.type === "ExportSpecifier";
@@ -66,7 +69,12 @@ const ownerOnlyVisitor = (refuse: Refuse): Visitor => {
     ExportAllDeclaration: refuseTimers,
     ExportNamedDeclaration: refuseTimers,
     Identifier: (node: Syntax): void => {
-      if (node.type === "Identifier" && later.has(node.name) && !namesAnImport(node)) {
+      if (
+        node.type === "Identifier" &&
+        later.has(node.name) &&
+        !namesAnImport(node) &&
+        !namesAType(node)
+      ) {
         refuse(node, node.name);
       }
 
@@ -76,6 +84,17 @@ const ownerOnlyVisitor = (refuse: Refuse): Visitor => {
     },
     ImportDeclaration: refuseTimers,
     ImportExpression: refuseTimers,
+    // `nextTick` imported from Node's process, also under another name; Node's timers are refused whole.
+    ImportSpecifier: (node: Syntax): void => {
+      const name =
+        node.type === "ImportSpecifier" ? literalText(node.imported) || nameOf(node.imported) : "";
+
+      const fromTimers = node.parent !== null && timerModules.has(moduleOf(node.parent));
+
+      if (later.has(name) && !fromTimers) {
+        refuse(node, `an import of ${name}`);
+      }
+    },
     MemberExpression: (node: Syntax): void => {
       const name = node.type === "MemberExpression" ? memberName(node) : "";
 
@@ -86,6 +105,11 @@ const ownerOnlyVisitor = (refuse: Refuse): Visitor => {
       // A name written as an identifier, such as `process.nextTick`, is refused as an identifier.
       if (node.type === "MemberExpression" && node.computed && later.has(name)) {
         refuse(node, name);
+      }
+
+      // `globalThis["Promise"]`; `globalThis.Promise` is refused as an identifier.
+      if (node.type === "MemberExpression" && node.computed && name === "Promise") {
+        refuse(node, "Promise as a value");
       }
     },
   };
@@ -117,6 +141,12 @@ const waitingVisitor = (refuse: Refuse): Visitor => {
     },
     FunctionDeclaration: refuseAsync,
     FunctionExpression: refuseAsync,
+    // An `await using` waits for its value's disposal, also at the top of a module.
+    VariableDeclaration: (node: Syntax): void => {
+      if (node.type === "VariableDeclaration" && node.kind === "await using") {
+        refuse(node, "await using");
+      }
+    },
   };
 };
 

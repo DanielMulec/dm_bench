@@ -239,15 +239,16 @@ const decisionsApart = (stage: Readonly<Stage>, sessionId: string): readonly str
     ),
   );
 
-  /* One ask gets one answer, also when the Harness asked twice with one id: so an allow never
-     follows a deny for it. */
-  const twice = processesOf(stage, sessionId).flatMap(({ answeredTwice }) =>
-    answeredTwice.map(
-      (askId) => `The stand-in got a second answer to one ask, ${askId} of Session ${sessionId}.`,
+  /* An ask is decided one way, also when the Harness asked twice with one id: an allow never
+     follows a deny for it, nor a deny an allow. */
+  const bothWays = processesOf(stage, sessionId).flatMap(({ answeredBothWays }) =>
+    answeredBothWays.map(
+      (askId) =>
+        `The stand-in got an allow and a deny for one ask, ${askId} of Session ${sessionId}.`,
     ),
   );
 
-  return [...notReached, ...unsent, ...twice];
+  return [...notReached, ...unsent, ...bothWays];
 };
 
 /* The stand-in got each prompt a Client was told was taken, once: no fewer than those, and no more

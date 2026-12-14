@@ -19,10 +19,21 @@ interface Lint {
   readonly report: Context["report"];
 }
 
-/* What a literal says, as text: `"then"` gives then, and `0` gives 0. A regular expression gives
-   nothing: no rule of ours looks for one. */
-const literalText = (node: Syntax): string =>
-  node.type === "Literal" && !("regex" in node) ? String(node.value) : "";
+// A template without a substitution is one text.
+const oneText = 1;
+
+/* What a literal says, as text: `"then"` gives then, `0` gives 0, and a template without a
+   substitution, `` `then` ``, gives then. A regular expression gives nothing: no rule of ours
+   looks for one; nor does a template with a substitution, whose text is known only when it runs. */
+const literalText = (node: Syntax): string => {
+  if (node.type === "TemplateLiteral") {
+    const [only] = node.quasis;
+
+    return node.quasis.length === oneText && only ? (only.value.cooked ?? "") : "";
+  }
+
+  return node.type === "Literal" && !("regex" in node) ? String(node.value) : "";
+};
 
 // The name a member expression reads, whether written `object.name` or `object["name"]`.
 const memberName = (node: Read<ESTree.MemberExpression>): string => {

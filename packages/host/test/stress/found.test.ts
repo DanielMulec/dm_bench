@@ -181,4 +181,26 @@ describe("a check of the stress test that was wrong", () => {
 
     expect(problems).toStrictEqual([]);
   });
+
+  /* Seed -175417879 (property 1), found by developer 15 while writing the check that an ask is
+     decided one way. Two asks under one id that wait together between turns are each refused with
+     a deny; a first form of the check took the second deny for a second answer to one ask. */
+  it("takes two denies for two asks under one id as no failure", async () => {
+    expect.hasAssertions();
+
+    const problems = await runWithoutStop({
+      behaviour: obliging,
+      clients: 1,
+      sessions: 2,
+      steps: [
+        { action: { act: "failNext", call: "send", harness: true, how: "result" }, pause: "none" },
+        { action: { act: "prompt", client: 0, session: 1 }, pause: "none" },
+        { action: { act: "ask", harness: true, session: 0 }, pause: "2 turns" },
+        { action: { act: "askAgain", harness: true, session: 1 }, pause: "none" },
+        { action: { act: "askAgain", harness: true, session: 1 }, pause: "none" },
+      ],
+    });
+
+    expect(problems).toStrictEqual([]);
+  });
 });
