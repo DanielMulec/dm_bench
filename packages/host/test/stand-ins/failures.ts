@@ -1,9 +1,11 @@
 import type { Done } from "@dm-bench/host";
 import type { Failure } from "@dm-bench/contract";
 import { smallestMessageLimit } from "@dm-bench/contract";
+import { z } from "zod";
 
 /* The failures the stand-in injects into the calls the Host makes to it: each is a throw of some
-   kind, a failed result, or for an interrupt a rejection or a promise that does not settle. */
+   kind, a failed result, something given back that is no result, or for an interrupt a rejection
+   or a promise that does not settle. */
 
 /* The calls the Host makes to the stand-in, and the two looks at a process's output: its
    `happenings` and the iterator they give ([Symbol.asyncIterator]()). */
@@ -14,8 +16,16 @@ type Call = "answer" | "close" | "happenings" | "interrupt" | "iterate" | "open"
    has no JSON text, or of a value whose description itself throws (an Error whose message
    throws when it is read, a revoked Proxy); by a failed result; and for an interrupt also by a
    rejection, by a promise that never settles, or by one that rejects only when the test lets it
-   (`rejectInterrupt`). */
+   (`rejectInterrupt`). A Harness module that breaks its types can also give back, in place of a
+   result, nothing, null, a number, an object of another shape, a promise, or an object whose
+   parts throw when they are read (`give…`). */
 type HowItFails =
+  | "giveNothing"
+  | "giveNull"
+  | "giveNumber"
+  | "giveAnotherObject"
+  | "givePromise"
+  | "giveThrowingParts"
   | "hang"
   | "later"
   | "reject"
@@ -82,13 +92,42 @@ const revoked = (message: string): Error => {
   return proxy;
 };
 
+// What a call gives back in place of a result; the types of the stand-in cannot say so.
+const noResult = z.custom<Unavailable>();
+
+// A number in place of a result.
+const aNumber = 42;
+
+// Where nothing is, which gives undefined when it is read.
+interface Nowhere {
+  readonly result?: Unavailable;
+}
+
+const nowhere: Nowhere = {};
+
+// An object whose `ok` throws when it is read.
+const throwingParts = (message: string): Unavailable =>
+  noResult.parse(
+    Object.defineProperty({}, "ok", {
+      enumerable: true,
+      get: (): never => throwValue(new Error(message)),
+    }),
+  );
+
 const failedResult = (message: string): Unavailable => ({
   failure: { code: "harnessUnavailable", message },
   ok: false,
 });
 
-// What a call does that fails in each way: it throws, or gives the failed result.
+/* What a call does that fails in each way: it throws, gives something that is no result, or
+   gives the failed result. */
 const failing = {
+  giveAnotherObject: (message): Unavailable => noResult.parse({ error: message, ok: false }),
+  giveNothing: (): Unavailable => noResult.parse(nowhere.result),
+  giveNull: (): Unavailable => noResult.parse(JSON.parse("null")),
+  giveNumber: (): Unavailable => noResult.parse(aNumber),
+  givePromise: (): Unavailable => noResult.parse(Promise.resolve()),
+  giveThrowingParts: throwingParts,
   hang: failedResult,
   later: failedResult,
   reject: failedResult,
@@ -103,12 +142,32 @@ const failing = {
   throwUndescribable: (message): never => throwValue(undescribable(message)),
 } satisfies Record<HowItFails, (message: string) => Unavailable>;
 
-// A call that fails by a throw throws; any other way gives the failed result.
+// A call that fails by a throw throws; a way of giving no result gives that; any other the failed result.
 const failedWith = ({ how, message }: Injected): Unavailable => failing[how](message);
 
-/* A look at the output that fails as planned: a throw, for a getter and an iterator have no
-   result to fail with; a way that is no throw throws an Error with the failure's words. */
-const thrownFor = (injected: Injected): never => {
+// The ways in which a call gives back something that is no result.
+const givesNoResult: ReadonlySet<HowItFails> = new Set([
+  "giveNothing",
+  "giveNull",
+  "giveNumber",
+  "giveAnotherObject",
+  "givePromise",
+  "giveThrowingParts",
+]);
+
+/* What a look at the output gives that fails as planned (a getter and an iterator have no result
+   to fail with): what is no output or no iterator where the plan is to give no result, an object
+   without a `next` for an iterator planned as a failed result, and otherwise a throw, of an Error
+   with the failure's words where the way is no throw. */
+const lookFailing = (injected: Injected, look: "happenings" | "iterate"): Unavailable => {
+  if (givesNoResult.has(injected.how)) {
+    return failedWith(injected);
+  }
+
+  if (look === "iterate" && injected.how === "result") {
+    return noResult.parse({});
+  }
+
   failedWith(injected);
 
   return throwValue(new Error(injected.message));
@@ -129,6 +188,6 @@ const interruptFailing = async (injected: Injected): Promise<Done> => {
   return failedWith(injected);
 };
 
-export { failedWith, interruptFailing, thrownFor };
+export { failedWith, interruptFailing, lookFailing };
 
 export type { Call, HowItFails, Injected };

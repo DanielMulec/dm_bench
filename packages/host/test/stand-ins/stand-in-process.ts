@@ -7,7 +7,7 @@ import type {
   Prompt,
   SessionPlace,
 } from "@dm-bench/host";
-import { failedWith, interruptFailing, thrownFor } from "./failures.ts";
+import { failedWith, interruptFailing, lookFailing } from "./failures.ts";
 import type { JsonValue } from "@dm-bench/contract";
 import { z } from "zod";
 
@@ -58,9 +58,11 @@ interface Owner {
 
 const noError = "";
 
-/* What a Harness module that breaks its types could give as the output's iterator: an object
-   without a `next`, which its types still call an iterator. */
-const noIterator = z.custom<AsyncIterator<Happening, "ended">>();
+/* What a Harness module that breaks its types could give as the output or its iterator, which its
+   types still call so. */
+const asOutput = z.custom<AsyncIterable<Happening, "ended">>();
+
+const asIterator = z.custom<AsyncIterator<Happening, "ended">>();
 
 // A turn that ends without a failure; a failure may have empty words, as a Harness may give them.
 const noFailure: unique symbol = Symbol("no failure");
@@ -134,9 +136,11 @@ class StandInProcess implements HarnessProcess {
 
   // The output, unless a look at it fails as planned.
   public get happenings(): Readonly<AsyncIterable<Happening, "ended">> {
-    this.#look("happenings");
+    const failed = this.#look("happenings");
 
-    return { [Symbol.asyncIterator]: () => this.#iterator() };
+    return failed === "works"
+      ? { [Symbol.asyncIterator]: () => this.#iterator() }
+      : asOutput.parse(failed.given);
   }
 
   // Whether a look at the output threw, so that the Host could never read it.
@@ -318,12 +322,13 @@ class StandInProcess implements HarnessProcess {
     this.#push({ happening: { askId, type: "withdrawn" }, kind: "happening" });
   }
 
-  /* The iterator of the output, unless it fails as planned: it throws, or, where the plan is a
-     failed result, it gives something that is no iterator, as a Harness module that breaks its
-     types could. */
+  /* The iterator of the output, unless it fails as planned: it throws, or gives something that
+     is no iterator, as a Harness module that breaks its types could. */
   #iterator(): AsyncIterator<Happening, "ended"> {
-    if (this.#look("iterate") === "result") {
-      return noIterator.parse({});
+    const failed = this.#look("iterate");
+
+    if (failed !== "works") {
+      return asIterator.parse(failed.given);
     }
 
     return {
@@ -343,9 +348,11 @@ class StandInProcess implements HarnessProcess {
     };
   }
 
-  /* A look at the output throws when the stand-in planned it to fail, except a look at the
-     iterator planned as a failed result, which gives what is no iterator instead. */
-  #look(look: "happenings" | "iterate"): "result" | "works" {
+  /* A look at the output that the stand-in planned to fail: it throws, or gives what it gives
+     in place of the output or its iterator. */
+  #look(
+    look: "happenings" | "iterate",
+  ): { readonly given: ReturnType<typeof lookFailing> } | "works" {
     const injected = this.#owner.failure(look);
 
     if (injected === "works") {
@@ -354,7 +361,7 @@ class StandInProcess implements HarnessProcess {
 
     this.#unreadable = true;
 
-    return look === "iterate" && injected.how === "result" ? injected.how : thrownFor(injected);
+    return { given: lookFailing(injected, look) };
   }
 
   // The next thing the process reports, as soon as the test has pushed it.

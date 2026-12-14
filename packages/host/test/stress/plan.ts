@@ -103,23 +103,45 @@ const plain = { noNullPrototype: true };
 
 const two = 2;
 
+// The ways in which a call gives back something that is no result.
+const givesNoResult: readonly HowItFails[] = [
+  "giveAnotherObject",
+  "giveNothing",
+  "giveNull",
+  "giveNumber",
+  "givePromise",
+  "giveThrowingParts",
+];
+
+const throws: readonly HowItFails[] = [
+  "throw",
+  "throwOther",
+  "throwRevoked",
+  "throwText",
+  "throwUndescribable",
+];
+
 /* Every way a call of the stand-in can fail, also by a throw of a value whose description throws,
-   and a look at a process's output (its happenings, their iterator), which only throws; an
-   interrupt also by a rejection or by never settling. */
+   and by giving back something that is no result; a look at a process's output (its happenings,
+   their iterator), which only throws or, for the iterator, gives what is none; an interrupt also
+   by a rejection or by never settling. Happenings that are none are left to the Host's tests: the
+   words the Host reports them with are the engine's, which a run cannot foresee. */
 const failNext = oneof(
   record(
     {
       act: constant("failNext"),
-      call: constantFrom<Call>("answer", "close", "happenings", "iterate", "open", "send"),
+      call: constantFrom<Call>("answer", "close", "iterate", "open", "send"),
       harness: constant(true),
-      how: constantFrom<HowItFails>(
-        "result",
-        "throw",
-        "throwOther",
-        "throwRevoked",
-        "throwText",
-        "throwUndescribable",
-      ),
+      how: constantFrom<HowItFails>("result", ...throws, ...givesNoResult),
+    },
+    plain,
+  ),
+  record(
+    {
+      act: constant("failNext"),
+      call: constant<Call>("happenings"),
+      harness: constant(true),
+      how: constantFrom<HowItFails>("result", ...throws),
     },
     plain,
   ),
@@ -133,11 +155,8 @@ const failNext = oneof(
         "later",
         "reject",
         "result",
-        "throw",
-        "throwOther",
-        "throwRevoked",
-        "throwText",
-        "throwUndescribable",
+        ...throws,
+        ...givesNoResult,
       ),
     },
     plain,

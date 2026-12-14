@@ -9,10 +9,16 @@ import type {
   SessionPlace,
 } from "#host/harness/harness.ts";
 import type { Failure, Result } from "@dm-bench/contract";
-import { guarded, interruptOf } from "#host/harness/guard.ts";
+import {
+  doneSchema,
+  given,
+  guarded,
+  interruptOf,
+  iteratorSchema,
+  openedSchema,
+} from "#host/harness/guard.ts";
 import type { Misfit } from "#host/harness/reports.ts";
 import { reportSchema } from "#host/harness/reports.ts";
-import { z } from "zod";
 
 /* The Harness process of a Session, while the Session has one. Every call to it is made inside
    the failure handling; its interrupt settles later, in the background. A Session holds one only
@@ -64,12 +70,12 @@ class OpenProcess {
 
   // Hands a decision on a permission request to the Harness.
   public answer(askId: string, decision: Decision): Done {
-    return guarded(() => this.#process.answer(askId, decision));
+    return guarded(() => this.#process.answer(askId, decision), doneSchema);
   }
 
   // Asks the Harness to close the process; its end comes as the end of its output.
   public close(): Done {
-    return guarded(() => this.#process.close());
+    return guarded(() => this.#process.close(), doneSchema);
   }
 
   // Starts the Harness's interrupt in the background, for the stop with this number.
@@ -88,7 +94,7 @@ class OpenProcess {
   }
 
   public send(prompt: Prompt): Done {
-    return guarded(() => this.#process.send(prompt));
+    return guarded(() => this.#process.send(prompt), doneSchema);
   }
 }
 
@@ -103,30 +109,6 @@ interface Unread {
 
 // A process opened and read, one that could not be opened, or one whose output cannot be read.
 type Opened = Result<Readonly<OpenProcess>, "harnessUnavailable"> | Unread;
-
-/* What reading an output needs of the iterator a Harness gives for it: a `next` to call. A Harness
-   module that breaks its types could give something else, and reading it would fail at once, which
-   the Host would take for the end of the process. */
-const iteratorSchema = z.looseObject({
-  next: z.instanceof(Function),
-});
-
-const noIterator: Failure<"harnessUnavailable"> = {
-  code: "harnessUnavailable",
-  message: "its iterator has no next() to call.",
-};
-
-/* The iterator of a process's output; a Harness may fail to give one, by a throw or by giving
-   something that is no iterator. */
-const outputOf = (
-  process: HarnessProcess,
-): Result<Readonly<AsyncIterator<Happening>>, "harnessUnavailable"> => {
-  const iterator = process.happenings[Symbol.asyncIterator]();
-
-  return iteratorSchema.safeParse(iterator).success
-    ? { ok: true, value: iterator }
-    : { failure: noIterator, ok: false };
-};
 
 /* Reads what the process reports until its output ends. It is heard as anything, and taken only
    when it is what the seam promises. */
@@ -156,14 +138,16 @@ const readOutput = (
    reports until its output ends. Each look at the output is made inside the failure handling as
    well. */
 const openProcess = (harness: Harness, place: SessionPlace, context: ProcessContext): Opened => {
-  const opened = guarded(() => harness.open(place));
+  const opened = guarded(() => harness.open(place), openedSchema);
 
   if (!opened.ok) {
     return opened;
   }
 
   const held = new OpenProcess(opened.value, context);
-  const output = guarded(() => outputOf(opened.value));
+
+  // A Harness may fail to give an iterator, by a throw or by giving something that is no iterator.
+  const output = given(() => opened.value.happenings[Symbol.asyncIterator](), iteratorSchema);
 
   if (!output.ok) {
     return { failure: output.failure, ok: false, unread: held };

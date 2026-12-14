@@ -163,7 +163,7 @@ describe("a process whose output gives something that is no iterator", () => {
     }).toStrictEqual({
       closes: 2,
       failures: [
-        "The Harness's output could not be read: its iterator has no next() to call.",
+        "The Harness's output could not be read: Something that is not a result was given back.",
         cannotGoOn,
       ],
       named: [run.seen.sessionId],

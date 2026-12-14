@@ -328,4 +328,4 @@ class Background {
 
 export { Background, pending };
 
-export type { Cancel, Settled };
+export type { Cancel, Promised, Settled };

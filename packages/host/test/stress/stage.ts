@@ -22,8 +22,14 @@ const waitsToFail = (message: string): boolean =>
 // The words the Host reports a thrown value with whose description throws: its own words are lost.
 const undescribable = "Something was thrown that cannot be described.";
 
-// The words the Host reports an output with whose iterator is none: the stand-in's words never reach it.
-const noIterator = "its iterator has no next() to call.";
+/* The words the Host reports a call with that gave back no result, also an iterator that is none:
+   the stand-in's words never reach it. */
+const noResult = "Something that is not a result was given back.";
+
+// A call that gave back no result; one whose parts throw when read is a throw with its words.
+const gaveNoResult = (message: string): boolean =>
+  message.endsWith("(iterate, result)") ||
+  (/, give[A-Za-z]+\)$/v.test(message) && !message.endsWith(", giveThrowingParts)"));
 
 // The words the Host must report an injected failure with.
 const reportedAs = (message: string): string => {
@@ -31,7 +37,7 @@ const reportedAs = (message: string): string => {
     return undescribable;
   }
 
-  return message.endsWith("(iterate, result)") ? noIterator : message;
+  return gaveNoResult(message) ? noResult : message;
 };
 
 /* A request a generated Client sent about a Session, and its answer: "ok", the code of its

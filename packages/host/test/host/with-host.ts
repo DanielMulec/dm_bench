@@ -102,4 +102,4 @@ const withTurn = async <Seen>(
 
 export { testLimits, withHost, withSession, withTurn };
 
-export type { HostRun, InASession };
+export type { HostRun, InASession, SessionOptions };

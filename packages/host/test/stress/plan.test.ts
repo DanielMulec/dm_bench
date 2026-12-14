@@ -105,6 +105,13 @@ const asked = [
   "failNext interrupt throwRevoked",
   "failNext happenings throw",
   "failNext iterate throwText",
+  "failNext send giveNothing",
+  "failNext open giveNull",
+  "failNext answer giveNumber",
+  "failNext close giveAnotherObject",
+  "failNext iterate givePromise",
+  "failNext interrupt giveThrowingParts",
+  "failNext interrupt giveNothing",
   ...["end", "askThenEnd", "never"].flatMap((onClose) =>
     ["endTurn", "askThenEndTurn", "nothing"].map(
       (onInterrupt) => `behave ${onClose} ${onInterrupt}`,
