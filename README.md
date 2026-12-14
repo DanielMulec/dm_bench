@@ -24,7 +24,7 @@ pnpm check
 - `pnpm format` formats the code and the settings files.
 - One more check runs on GitHub only: it compares the code with the sources of T3 Code and Orca, from which no code is taken. [`docs/checks.md`](docs/checks.md) says why it is not a step of `pnpm check`.
 
-The repository is a pnpm workspace with three packages: `packages/contract` (every message between Host and Client), `packages/host` (the Host, which owns every Project and Session and runs the Harnesses; for now with a stand-in in place of Claude Code) and `packages/client` (the window, still empty). `tools/` holds the code of the checks themselves.
+The repository is a pnpm workspace with three packages: `packages/contract` (every message between Host and Client), `packages/host` (the Host, which owns every Project and Session and runs the Harnesses; Claude Code is connected in ticket 4, until then only the tests' stand-in runs in it) and `packages/client` (the window, still empty). `tools/` holds the code of the checks themselves.
 
 [`docs/checks.md`](docs/checks.md) lists every check, and for each one that is not on yet, the ticket that switches it on.
 
