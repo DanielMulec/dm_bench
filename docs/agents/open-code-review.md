@@ -8,17 +8,17 @@ A trial that Daniel started on 14 December 2026 and ends when he says so. [Open 
 
 ## Running it
 
-In the ticket's folder, with the ticket's work committed. `out` is the ticket's folder in `/tmp`, here for issue 26:
+In the ticket's folder, with the ticket's work committed. `out` is the ticket's folder in `/tmp`, here for issue 26, and `base` is the commit the developer started from, the same one the two reviewers of the `code-review` skill get:
 
 ```bash
 out=/tmp/t26
+base=<commit>
 mkdir -p "$out"
-git fetch origin
-OCR_NO_UPDATE=1 ocr review --from origin/main --format json --audience agent \
+OCR_NO_UPDATE=1 ocr review --from "$base" --format json --audience agent \
   --output "$out/ocr-review.json"
 ```
 
-It reviews what the branch added since it left `main` as GitHub has it. `OCR_NO_UPDATE=1` keeps the tool from installing a newer version of itself in the background.
+So both reviews see the same changes. `OCR_NO_UPDATE=1` keeps the tool from installing a newer version of itself in the background.
 
 To read the findings, one per block with file, lines, kind and weight:
 
