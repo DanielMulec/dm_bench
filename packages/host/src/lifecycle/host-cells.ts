@@ -162,7 +162,7 @@ const hostCells = {
   sameStop: {
     events: ["stopCalled"],
     next: ["stays"],
-    says: "The stop is under way or done: the caller gets the same promise of the same report.",
+    says: "The stop is under way or done: nothing starts again, and the caller gets a promise of the same report.",
   },
 } as const satisfies Catalogue<HostEvent, HostPhase>;
 

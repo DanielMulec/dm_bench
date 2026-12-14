@@ -138,20 +138,21 @@ describe("the Host's stop, for its Clients", () => {
     });
   });
 
-  it("refuses a new connection once it has stopped, and gives the same report to a second call", async () => {
+  it("refuses a new connection once it has stopped, and gives a call during the stop and one after it the same report", async () => {
     expect.hasAssertions();
 
     const { seen, stopped } = await withHost(
       { harness: new StandIn() },
       async (host: RunningHost) => {
-        const report = await host.stop();
+        const [report, during] = await Promise.all([host.stop(), host.stop()]);
         const refused = await tcpAnswer(host.port);
 
-        return { refused, report };
+        return { during, refused, report };
       },
     );
 
-    expect({ refused: seen.refused, same: seen.report }).toStrictEqual({
+    expect({ during: seen.during, refused: seen.refused, same: seen.report }).toStrictEqual({
+      during: seen.report,
       refused: "ECONNREFUSED",
       same: stopped satisfies StopReport,
     });

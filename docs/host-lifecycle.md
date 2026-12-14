@@ -179,7 +179,7 @@ The Host handles one event at a time, and handling an event never waits. For eve
 - **A connection answers a ping.** The connection is alive: its count of unanswered pings goes back to zero. The phase stays. (`markAlive`)
 - **An event for one Session: from its Harness, or its limit.** The Session's table takes it. The phase stays. (`routeSessionEvent`)
 - **The listening server reports an error.** Goes to the failure report. The connections the Host has are still served. The phase stays. (`reportServerError`)
-- **stop() is called.** The stop is under way or done: the caller gets the same promise of the same report. The phase stays. (`sameStop`)
+- **stop() is called.** The stop is under way or done: nothing starts again, and the caller gets a promise of the same report. The phase stays. (`sameStop`)
 - **Every Session is settled for the stop.** Sends close 1001 "The Host is stopping." to every connection and starts the connection limit. No connection can join any more, because upgrades are refused. With no connection open, raises connectionsClosed at once. Leads to **closingConnections**. (`closeConnections`)
 - **The last connection has closed; The connection limit passes; The server has closed and no background work is left; The work limit passes.** Cannot happen: this step of the stop has not begun. If it comes anyway, it changes nothing and goes to the failure report. The phase stays. (`notYet`)
 
@@ -196,7 +196,7 @@ The Host handles one event at a time, and handling an event never waits. For eve
 - **A connection answers a ping.** The connection is alive: its count of unanswered pings goes back to zero. The phase stays. (`markAlive`)
 - **An event for one Session: from its Harness, or its limit.** The Session's table takes it. A failure it shows can reach no Client any more, so it also goes to the failure report. The phase stays. (`routeSessionEventUnseen`)
 - **The listening server reports an error.** Goes to the failure report. The connections the Host has are still served. The phase stays. (`reportServerError`)
-- **stop() is called.** The stop is under way or done: the caller gets the same promise of the same report. The phase stays. (`sameStop`)
+- **stop() is called.** The stop is under way or done: nothing starts again, and the caller gets a promise of the same report. The phase stays. (`sameStop`)
 - **Every Session is settled for the stop.** It belongs to a step of the stop that is already done: ignored. The phase stays. (`ignoreLate`)
 - **The last connection has closed; The connection limit passes.** Cuts off every connection that has not finished its close and counts it as cut off. Stops the heartbeat, destroys every socket that never became a WebSocket, and starts the work limit. The Host now waits for its server's close and for its background work. Leads to **finishingWork**. (`finishWork`)
 - **The server has closed and no background work is left; The work limit passes.** Cannot happen: this step of the stop has not begun. If it comes anyway, it changes nothing and goes to the failure report. The phase stays. (`notYet`)
@@ -214,7 +214,7 @@ The Host handles one event at a time, and handling an event never waits. For eve
 - **A connection answers a ping.** The connection is alive: its count of unanswered pings goes back to zero. The phase stays. (`markAlive`)
 - **An event for one Session: from its Harness, or its limit.** The Session's table takes it. A failure it shows can reach no Client any more, so it also goes to the failure report. The phase stays. (`routeSessionEventUnseen`)
 - **The listening server reports an error.** Goes to the failure report. The connections the Host has are still served. The phase stays. (`reportServerError`)
-- **stop() is called.** The stop is under way or done: the caller gets the same promise of the same report. The phase stays. (`sameStop`)
+- **stop() is called.** The stop is under way or done: nothing starts again, and the caller gets a promise of the same report. The phase stays. (`sameStop`)
 - **Every Session is settled for the stop; The last connection has closed; The connection limit passes.** It belongs to a step of the stop that is already done: ignored. The phase stays. (`ignoreLate`)
 - **The server has closed and no background work is left; The work limit passes.** stop() resolves with its report, made from what the Sessions are at this moment, so that a process whose end came while the connections closed or the work finished counts as ended: how long the stop took; which of the Sessions that had a process when the stop began (also one whose earlier close was not confirmed) ended, and which were not confirmed ended, with the reason; how many connections closed and how many were cut off; and which background work had not settled when the work limit passed. Leads to **stopped**. (`finishStop`)
 
@@ -223,4 +223,4 @@ The Host handles one event at a time, and handling an event never waits. For eve
 - **A connection asks to become a WebSocket (the HTTP upgrade).** Cannot happen: after the stop the Host no longer listens. If an upgrade comes anyway, its socket is destroyed, nothing else changes, and it goes to the failure report. The phase stays. (`destroyUpgradeAfterStop`)
 - **A plain HTTP request arrives; A valid request arrives on a connection; A valid attach arrives on a connection; A frame arrives that is not a valid message; A frame, valid or not, carries an id still open on its connection; A connection breaks: a frame above the size limit, broken framing, or a reset; A connection closes; The heartbeat's interval passes; A connection answers a ping; The listening server reports an error; Every Session is settled for the stop; The last connection has closed; The connection limit passes; The server has closed and no background work is left; The work limit passes.** Cannot happen: after the stop the Host has no socket and no timer. If it comes anyway, nothing changes, and it goes to the failure report. The phase stays. (`afterStop`)
 - **An event for one Session: from its Harness, or its limit.** The Host has stopped and acts no more. It can only come from a process whose end was not confirmed, which the stop's report has named. Dropped. The phase stays. (`dropAfterStop`)
-- **stop() is called.** The stop is under way or done: the caller gets the same promise of the same report. The phase stays. (`sameStop`)
+- **stop() is called.** The stop is under way or done: nothing starts again, and the caller gets a promise of the same report. The phase stays. (`sameStop`)
