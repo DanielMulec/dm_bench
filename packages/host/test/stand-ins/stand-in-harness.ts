@@ -16,13 +16,14 @@ const obliging: Behaviour = { onClose: "end", onInterrupt: "endTurn" };
 // Injected failures are counted from one.
 const firstCount = 1;
 
-// A planned failure, and its words; without words of its own it is named by its count.
+// A failure planned without words of its own is named by its count; its words may be empty.
+const counted: unique symbol = Symbol("counted");
+
+// A planned failure, and its words.
 interface Planned {
   readonly how: HowItFails;
-  readonly words: string;
+  readonly words: string | typeof counted;
 }
-
-const noWords = "";
 
 class StandIn implements Harness, Owner {
   public readonly behaviour: () => Behaviour;
@@ -65,7 +66,7 @@ class StandIn implements Harness, Owner {
   }
 
   // Makes the next call of this kind fail in this way, with these words or with words that count it.
-  public failNext(call: Call, how: HowItFails, words = noWords): void {
+  public failNext(call: Call, how: HowItFails, words: string | typeof counted = counted): void {
     this.#planned.set(call, [...(this.#planned.get(call) ?? []), { how, words }]);
   }
 
@@ -79,7 +80,7 @@ class StandIn implements Harness, Owner {
     const { how, words } = planned;
 
     const message =
-      words === noWords
+      words === counted
         ? `injected failure ${this.#injected.length + firstCount} (${call}, ${how})`
         : words;
 

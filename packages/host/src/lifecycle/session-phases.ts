@@ -56,7 +56,10 @@ const sessionEvents = [
   { event: "withdrawn", label: "The Harness withdraws a permission request" },
   { event: "turnEnded", label: "The Harness says the turn ended" },
   { event: "processEnded", label: "The process's output ends: the process has ended" },
-  { event: "interruptFailed", label: "The Harness's interrupt fails" },
+  {
+    event: "interruptFailed",
+    label: "The Harness's interrupt fails: a failed result or a rejection, with or without words",
+  },
   { event: "limitPassed", label: "The limit of the stop under way passes" },
   { event: "hostStops", label: "The Host begins to stop" },
 ] as const satisfies readonly EventEntry<string>[];

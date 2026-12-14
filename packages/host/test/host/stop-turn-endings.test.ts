@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { failuresOf, showing } from "./views.ts";
+import { viewWhen, within } from "./steps.ts";
 import type { InASession } from "./with-host.ts";
 import type { RequestResult } from "#test/test-client/test-client.ts";
 import { stopping } from "./scenes.ts";
-import { viewWhen } from "./steps.ts";
 import { withTurn } from "./with-host.ts";
 
 /* A stop of a turn that the Harness ends in its own way while the stop waits: the turn ends with
@@ -71,4 +71,42 @@ describe("a stop of a turn, while the process ends by itself", () => {
       stopped: { ok: true, value: {} },
     });
   });
+});
+
+// Far longer than the test waits for the answer, so that an answer within it does not come from the limit.
+const longTurnStop = 5000;
+
+const answerLimit = 1000;
+
+describe("a stop of a turn whose interrupt fails without words", () => {
+  it.each(["result", "reject"] as const)(
+    "(%s) answers stopNotConfirmed at once, with words that say so",
+    async (how) => {
+      expect.hasAssertions();
+
+      const { seen } = await withTurn(
+        async ({ client, sessionId, standIn }) => {
+          standIn.failNext("interrupt", how, "");
+
+          const stopped = await within(
+            answerLimit,
+            client.request("stopTurn", { sessionId }),
+            "late" as const,
+          );
+
+          await client.close();
+
+          return stopped;
+        },
+        { limits: { turnStop: longTurnStop } },
+      );
+
+      const reason = "The Harness did not take the stop: The Harness gave no reason.";
+
+      expect(seen).toStrictEqual({
+        failure: { code: "stopNotConfirmed", message: reason },
+        ok: false,
+      });
+    },
+  );
 });

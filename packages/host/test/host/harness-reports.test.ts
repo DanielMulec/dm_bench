@@ -53,6 +53,24 @@ describe("a process that ends by itself while its turn runs, without an error", 
   });
 });
 
+describe("a turn that ends with a failure without words", () => {
+  it("puts a failure item that says so, which a Client can read", async () => {
+    expect.hasAssertions();
+
+    const { seen } = await withTurn(async ({ client, sessionId, standIn }) => {
+      standIn.last(sessionId).endTurn("");
+
+      const view = await viewWhen(client, sessionId, freedWithAFailure);
+
+      await client.close();
+
+      return failuresOf(view);
+    });
+
+    expect(seen).toStrictEqual(["The Harness reported a failure without words."]);
+  });
+});
+
 describe("a process that ends by itself while a permission request is open", () => {
   it("withdraws the request, completes the turn's text, and frees the Session with a failure item", async () => {
     expect.hasAssertions();

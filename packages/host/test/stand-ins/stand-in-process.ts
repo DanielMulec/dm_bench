@@ -78,6 +78,9 @@ interface Unavailable {
 
 const noError = "";
 
+// A turn that ends without a failure; a failure may have empty words, as a Harness may give them.
+const noFailure: unique symbol = Symbol("no failure");
+
 const noFlood = "";
 
 // The queue is cut back once half of it is read.
@@ -280,10 +283,10 @@ class StandInProcess implements HarnessProcess {
   }
 
   // Ends the turn; with a failure, the turn ended with that failure.
-  public endTurn(failure = noError): void {
+  public endTurn(failure: string | typeof noFailure = noFailure): void {
     this.#turn = "none";
     this.#push({
-      happening: failure === noError ? { type: "turnEnded" } : { failure, type: "turnEnded" },
+      happening: failure === noFailure ? { type: "turnEnded" } : { failure, type: "turnEnded" },
       kind: "happening",
     });
   }

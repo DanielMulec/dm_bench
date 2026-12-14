@@ -212,7 +212,10 @@ class Session implements SessionHands {
     this.#context.report(message);
   }
 
-  public showFailure(message: string): void {
+  // A failure item; a Harness may give a failure without words, which no Client could read.
+  public showFailure(words: string): void {
+    const message = words === "" ? "The Harness reported a failure without words." : words;
+
     this.#conversation.add((place) => ({ ...place, message, type: "failure" }));
 
     if (this.#context.unseen()) {
