@@ -10,6 +10,7 @@ A ticket is built by a tandem: a **lead** and a **developer**. The lead is the s
 - **Tickets 2 and 3: two plans.** For these two tickets (issues 25 and 26) the lead and the developer each write the plan before either has seen the other's. The lead sends its plan only when the developer's has arrived. Then they agree on one. The report shows Daniel both plans and which parts of each went into the agreed one. After ticket 3 Daniel decides who writes the plan from then on, and his decision replaces this bullet.
 - **When they cannot agree,** both views go to Daniel if the point touches the spec, a coding standard or a choice that is hard to reverse. On any other point the lead decides, and the report names the developer's view.
 - **The developer has its work reviewed.** When the code is written, the developer runs the `code-review` skill. Both of its reviewers run on `openai/gpt-6.2-sol:medium`, every time. The developer fixes what they find, or says why it leaves a finding as it is.
+- **Trial: Open Code Review reviews the ticket as well.** When the code is written, the developer also runs Alibaba's Open Code Review on the ticket's range, as `docs/agents/open-code-review.md` describes. It is independent of the `code-review` skill, and the report to Daniel shows its findings separately, with how many were real and how many were false alarms. Daniel ends the trial; that file says what to remove.
 - **The lead reads** the finished work and the review's findings, and reports to Daniel.
 
 ## Requests to Daniel
