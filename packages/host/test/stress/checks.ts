@@ -22,6 +22,16 @@ const shownLateAsks = (
   );
 };
 
+/* Whether an attach failed where it may not. Every Session of a run exists from its start, so an
+   attach may fail only because its connection closed, or with hostStopping once stop() was called. */
+const failedAttach = ({
+  code,
+  stopCalled,
+}: {
+  readonly code: string;
+  readonly stopCalled: boolean;
+}): boolean => code !== "connectionClosed" && !(code === "hostStopping" && stopCalled);
+
 // A view of a Session as one Client holds it, by the Client's name.
 interface Seen {
   readonly name: string;
@@ -32,6 +42,6 @@ interface Seen {
 const differentViews = (observer: SessionView, others: readonly Seen[]): readonly string[] =>
   others.flatMap(({ name, view }) => (isDeepStrictEqual(view, observer) ? [] : [name]));
 
-export { differentViews, shownLateAsks, unreported };
+export { differentViews, failedAttach, shownLateAsks, unreported };
 
 export type { Seen };

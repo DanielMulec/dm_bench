@@ -1,6 +1,6 @@
 import type { Item, JsonValue, SessionView } from "@dm-bench/contract";
 import { describe, expect, it } from "vitest";
-import { differentViews, shownLateAsks, unreported } from "./checks.ts";
+import { differentViews, failedAttach, shownLateAsks, unreported } from "./checks.ts";
 import { failureAt } from "./harness-acts.ts";
 
 /* The checks the stress test makes at the end of a run, on what it collected: each says what it
@@ -65,5 +65,18 @@ describe("the check that every Client sees what the observer sees", () => {
         { name: "client 1", view: { ...viewWith([]), state: "running" } },
       ]),
     ).toStrictEqual(["client 1"]);
+  });
+});
+
+describe("the check that an attach fails only where it may", () => {
+  it("names an attach that failed while the Host served, and passes one whose connection closed or that came during the stop", () => {
+    expect.hasAssertions();
+    expect([
+      failedAttach({ code: "unknownSession", stopCalled: false }),
+      failedAttach({ code: "hostStopping", stopCalled: false }),
+      failedAttach({ code: "invalidMessage", stopCalled: true }),
+      failedAttach({ code: "connectionClosed", stopCalled: false }),
+      failedAttach({ code: "hostStopping", stopCalled: true }),
+    ]).toStrictEqual([true, true, true, false, false]);
   });
 });

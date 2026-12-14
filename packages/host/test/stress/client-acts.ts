@@ -2,6 +2,7 @@ import type { Answered, Stage } from "./stage.ts";
 import type { Result, SessionView } from "@dm-bench/contract";
 import type { Seeing, TestClient } from "#test/test-client/test-client.ts";
 import type { Action } from "./plan.ts";
+import { failedAttach } from "./checks.ts";
 import { hello } from "#test/host/views.ts";
 import { outcomeOf } from "#test/outcome.ts";
 import { within } from "#test/host/steps.ts";
@@ -83,10 +84,13 @@ const answer = (doing: Doing, action: Extract<SessionAction, { readonly act: "an
   });
 };
 
-const attach = (doing: Doing, sessionId: string): void => {
-  doing.stage.ledger.track(doing.label, doing.client.attach(sessionId), (result) => {
+// An attach that failed where it may not is a finding: no later check sees a view it never got.
+const attach = ({ client, label, stage }: Doing, sessionId: string): void => {
+  stage.ledger.track(label, client.attach(sessionId), (result) => {
     if (result.ok) {
-      doing.stage.slots.markAttached(doing.client, sessionId);
+      stage.slots.markAttached(client, sessionId);
+    } else if (failedAttach({ code: result.failure.code, stopCalled: stage.stopCalled })) {
+      stage.ledger.problem(`${label}: the attach failed: ${JSON.stringify(result.failure)}`);
     }
   });
 };
