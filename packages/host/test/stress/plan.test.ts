@@ -81,6 +81,8 @@ const asked = [
   "failNext interrupt hang",
   "failNext interrupt reject",
   "failNext interrupt later",
+  "failNext answer throwUndescribable",
+  "failNext interrupt throwRevoked",
   "behave askThenEnd askThenEndTurn",
   "behave never nothing",
   ...badReports.map(({ name }) => `misreport ${name}`),

@@ -157,6 +157,8 @@ describe("a withdrawal of one of two open requests", () => {
 
 const notAnError = "Something that is not an Error was thrown.";
 
+const undescribable = "Something was thrown that cannot be described.";
+
 // What a Session shows and answers when the Harness throws as planned on opening a process.
 const openThrowing = async (
   how: HowItFails,
@@ -179,15 +181,17 @@ const openThrowing = async (
 };
 
 describe.each([
-  ["a text", "throwText", "injected failure 1 (open, throwText)"],
+  ["a text, not an Error", "throwText", "injected failure 1 (open, throwText)"],
   [
-    "an object with words",
+    "an object with words, not an Error",
     "throwOther",
     'Something that is not an Error was thrown: {"message":"injected failure 1 (open, throwOther)"}',
   ],
-  ["a value that holds itself", "throwCircular", notAnError],
-  ["a value that has no JSON text", "throwNothing", notAnError],
-] as const)("a Harness that throws %s, not an Error", (_what, how, words) => {
+  ["a value that holds itself, not an Error", "throwCircular", notAnError],
+  ["a value that has no JSON text, not an Error", "throwNothing", notAnError],
+  ["an Error whose message throws when it is read", "throwUndescribable", undescribable],
+  ["a revoked Proxy, which throws at every look", "throwRevoked", undescribable],
+] as const)("a Harness that throws %s", (_what, how, words) => {
   it("is a failure of its Session, in plain words", async () => {
     expect.hasAssertions();
 

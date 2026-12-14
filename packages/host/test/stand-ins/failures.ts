@@ -8,9 +8,10 @@ import { smallestMessageLimit } from "@dm-bench/contract";
 type Call = "answer" | "close" | "interrupt" | "open" | "send";
 
 /* How a call fails: by a throw of an Error, of a text, of an object with the failure's words, of
-   a value that holds itself, of one with words far longer than a failure's, or of a function,
-   which has no JSON text; by a failed result; and for an interrupt also by a rejection, by a
-   promise that never settles, or by one that rejects only when the test lets it
+   a value that holds itself, of one with words far longer than a failure's, of a function, which
+   has no JSON text, or of a value whose description itself throws (an Error whose message
+   throws when it is read, a revoked Proxy); by a failed result; and for an interrupt also by a
+   rejection, by a promise that never settles, or by one that rejects only when the test lets it
    (`rejectInterrupt`). */
 type HowItFails =
   | "hang"
@@ -22,7 +23,9 @@ type HowItFails =
   | "throwLong"
   | "throwNothing"
   | "throwOther"
-  | "throwText";
+  | "throwRevoked"
+  | "throwText"
+  | "throwUndescribable";
 
 // A failure the stand-in injects into one call.
 interface Injected {
@@ -57,6 +60,26 @@ const circular = (message: string): Circular => {
   return thrown;
 };
 
+// An Error whose message throws when it is read.
+const undescribable = (message: string): Error => {
+  const thrown = new Error(message);
+
+  Object.defineProperty(thrown, "message", {
+    get: (): never => throwValue(new Error(`the message of ${message} cannot be read`)),
+  });
+
+  return thrown;
+};
+
+// A Proxy that was revoked: every look at it throws, also whether it is an Error.
+const revoked = (message: string): Error => {
+  const { proxy, revoke } = Proxy.revocable(new Error(message), {});
+
+  revoke();
+
+  return proxy;
+};
+
 const failedResult = (message: string): Unavailable => ({
   failure: { code: "harnessUnavailable", message },
   ok: false,
@@ -73,7 +96,9 @@ const failing = {
   throwLong: (message): never => throwValue({ message: `${message}${longWords}` }),
   throwNothing: (message): never => throwValue((): string => message),
   throwOther: (message): never => throwValue({ message }),
+  throwRevoked: (message): never => throwValue(revoked(message)),
   throwText: (message): never => throwValue(message),
+  throwUndescribable: (message): never => throwValue(undescribable(message)),
 } satisfies Record<HowItFails, (message: string) => Unavailable>;
 
 // A call that fails by a throw throws; any other way gives the failed result.

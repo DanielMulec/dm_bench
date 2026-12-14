@@ -98,14 +98,22 @@ const plain = { noNullPrototype: true };
 
 const two = 2;
 
-// Every way a call of the stand-in can fail; an interrupt also by a rejection or by never settling.
+/* Every way a call of the stand-in can fail, also by a throw of a value whose description throws; an
+   interrupt also by a rejection or by never settling. */
 const failNext = oneof(
   record(
     {
       act: constant("failNext"),
       call: constantFrom<Call>("answer", "close", "open", "send"),
       harness: constant(true),
-      how: constantFrom<HowItFails>("result", "throw", "throwOther", "throwText"),
+      how: constantFrom<HowItFails>(
+        "result",
+        "throw",
+        "throwOther",
+        "throwRevoked",
+        "throwText",
+        "throwUndescribable",
+      ),
     },
     plain,
   ),
@@ -121,7 +129,9 @@ const failNext = oneof(
         "result",
         "throw",
         "throwOther",
+        "throwRevoked",
         "throwText",
+        "throwUndescribable",
       ),
     },
     plain,

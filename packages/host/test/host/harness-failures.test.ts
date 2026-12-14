@@ -51,31 +51,45 @@ describe.each(ways)("a Harness whose open fails by a %s", (how) => {
   });
 });
 
-describe.each(ways)("a Harness whose send fails by a %s", (how) => {
-  it("to take a prompt: harnessUnavailable, and the open process takes the next one", async () => {
-    expect.hasAssertions();
+// A value whose description itself throws: describing a failure never fails.
+const undescribable = "Something was thrown that cannot be described.";
 
-    const { seen } = await withSession(async (session) => {
-      session.standIn.failNext("send", how);
+// The words the Host gives for a failure injected into the first call, as each way fails.
+const wordsOfTheFirst = (call: string, how: string): string =>
+  how === "throwUndescribable" || how === "throwRevoked"
+    ? undescribable
+    : `injected failure 1 (${call}, ${how})`;
 
-      const { next, sent, view } = await promptTwice(session);
+describe.each([...ways, "throwUndescribable", "throwRevoked"] as const)(
+  "a Harness whose send fails by a %s",
+  (how) => {
+    it("to take a prompt: harnessUnavailable, and the open process takes the next one", async () => {
+      expect.hasAssertions();
 
-      return {
-        failures: failuresOf(view),
-        next: codeOf(next),
-        processes: session.standIn.processes.length,
-        sent: codeOf(sent),
-      };
+      const { seen } = await withSession(async (session) => {
+        session.standIn.failNext("send", how);
+
+        const { next, sent, view } = await promptTwice(session);
+
+        return {
+          failures: failuresOf(view),
+          next: codeOf(next),
+          processes: session.standIn.processes.length,
+          sent,
+        };
+      });
+
+      const words = wordsOfTheFirst("send", how);
+
+      expect(seen).toStrictEqual({
+        failures: [`The Harness did not take the prompt: ${words}`],
+        next: "ok",
+        processes: 1,
+        sent: { failure: { code: "harnessUnavailable", message: words }, ok: false },
+      });
     });
-
-    expect(seen).toStrictEqual({
-      failures: [`The Harness did not take the prompt: injected failure 1 (send, ${how})`],
-      next: "ok",
-      processes: 1,
-      sent: "harnessUnavailable",
-    });
-  });
-});
+  },
+);
 
 describe.each(ways)("a Harness whose answer fails by a %s", (how) => {
   it("to take an answer: harnessUnavailable, and the request stays open to be answered again", async () => {
@@ -242,3 +256,29 @@ describe("the words of a Harness's failure in a response", () => {
     });
   });
 });
+
+describe.each(["throwUndescribable", "throwRevoked"] as const)(
+  "an interrupt that rejects with a value whose description throws (%s)",
+  (how) => {
+    it("is a stop that is not confirmed, with words that say so", async () => {
+      expect.hasAssertions();
+
+      const { seen } = await withTurn(async ({ client, sessionId, standIn }) => {
+        standIn.failNext("interrupt", how);
+
+        const stopped = await client.request("stopTurn", { sessionId });
+
+        await client.close();
+
+        return stopped;
+      });
+
+      const reason = `The Harness did not take the stop: ${undescribable}`;
+
+      expect(seen).toStrictEqual({
+        failure: { code: "stopNotConfirmed", message: reason },
+        ok: false,
+      });
+    });
+  },
+);

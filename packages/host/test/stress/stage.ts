@@ -18,6 +18,15 @@ import { within } from "#test/host/steps.ts";
 const waitsToFail = (message: string): boolean =>
   message.endsWith(", hang)") || message.endsWith(", later)");
 
+// The words the Host reports a thrown value with whose description throws: its own words are lost.
+const undescribable = "Something was thrown that cannot be described.";
+
+// The words the Host must report an injected failure with.
+const reportedAs = (message: string): string =>
+  message.endsWith(", throwUndescribable)") || message.endsWith(", throwRevoked)")
+    ? undescribable
+    : message;
+
 const none = 0;
 
 const one = 1;
@@ -85,7 +94,9 @@ class Stage {
   /* The failures that must be reported: each failure the stand-in injected, except an interrupt
      that never failed after all, and each failure it reported in words of the run's own. */
   public get expected(): readonly string[] {
-    const injected = this.parts.standIn.injected.filter((message) => !waitsToFail(message));
+    const injected = this.parts.standIn.injected
+      .filter((message) => !waitsToFail(message))
+      .map((message) => reportedAs(message));
 
     return [...injected, ...this.#released, ...this.#expected];
   }
