@@ -1,3 +1,4 @@
+import type { Call, Injected } from "./failures.ts";
 import type {
   Decision,
   Done,
@@ -6,32 +7,13 @@ import type {
   Prompt,
   SessionPlace,
 } from "@dm-bench/host";
-import type { Failure, JsonValue } from "@dm-bench/contract";
-import { smallestMessageLimit } from "@dm-bench/contract";
+import { failedWith, interruptFailing } from "./failures.ts";
+import type { JsonValue } from "@dm-bench/contract";
 
 /* One process of the stand-in Harness, for one Session. The test pushes what the process reports;
    the Host reads it through `happenings`, which ends, or fails, only when the test ends the
    process. Each call the Host makes is recorded, and each can be made to fail as the stand-in
    that opened the process planned. */
-
-type Call = "answer" | "close" | "interrupt" | "open" | "send";
-
-/* How a call fails: by a throw of an Error, of a text, of an object with the failure's words, of
-   a value that holds itself, of one with words far longer than a failure's, or of a function,
-   which has no JSON text; by a failed result; and for an interrupt also by a rejection, by a
-   promise that never settles, or by one that rejects only when the test lets it
-   (`rejectInterrupt`). */
-type HowItFails =
-  | "hang"
-  | "later"
-  | "reject"
-  | "result"
-  | "throw"
-  | "throwCircular"
-  | "throwLong"
-  | "throwNothing"
-  | "throwOther"
-  | "throwText";
 
 // What a process does when the Host interrupts its turn.
 type OnInterrupt = "askThenEndTurn" | "endTurn" | "nothing";
@@ -42,12 +24,6 @@ type OnClose = "askThenEnd" | "end" | "never";
 interface Behaviour {
   readonly onClose: OnClose;
   readonly onInterrupt: OnInterrupt;
-}
-
-// A failure the stand-in injects into one call.
-interface Injected {
-  readonly how: HowItFails;
-  readonly message: string;
 }
 
 /* An ask the process made, and whether it was late: its process ran no turn, or the Host had
@@ -71,11 +47,6 @@ interface Owner {
   readonly failure: (call: Call) => Injected | "works";
 }
 
-interface Unavailable {
-  readonly failure: Failure<"harnessUnavailable">;
-  readonly ok: false;
-}
-
 const noError = "";
 
 // A turn that ends without a failure; a failure may have empty words, as a Harness may give them.
@@ -88,69 +59,10 @@ const half = 2;
 
 const none = 0;
 
-// Far longer than the words of a failure may be.
-const longWords = "x".repeat(smallestMessageLimit);
-
-// A value that holds itself, which has no JSON text.
-interface Circular {
-  readonly message: string;
-  self?: Circular;
-}
-
-// A Harness may throw what is not an Error; the types of the stand-in cannot say so.
-const throwValue = (cause: unknown): never => {
-  throw cause;
-};
-
-const circular = (message: string): Circular => {
-  const thrown: Circular = { message };
-
-  thrown.self = thrown;
-
-  return thrown;
-};
-
 const pieceOf = (text: string): Next => ({
   happening: { text, type: "textPiece" },
   kind: "happening",
 });
-
-const failedResult = (message: string): Unavailable => ({
-  failure: { code: "harnessUnavailable", message },
-  ok: false,
-});
-
-// What a call does that fails in each way: it throws, or gives the failed result.
-const failing = {
-  hang: failedResult,
-  later: failedResult,
-  reject: failedResult,
-  result: failedResult,
-  throw: (message): never => throwValue(new Error(message)),
-  throwCircular: (message): never => throwValue(circular(message)),
-  throwLong: (message): never => throwValue({ message: `${message}${longWords}` }),
-  throwNothing: (message): never => throwValue((): string => message),
-  throwOther: (message): never => throwValue({ message }),
-  throwText: (message): never => throwValue(message),
-} satisfies Record<HowItFails, (message: string) => Unavailable>;
-
-// A call that fails by a throw throws; any other way gives the failed result.
-const failedWith = ({ how, message }: Injected): Unavailable => failing[how](message);
-
-// An interrupt that fails as planned: it never settles, rejects, throws, or gives a failed result.
-const interruptFailing = async (injected: Injected): Promise<Done> => {
-  if (injected.how === "hang") {
-    const never = await Promise.withResolvers<Done>().promise;
-
-    return never;
-  }
-
-  if (injected.how === "reject") {
-    throw new Error(injected.message);
-  }
-
-  return failedWith(injected);
-};
 
 class StandInProcess implements HarnessProcess {
   public readonly happenings: Readonly<AsyncIterable<Happening, "ended">>;
@@ -188,6 +100,12 @@ class StandInProcess implements HarnessProcess {
 
   #ending = false;
 
+  // Whether the Host gave up reading the output before it ended.
+  #givenUp = false;
+
+  // How many items of the output the Host has taken.
+  #taken = none;
+
   // The text of the piece the output always has waiting while it floods; empty when it does not.
   #flood = noFlood;
 
@@ -202,6 +120,14 @@ class StandInProcess implements HarnessProcess {
           const result = await this.#next();
 
           return result;
+        },
+        // The Host gives up reading the output; the stand-in notes it and hands over nothing more.
+        return: async (): Promise<IteratorResult<Happening, "ended">> => {
+          this.#givenUp = true;
+
+          const ended = await Promise.resolve({ done: true, value: "ended" } as const);
+
+          return ended;
         },
       }),
     };
@@ -227,6 +153,16 @@ class StandInProcess implements HarnessProcess {
   // Whether the output has been ended, by the test or by a close, read by the Host or not yet.
   public get ending(): boolean {
     return this.#ending;
+  }
+
+  // Whether the Host told the output that it reads no more.
+  public get givenUp(): boolean {
+    return this.#givenUp;
+  }
+
+  // How many items of the output the Host has taken so far.
+  public get taken(): number {
+    return this.#taken;
   }
 
   public get interrupts(): number {
@@ -381,6 +317,8 @@ class StandInProcess implements HarnessProcess {
       this.#waiting() ?? (this.#flood === noFlood ? await this.#arrival() : pieceOf(this.#flood));
 
     if (next.kind === "happening") {
+      this.#taken += 1;
+
       return { done: false, value: next.happening };
     }
 
@@ -445,6 +383,6 @@ class StandInProcess implements HarnessProcess {
   }
 }
 
-export { StandInProcess, failedWith };
+export { StandInProcess };
 
-export type { Behaviour, Call, HowItFails, Injected, OnClose, OnInterrupt, Owner };
+export type { Behaviour, OnClose, OnInterrupt, Owner };

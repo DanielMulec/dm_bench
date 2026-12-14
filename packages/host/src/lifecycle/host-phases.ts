@@ -25,7 +25,7 @@ const hostPhases = [
   },
   {
     means:
-      "stop() has resolved with its report. The Host has no socket and no timer left, and acts on nothing more.",
+      "stop() has resolved with its report. The Host has no socket and no timer left, reads no output any more, and acts on nothing more.",
     phase: "stopped",
   },
 ] as const satisfies readonly PhaseEntry<string>[];

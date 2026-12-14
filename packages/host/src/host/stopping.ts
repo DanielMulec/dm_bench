@@ -124,7 +124,7 @@ class Stopping {
 
   // Resolves stop() with the report, made from what the Sessions are now.
   public finish(sessions: readonly Readonly<Session>[], unsettled: readonly string[]): void {
-    this.#parts.host.background.cancelTimers();
+    this.#parts.host.background.end();
 
     const stopped = sessions.filter(({ sessionId }) => this.#stoppedSessions.has(sessionId));
 

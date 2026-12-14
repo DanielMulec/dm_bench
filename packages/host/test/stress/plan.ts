@@ -1,10 +1,5 @@
-import type {
-  Behaviour,
-  Call,
-  HowItFails,
-  OnClose,
-  OnInterrupt,
-} from "#test/stand-ins/stand-in-process.ts";
+import type { Behaviour, OnClose, OnInterrupt } from "#test/stand-ins/stand-in-process.ts";
+import type { Call, HowItFails } from "#test/stand-ins/failures.ts";
 import {
   array,
   boolean,

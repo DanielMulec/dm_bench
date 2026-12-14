@@ -79,13 +79,32 @@ const pending = <Value>(): Pending<Value> => {
   return { promise, settle: resolve };
 };
 
+// A stream being read, and whether the Host has given up reading it.
+interface Stream<Item> {
+  readonly givenUp: () => boolean;
+  readonly items: Readonly<AsyncIterator<Item>>;
+}
+
+// Tells a stream that it is read no more; a stream without `return` needs no telling.
+const tellGivenUp = async <Item>(items: Readonly<AsyncIterator<Item>>): Promise<"told"> => {
+  await items.return?.();
+
+  return "told";
+};
+
 const read = async <Item>(
   reading: Reading<Item>,
+  stream: Readonly<Stream<Item>>,
   deliver: (step: () => void) => void,
 ): Promise<"ended"> => {
   let inARow = noItems;
 
-  for await (const item of reading.items()) {
+  // Leaving the loop early tells the stream that it is read no more (its `return`).
+  for await (const item of { [Symbol.asyncIterator]: () => stream.items }) {
+    if (stream.givenUp()) {
+      break;
+    }
+
     deliver(() => {
       reading.each(item);
     });
@@ -102,6 +121,9 @@ const read = async <Item>(
 
 class Background {
   readonly #names = new Map<number, string>();
+
+  // How to give up each stream that is still read, by the id of its work.
+  readonly #readings = new Map<number, () => void>();
 
   readonly #report: (message: string) => void;
 
@@ -131,10 +153,16 @@ class Background {
     });
   }
 
-  // Ends every timer that is still set, so that nothing of the Host keeps running.
-  public cancelTimers(): void {
+  /* Ends every timer that is still set and gives up every stream that is still read, so that
+     nothing of the Host keeps running once it has stopped. A stream given up is told so, and no
+     item of it is taken any more. */
+  public end(): void {
     for (const cancel of this.#timers.values()) {
       cancel();
+    }
+
+    for (const giveUp of this.#readings.values()) {
+      giveUp();
     }
   }
 
@@ -162,10 +190,29 @@ class Background {
      tells `ended` how the stream ended: by its end, or by a failure. A stream that floods does
      not hold the Host: other events take their turn between its items (itemsBeforeATurn). */
   public read<Item>(reading: Reading<Item>): void {
+    const id = this.#nextTask;
+    const items = reading.items()[Symbol.asyncIterator]();
+    let givenUp = false;
+
+    this.#readings.set(id, () => {
+      givenUp = true;
+      this.#readings.delete(id);
+      this.#own({
+        name: `the end of ${reading.name}`,
+        settled: () => {
+          // The stream was given up after the stop's report; how it ends concerns no one.
+        },
+        work: tellGivenUp(items),
+      });
+    });
+
     this.#own({
       name: reading.name,
-      settled: reading.ended,
-      work: read(reading, (step) => {
+      settled: (outcome) => {
+        this.#readings.delete(id);
+        reading.ended(outcome);
+      },
+      work: read(reading, { givenUp: () => givenUp, items }, (step) => {
         this.#deliver(reading.name, step);
       }),
     });

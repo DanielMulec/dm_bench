@@ -61,7 +61,7 @@ const hostCells = {
   dropAfterStop: {
     events: ["forSession"],
     next: ["stays"],
-    says: "The Host has stopped and acts no more. It can only come from a process whose end was not confirmed, which the stop's report has named. Dropped.",
+    says: "The Host has stopped and acts no more. It can only come from background work that had not settled when the report was made, such as an interrupt that fails late, which the report names. Dropped.",
   },
   dropClosingConnection: {
     events: ["connectionClosed"],
@@ -76,7 +76,7 @@ const hostCells = {
   finishStop: {
     events: ["workSettled", "workLimitPassed"],
     next: ["stopped"],
-    says: "stop() resolves with its report, made from what the Sessions are at this moment, so that a process whose end came while the connections closed or the work finished counts as ended: how long the stop took; which of the Sessions that had a process when the stop began (also one whose earlier close was not confirmed) ended, and which were not confirmed ended, with the reason; how many connections closed and how many were cut off; and which background work had not settled when the work limit passed.",
+    says: "Ends every timer and gives up reading every output that has not ended: the output is told that it is read no more, and nothing more of it is taken. stop() resolves with its report, made from what the Sessions are at this moment, so that a process whose end came while the connections closed or the work finished counts as ended: how long the stop took; which of the Sessions that had a process when the stop began (also one whose earlier close was not confirmed) ended, and which were not confirmed ended, with the reason; how many connections closed and how many were cut off; and which background work had not settled when the work limit passed.",
   },
   finishWork: {
     events: ["connectionsClosed", "connectionLimitPassed"],

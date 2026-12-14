@@ -2,7 +2,7 @@ import { codeOf, valueOf, viewWhen } from "./steps.ts";
 import { describe, expect, it } from "vitest";
 import { failuresOf, hello, statusesOf } from "./views.ts";
 import { withSession, withTurn } from "./with-host.ts";
-import type { HowItFails } from "#test/stand-ins/stand-in-process.ts";
+import type { HowItFails } from "#test/stand-ins/failures.ts";
 import type { RequestResult } from "#test/test-client/test-client.ts";
 import type { SessionView } from "@dm-bench/contract";
 import { largestFailureMessageLength } from "@dm-bench/contract";
