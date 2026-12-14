@@ -216,7 +216,7 @@ The Host handles one event at a time, and handling an event never waits. For eve
 - **The listening server reports an error.** Goes to the failure report. The connections the Host has are still served. The phase stays. (`reportServerError`)
 - **stop() is called.** The stop is under way or done: the caller gets the same promise of the same report. The phase stays. (`sameStop`)
 - **Every Session is settled for the stop; The last connection has closed; The connection limit passes.** It belongs to a step of the stop that is already done: ignored. The phase stays. (`ignoreLate`)
-- **The server has closed and no background work is left; The work limit passes.** stop() resolves with its report, made from what the Sessions are at this moment, so that a process whose end came while the connections closed or the work finished counts as ended: how long the stop took; which Sessions' processes ended and which were not confirmed ended, with the reason; how many connections closed and how many were cut off; and which background work had not settled when the work limit passed. Leads to **stopped**. (`finishStop`)
+- **The server has closed and no background work is left; The work limit passes.** stop() resolves with its report, made from what the Sessions are at this moment, so that a process whose end came while the connections closed or the work finished counts as ended: how long the stop took; which of the Sessions that had a process when the stop began (also one whose earlier close was not confirmed) ended, and which were not confirmed ended, with the reason; how many connections closed and how many were cut off; and which background work had not settled when the work limit passed. Leads to **stopped**. (`finishStop`)
 
 ## The Host, in the phase stopped
 

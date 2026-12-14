@@ -28,7 +28,8 @@ class Stopping {
 
   readonly #stopped = pending<StopReport>();
 
-  // The Sessions that had a process when the stop began.
+  /* The Sessions that had a process when the stop began, also one whose earlier close was not
+     confirmed: the stop closes it again, and the report names it. */
   readonly #stoppedSessions = new Set<string>();
 
   #began = none;
@@ -54,7 +55,7 @@ class Stopping {
     this.#parts.server.close();
 
     for (const session of sessions) {
-      if (!session.settled) {
+      if (session.phase !== "noProcess") {
         this.#stoppedSessions.add(session.sessionId);
       }
 
