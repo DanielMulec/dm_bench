@@ -43,6 +43,17 @@ describe("the token of a launch", () => {
     expect(seen).toStrictEqual({ answer: "upgraded" });
   });
 
+  it("lets in a Client that brings it as `?token=` in an address it wrote itself", async () => {
+    expect.hasAssertions();
+
+    const { seen } = await withHost(
+      { harness: new StandIn() },
+      knocking((host) => withToken(host, host.token)),
+    );
+
+    expect(seen).toStrictEqual({ answer: "upgraded" });
+  });
+
   it("refuses a connection without a token with 401 and tokenNotValid", async () => {
     expect.hasAssertions();
 
