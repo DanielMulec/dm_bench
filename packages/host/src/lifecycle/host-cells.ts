@@ -142,7 +142,7 @@ const hostCells = {
   reportServerError: {
     events: ["serverError"],
     next: ["stays"],
-    says: "Goes to the failure report. The Host goes on serving: the connections it has, and new connections and requests, are served as before.",
+    says: "Goes to the failure report, and nothing else changes: the connections the Host has, and new connections and requests, are handled as they were before the error.",
   },
   routeAttach: {
     events: ["attach"],

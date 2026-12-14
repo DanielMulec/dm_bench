@@ -201,7 +201,7 @@ class Background {
       this.#own({
         name: `the end of ${reading.name}`,
         settled: () => {
-          // The stream was given up after the stop's report; how it ends concerns no one.
+          // The stream was given up at the end of the Host's stop; how it ends concerns no one.
         },
         work: tellGivenUp(items),
       });
@@ -274,7 +274,7 @@ class Background {
     }
   }
 
-  // Keeps a timer's cancel until it is cancelled, so that cancelTimers can end it.
+  // Keeps a timer's cancel until it is cancelled, so that `end` can end it.
   #keep(id: number, clear: () => void): Cancel {
     const cancel = (): void => {
       clear();
