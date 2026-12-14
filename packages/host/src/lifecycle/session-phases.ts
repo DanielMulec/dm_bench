@@ -7,51 +7,43 @@ import type { SessionState } from "@dm-bench/contract";
 
 const sessionPhases = [
   {
-    clientSees: "ready",
     means:
       "The Session has no Harness process: it is new, or its process ended. A prompt opens one.",
     phase: "noProcess",
   },
   {
-    clientSees: "ready",
     means: "The process is open and no turn runs.",
     phase: "ready",
   },
   {
-    clientSees: "running",
     means: "A turn runs, and no permission request of it is open.",
     phase: "running",
   },
   {
-    clientSees: "waitingForAnswer",
     means: "A turn runs, and at least one of its permission requests is open.",
     phase: "waitingForAnswer",
   },
   {
-    clientSees: "stopping",
     means:
       "The Host asked the Harness to interrupt the turn and waits for the turn's end, at most for the turn-stop limit (10 s).",
     phase: "stopping",
   },
   {
-    clientSees: "closing",
     means:
       "The Host asked the Harness to close the process and waits until its end is confirmed, at most for the process limit (8 s).",
     phase: "closing",
   },
   {
-    clientSees: "stopNotConfirmed",
     means:
       "An interrupt failed or its limit passed. The process is open and may still run the turn. The Host keeps reading what it reports.",
     phase: "interruptNotConfirmed",
   },
   {
-    clientSees: "stopNotConfirmed",
     means:
       "A close failed or its limit passed. The process may still run. The Host keeps reading what it reports.",
     phase: "closeNotConfirmed",
   },
-] as const satisfies readonly (PhaseEntry<string> & { readonly clientSees: SessionState })[];
+] as const satisfies readonly PhaseEntry<string>[];
 
 const sessionEvents = [
   { event: "attach", label: "A Client attaches" },
@@ -73,6 +65,18 @@ type SessionPhase = (typeof sessionPhases)[number]["phase"];
 
 type SessionEvent = (typeof sessionEvents)[number]["event"];
 
-export { sessionEvents, sessionPhases };
+// The state a Client is shown in each phase.
+const clientStates = {
+  closeNotConfirmed: "stopNotConfirmed",
+  closing: "closing",
+  interruptNotConfirmed: "stopNotConfirmed",
+  noProcess: "ready",
+  ready: "ready",
+  running: "running",
+  stopping: "stopping",
+  waitingForAnswer: "waitingForAnswer",
+} as const satisfies Readonly<Record<SessionPhase, SessionState>>;
+
+export { clientStates, sessionEvents, sessionPhases };
 
 export type { SessionEvent, SessionPhase };

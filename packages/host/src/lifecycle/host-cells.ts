@@ -9,7 +9,6 @@ import type { Catalogue } from "./cell.ts";
 const hostCells = {
   afterStop: {
     events: [
-      "upgrade",
       "plainRequest",
       "request",
       "attach",
@@ -27,7 +26,7 @@ const hostCells = {
       "workLimitPassed",
     ],
     next: ["stays"],
-    says: "Cannot happen: after the stop the Host has no socket and no timer. If it comes anyway, a socket it brings is ended, nothing else changes, and it goes to the failure report.",
+    says: "Cannot happen: after the stop the Host has no socket and no timer. If it comes anyway, nothing changes, and it goes to the failure report.",
   },
   answerStopping: {
     events: ["request", "attach"],
@@ -53,6 +52,11 @@ const hostCells = {
     events: ["socketError"],
     next: ["stays"],
     says: "The WebSocket library closes the connection itself (1009 for a frame above the size limit) before any of the frame reaches the Host, so nothing in the Host changes. The close follows as its own event. A Client that breaks its connection is no failure of the Host and is not reported.",
+  },
+  destroyUpgradeAfterStop: {
+    events: ["upgrade"],
+    next: ["stays"],
+    says: "Cannot happen: after the stop the Host no longer listens. If an upgrade comes anyway, its socket is destroyed, nothing else changes, and it goes to the failure report.",
   },
   dropAfterStop: {
     events: ["forSession"],

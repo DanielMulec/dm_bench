@@ -1,6 +1,6 @@
 import type { Catalogue, EventEntry, Next, PhaseEntry } from "#host-lifecycle/cell.ts";
+import { clientStates, sessionEvents, sessionPhases } from "#host-lifecycle/session-phases.ts";
 import { hostEvents, hostPhases } from "#host-lifecycle/host-phases.ts";
-import { sessionEvents, sessionPhases } from "#host-lifecycle/session-phases.ts";
 import { hostCells } from "#host-lifecycle/host-cells.ts";
 import { hostRows } from "#host-lifecycle/host-rows.ts";
 import { sessionCells } from "#host-lifecycle/session-cells.ts";
@@ -134,7 +134,7 @@ const introduction = [
   "- **A turn is interrupted, and the Session is ready for a prompt:** stopping, then ready.",
   "- **A process is closing:** closing.",
   "- **A process is confirmed ended:** closing, then noProcess.",
-  "- **A stop failed, or its limit passed:** interruptNotConfirmed or closeNotConfirmed; a Client sees stopNotConfirmed. The Host never reports an end that is not confirmed as a stop that worked, and it never kills the process.",
+  "- **A stop failed, or its limit passed:** interruptNotConfirmed or closeNotConfirmed; a Client sees stopNotConfirmed. The Host never reports an end that is not confirmed as a stop that worked, and the Host's own code never kills the process.",
   "",
   "## What no cell covers",
   "",
@@ -148,7 +148,16 @@ const renderLifecycle = (): string =>
     "# A Session",
     "",
     ...renderTable(
-      { cells: sessionCells, events: sessionEvents, phases: sessionPhases, rows: sessionRows },
+      {
+        cells: sessionCells,
+        events: sessionEvents,
+        phases: sessionPhases.map(({ means, phase }) => ({
+          clientSees: clientStates[phase],
+          means,
+          phase,
+        })),
+        rows: sessionRows,
+      },
       { of: "a Session", title: "A Session" },
     ),
     "# The Host",

@@ -1,0 +1,124 @@
+import { WebSocket } from "ws";
+import { once } from "node:events";
+import { z } from "zod";
+
+/* A WebSocket to the Host from the `ws` library, for what the test Client cannot do: send a
+   frame of any size, and stay silent when the Host pings. It tells how its connection closed,
+   as the Client saw it. */
+
+// How a connection closed: the close code and the reason the other side gave.
+interface Closed {
+  readonly code: number;
+  readonly reason: string;
+}
+
+interface RawOptions {
+  // Whether the client answers the Host's pings; a silent one does not.
+  readonly answersPings: boolean;
+}
+
+const none = 0;
+
+const closeSchema = z.tuple([z.number(), z.instanceof(Buffer)]);
+
+const messageSchema = z.tuple([z.instanceof(Buffer)]).rest(z.unknown());
+
+// A client that answers pings, as a WebSocket library does by itself.
+const answering: RawOptions = { answersPings: true };
+
+// The WebSocket reports an error before it closes; the close says how it ended.
+const ignore = (): void => {
+  // Nothing to do: the close follows.
+};
+
+class RawClient {
+  readonly #closed = Promise.withResolvers<Closed>();
+
+  readonly #socket: WebSocket;
+
+  readonly #unread: string[] = [];
+
+  readonly #waiting: ((text: string) => void)[] = [];
+
+  #open = true;
+
+  public constructor(socket: Readonly<WebSocket>) {
+    this.#socket = socket;
+    socket.on("error", ignore);
+    socket.on("message", (...frame: readonly unknown[]) => {
+      const [data] = messageSchema.parse(frame);
+
+      this.#arrived(data.toString("utf8"));
+    });
+    socket.on("close", (...close: readonly unknown[]) => {
+      const [code, reason] = closeSchema.parse(close);
+
+      this.#open = false;
+      this.#closed.resolve({ code, reason: reason.toString("utf8") });
+
+      for (const waiter of this.#waiting.splice(none)) {
+        waiter("closed");
+      }
+    });
+  }
+
+  // How the connection closed, once it has.
+  public get closed(): Readonly<Promise<Closed>> {
+    return this.#closed.promise;
+  }
+
+  public async close(): Promise<Closed> {
+    this.#socket.close();
+
+    const closed = await this.#closed.promise;
+
+    return closed;
+  }
+
+  // The text of the next frame not read yet, as soon as it has come; "closed" when none will come.
+  public async next(): Promise<string> {
+    const arrived = Promise.withResolvers<string>();
+
+    if (this.#unread.length > none) {
+      arrived.resolve(this.#unread.shift() ?? "");
+    } else if (this.#open) {
+      this.#waiting.push(arrived.resolve);
+    } else {
+      arrived.resolve("closed");
+    }
+
+    const text = await arrived.promise;
+
+    return text;
+  }
+
+  public send(text: string): void {
+    this.#socket.send(text);
+  }
+
+  #arrived(text: string): void {
+    const waiter = this.#waiting.shift();
+
+    if (waiter) {
+      waiter(text);
+    } else {
+      this.#unread.push(text);
+    }
+  }
+}
+
+const openRawClient = async (
+  url: string,
+  { answersPings }: RawOptions = answering,
+): Promise<RawClient> => {
+  const socket = new WebSocket(url, { autoPong: answersPings });
+  const client = new RawClient(socket);
+
+  await once(socket, "open");
+
+  return client;
+};
+
+export { openRawClient };
+
+export type { RawClient };

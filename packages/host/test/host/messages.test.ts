@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import { readHostMessage, writeRequest } from "@dm-bench/contract";
+import type { RawClient } from "./raw-client.ts";
+import type { TestClient } from "#test/test-client/test-client.ts";
+import { codeOf } from "./steps.ts";
+import { openRawClient } from "./raw-client.ts";
+import { withSession } from "./with-host.ts";
+
+/* Messages the Host refuses on a connection it let in: the connection stays open, and the
+   refusal says why. */
+
+const stopTurnWithId = (id: string, sessionId: string): string =>
+  writeRequest({ id, kind: "request", method: "stopTurn", params: { sessionId } });
+
+// Whether the connection still serves after a refusal: the answer to a request on it.
+const stillServes = async (client: TestClient): Promise<string> => {
+  const after = await client.request("addProject", { path: "/tmp/after" });
+
+  await client.close();
+
+  return codeOf(after);
+};
+
+// Sends the same text twice, and gives the first frame that comes back.
+const sendTwice = async (raw: Readonly<RawClient>, text: string): Promise<string> => {
+  raw.send(text);
+  raw.send(text);
+
+  const first = await raw.next();
+
+  return first;
+};
+
+describe("a message the Host refuses", () => {
+  it("in a binary frame is refused as invalidMessage, and the connection stays open", async () => {
+    expect.hasAssertions();
+
+    const { seen } = await withSession(async ({ client }) => {
+      const refused = await client.sendBinary(
+        writeRequest({ id: "b", kind: "request", method: "addProject", params: { path: "/b" } }),
+      );
+
+      return { after: await stillServes(client), refused: codeOf(refused) };
+    });
+
+    expect(seen).toStrictEqual({ after: "ok", refused: "invalidMessage" });
+  });
+
+  it("that is not JSON is refused as invalidMessage, and the connection stays open", async () => {
+    expect.hasAssertions();
+
+    const { seen } = await withSession(async ({ client }) => {
+      const refused = await client.sendText("not json");
+
+      return { after: await stillServes(client), refused: codeOf(refused) };
+    });
+
+    expect(seen).toStrictEqual({ after: "ok", refused: "invalidMessage" });
+  });
+});
+
+describe("a request whose id is still open on its connection", () => {
+  it("whose id is still open on the connection gets a response without an id", async () => {
+    expect.hasAssertions();
+
+    const { seen } = await withSession(
+      async ({ client, host, sessionId, standIn }) => {
+        await client.request("sendPrompt", { prompt: [{ text: "Hi", type: "text" }], sessionId });
+        await client.close();
+
+        const raw = await openRawClient(host.url);
+        const refusal = await sendTwice(raw, stopTurnWithId("held", sessionId));
+
+        standIn.last(sessionId).endTurn();
+
+        const answer = await raw.next();
+
+        await raw.close();
+
+        return { answer: readHostMessage(answer), refusal: readHostMessage(refusal) };
+      },
+      { behaviour: { onClose: "end", onInterrupt: "nothing" } },
+    );
+
+    expect(seen).toStrictEqual({
+      answer: { ok: true, value: { id: "held", kind: "response", ok: true, value: {} } },
+      refusal: {
+        ok: true,
+        value: {
+          failure: {
+            code: "invalidMessage",
+            message: "The id held belongs to a request still open on this connection.",
+          },
+          kind: "response",
+          ok: false,
+        },
+      },
+    });
+  });
+});
+
+describe("startSession in a Project that does not exist", () => {
+  it("is refused with unknownProject", async () => {
+    expect.hasAssertions();
+
+    const { seen } = await withSession(async ({ client }) => {
+      const started = await client.request("startSession", { projectId: "project-none" });
+
+      await client.close();
+
+      return started;
+    });
+
+    expect(seen).toStrictEqual({
+      failure: { code: "unknownProject", message: "There is no Project project-none." },
+      ok: false,
+    });
+  });
+});

@@ -1,6 +1,8 @@
 /* The contract between the Host and its Clients: every message as a Zod schema, the protocol
    that carries them, and the readers each side checks a frame with. */
 
+export { largestFailureMessageLength } from "./failure.ts";
+
 export type { Failure, ProtocolFailureCode, Result } from "./failure.ts";
 
 export type { FailureCode, MethodName, Params, Value } from "./methods.ts";

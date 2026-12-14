@@ -1,0 +1,23 @@
+import type { SessionView } from "@dm-bench/contract";
+
+/* What many tests of the Host send and look for: the prompt they send, and what a view of a
+   Session shows. */
+
+const hello = [{ text: "Hello", type: "text" }] as const;
+
+const showing =
+  (state: SessionView["state"]) =>
+  (view: SessionView): boolean =>
+    view.state === state;
+
+// The messages of a view's failure items, in order.
+const failuresOf = (view: SessionView): readonly string[] =>
+  view.items.flatMap((item) => (item.type === "failure" ? [item.message] : []));
+
+// The statuses of a view's permission requests, in order.
+const statusesOf = (view: SessionView): readonly string[] =>
+  view.items.flatMap((item) => (item.type === "permissionRequest" ? [item.status] : []));
+
+const typesOf = (view: SessionView): readonly string[] => view.items.map(({ type }) => type);
+
+export { failuresOf, hello, showing, statusesOf, typesOf };

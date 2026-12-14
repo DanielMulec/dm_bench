@@ -9,7 +9,7 @@ The Host handles one event at a time, and handling an event never waits. For eve
 - **A turn is interrupted, and the Session is ready for a prompt:** stopping, then ready.
 - **A process is closing:** closing.
 - **A process is confirmed ended:** closing, then noProcess.
-- **A stop failed, or its limit passed:** interruptNotConfirmed or closeNotConfirmed; a Client sees stopNotConfirmed. The Host never reports an end that is not confirmed as a stop that worked, and it never kills the process.
+- **A stop failed, or its limit passed:** interruptNotConfirmed or closeNotConfirmed; a Client sees stopNotConfirmed. The Host never reports an end that is not confirmed as a stop that worked, and the Host's own code never kills the process.
 
 ## What no cell covers
 
@@ -220,6 +220,7 @@ The Host handles one event at a time, and handling an event never waits. For eve
 
 ## The Host, in the phase stopped
 
-- **A connection asks to become a WebSocket (the HTTP upgrade); A plain HTTP request arrives; A valid request arrives on a connection; A valid attach arrives on a connection; A frame arrives that is not a valid message; A request or attach reuses an id still open on its connection; A connection breaks: a frame above the size limit, broken framing, or a reset; A connection closes; The heartbeat's interval passes; A connection answers a ping; The listening server reports an error; Every Session is settled for the stop; The last connection has closed; The connection limit passes; The server has closed and no background work is left; The work limit passes.** Cannot happen: after the stop the Host has no socket and no timer. If it comes anyway, a socket it brings is ended, nothing else changes, and it goes to the failure report. The phase stays. (`afterStop`)
+- **A connection asks to become a WebSocket (the HTTP upgrade).** Cannot happen: after the stop the Host no longer listens. If an upgrade comes anyway, its socket is destroyed, nothing else changes, and it goes to the failure report. The phase stays. (`destroyUpgradeAfterStop`)
+- **A plain HTTP request arrives; A valid request arrives on a connection; A valid attach arrives on a connection; A frame arrives that is not a valid message; A request or attach reuses an id still open on its connection; A connection breaks: a frame above the size limit, broken framing, or a reset; A connection closes; The heartbeat's interval passes; A connection answers a ping; The listening server reports an error; Every Session is settled for the stop; The last connection has closed; The connection limit passes; The server has closed and no background work is left; The work limit passes.** Cannot happen: after the stop the Host has no socket and no timer. If it comes anyway, nothing changes, and it goes to the failure report. The phase stays. (`afterStop`)
 - **An event for one Session: from its Harness, or its limit.** The Host has stopped and acts no more. It can only come from a process whose end was not confirmed, which the stop's report has named. Dropped. The phase stays. (`dropAfterStop`)
 - **stop() is called.** The stop is under way or done: the caller gets the same promise of the same report. The phase stays. (`sameStop`)

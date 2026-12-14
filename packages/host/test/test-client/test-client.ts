@@ -9,7 +9,6 @@ import type {
   Value,
 } from "@dm-bench/contract";
 import { Inbox, noOwner } from "./inbox.ts";
-import { on, once } from "node:events";
 import {
   readClientMessage,
   readResponseValue,
@@ -20,6 +19,7 @@ import type { AttachResult } from "./sessions.ts";
 import type { Heard } from "./hearing.ts";
 import { Sessions } from "./sessions.ts";
 import { hear } from "./hearing.ts";
+import { on } from "node:events";
 import { z } from "zod";
 
 /* The Client that every test of the Host acts through. It speaks the contract over a real
@@ -95,6 +95,8 @@ interface TestClient {
   readonly sendText: (text: string) => Promise<Response>;
   // Sends a text as a binary frame, which the contract does not allow, and returns the answer.
   readonly sendBinary: (text: string) => Promise<Response>;
+  // Waits until every frame the Host sent so far has arrived.
+  readonly settle: () => Promise<void>;
   readonly takeRefusals: () => readonly OwnerlessRefusal[];
   readonly view: (sessionId: string) => Result<SessionView, "invalidMessage">;
   // Waits until the view of a Session the test Client follows meets the condition.
@@ -151,7 +153,7 @@ class WebSocketTestClient implements TestClient {
 
   public async close(): Promise<void> {
     try {
-      await this.#settle();
+      await this.settle();
     } finally {
       this.#socket.close();
       await this.#listening;
@@ -256,7 +258,7 @@ class WebSocketTestClient implements TestClient {
   /* Waits until every frame the Host sent so far has arrived. The Host answers a message it
      refuses by its id and keeps its order, so when the answer to a message of an unknown kind
      comes, nothing sent before it is still on the way. */
-  async #settle(): Promise<void> {
+  public async settle(): Promise<void> {
     const id = crypto.randomUUID();
     const settled = hear(this.#listenFor(id), settledBy(id));
 
@@ -265,10 +267,30 @@ class WebSocketTestClient implements TestClient {
   }
 }
 
+/* Connects to the Host, or fails when the connection is refused. A WebSocket that is refused
+   reports an error and then closes, and never opens, so the connect waits for whichever comes. */
 const connectTestClient = async (url: string): Promise<TestClient> => {
   const socket = new WebSocket(url);
+  const opened = Promise.withResolvers<"failed" | "open">();
 
-  await once(socket, "open");
+  socket.addEventListener(
+    "open",
+    () => {
+      opened.resolve("open");
+    },
+    { once: true },
+  );
+  socket.addEventListener(
+    "error",
+    () => {
+      opened.resolve("failed");
+    },
+    { once: true },
+  );
+
+  if ((await opened.promise) === "failed") {
+    throw new Error(`The test Client could not connect to ${url}.`);
+  }
 
   return new WebSocketTestClient(socket);
 };

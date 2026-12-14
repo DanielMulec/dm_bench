@@ -1,0 +1,259 @@
+import { clearInterval, clearTimeout, setInterval, setTimeout } from "node:timers";
+import type { ZodSafeParseResult } from "zod";
+import { describe } from "#host/described.ts";
+
+/* The one place where the Host starts work that takes time: a call that settles later, the
+   reading of a stream (a Harness process's output, the server's and the sockets' events), a time
+   limit, the heartbeat, and the promises the Host hands to its caller. Everywhere else the Host
+   only takes events, one at a time, and never waits (CODING_STANDARDS.md, "One place starts
+   background work").
+
+   This place owns the failures of that work. A work that rejects comes back as an outcome, never
+   as an unhandled rejection; a callback that throws is reported. It keeps count of the work that
+   has not settled, so that the Host's stop can wait for it, within a limit, and name what was
+   left. */
+
+type Settled<Value> =
+  | { readonly ok: true; readonly value: Readonly<Value> }
+  | { readonly ok: false; readonly reason: string };
+
+// A promise the Host hands out, and the function that settles it.
+interface Pending<Value> {
+  readonly promise: Promise<Value>;
+  readonly settle: (value: Value) => void;
+}
+
+type Cancel = () => void;
+
+// A work under way, the name it is reported under, and where its outcome goes.
+interface Job<Value> {
+  readonly name: string;
+  readonly settled: (outcome: Settled<Value>) => void;
+  readonly work: Readonly<Promise<Value>>;
+}
+
+// A stream to read, and where each of its items and its end go.
+interface Reading<Item> {
+  readonly each: (item: Readonly<Item>) => void;
+  readonly ended: (outcome: Settled<"ended">) => void;
+  readonly items: () => Readonly<AsyncIterable<Item>>;
+  readonly name: string;
+}
+
+// What a library promises an item is: a Zod schema of it, as far as checking an item goes.
+interface Promised<Item> {
+  readonly safeParse: (cause: unknown) => ZodSafeParseResult<Item>;
+}
+
+/* A stream of a library that types its items as `any`, and what the library promises each item
+   is. `each` gets a function that gives the checked item, because Node's objects cannot be the
+   parameter of a function of the Host (prefer-readonly-parameter-types): they stay local. */
+interface Hearing<Item> extends Omit<Reading<Item>, "each" | "items"> {
+  readonly each: (heard: () => Item) => void;
+  readonly items: () => Readonly<AsyncIterable<unknown>>;
+  readonly promised: Promised<Item>;
+}
+
+// A tick of a repeated timer that comes this many intervals late counts as late.
+const lateAfter = 1.5;
+
+const firstId = 0;
+
+const pending = <Value>(): Pending<Value> => {
+  const { promise, resolve } = Promise.withResolvers<Value>();
+
+  return { promise, settle: resolve };
+};
+
+const read = async <Item>(
+  reading: Reading<Item>,
+  deliver: (step: () => void) => void,
+): Promise<"ended"> => {
+  for await (const item of reading.items()) {
+    deliver(() => {
+      reading.each(item);
+    });
+  }
+
+  return "ended";
+};
+
+class Background {
+  readonly #names = new Map<number, string>();
+
+  readonly #report: (message: string) => void;
+
+  readonly #tasks = new Map<number, Promise<void>>();
+
+  readonly #timers = new Map<number, Cancel>();
+
+  #nextTask = firstId;
+
+  #nextTimer = firstId;
+
+  public constructor(report: (message: string) => void) {
+    this.#report = report;
+  }
+
+  // Calls `fire` once after `ms`, unless cancelled first.
+  public after(ms: number, fire: () => void): Cancel {
+    const id = this.#timerId();
+
+    const timer = setTimeout(() => {
+      this.#timers.delete(id);
+      this.#deliver("a time limit", fire);
+    }, ms);
+
+    return this.#keep(id, () => {
+      clearTimeout(timer);
+    });
+  }
+
+  // Ends every timer that is still set, so that nothing of the Host keeps running.
+  public cancelTimers(): void {
+    for (const cancel of this.#timers.values()) {
+      cancel();
+    }
+  }
+
+  /* Calls `tick` every `ms` until cancelled. A tick that comes much later than its interval (the
+     Mac slept, or the Host's thread was held up) is marked late. */
+  public repeat(ms: number, tick: (late: boolean) => void): Cancel {
+    let last = performance.now();
+
+    const timer = setInterval(() => {
+      const now = performance.now();
+      const late = now - last > ms * lateAfter;
+
+      last = now;
+      this.#deliver("the heartbeat", () => {
+        tick(late);
+      });
+    }, ms);
+
+    return this.#keep(this.#timerId(), () => {
+      clearInterval(timer);
+    });
+  }
+
+  /* Reads every item of a stream, handing each to `each`, and tells `ended` how the stream
+     ended: by its end, or by a failure. */
+  public read<Item>(reading: Reading<Item>): void {
+    this.#own({
+      name: reading.name,
+      settled: reading.ended,
+      work: read(reading, (step) => {
+        this.#deliver(reading.name, step);
+      }),
+    });
+  }
+
+  /* Reads a stream of Node's or the WebSocket library's events, which type their items as `any`:
+     each item is checked against the shape the library promises before `each` gets it. */
+  public hear<Item>({ each, ended, items, name, promised }: Hearing<Item>): void {
+    this.read({
+      each: (item) => {
+        const heard = promised.safeParse(item);
+
+        // Guards against a library that hands over what it never promised: reported, not taken.
+        if (heard.success) {
+          each(() => heard.data);
+        } else {
+          this.#report(`${name} gave something the Host could not read.`);
+        }
+      },
+      ended,
+      items,
+      name,
+    });
+  }
+
+  // Waits for a work that settles later and tells `settled` its outcome.
+  public run<Value>(job: Job<Value>): void {
+    this.#own(job);
+  }
+
+  /* Waits until every work has settled, at most `limit` milliseconds, and tells `settled` the
+     names of the works that had not settled by then. */
+  public settle(limit: number, settled: (unsettled: readonly string[]) => void): void {
+    const ids = [...this.#tasks.keys()];
+    const allSettled = Promise.all(this.#tasks.values());
+    const limitPassed = pending<"limit">();
+
+    const cancel = this.after(limit, () => {
+      limitPassed.settle("limit");
+    });
+
+    this.#own({
+      name: "the wait for the background work",
+      settled: () => {
+        cancel();
+        settled(this.#namesOf(ids));
+      },
+      work: Promise.race([allSettled, limitPassed.promise]),
+    });
+  }
+
+  #deliver(name: string, step: () => void): void {
+    try {
+      step();
+    } catch (error) {
+      this.#report(`A step after ${name} failed: ${describe(error)}`);
+    }
+  }
+
+  // Keeps a timer's cancel until it is cancelled, so that cancelTimers can end it.
+  #keep(id: number, clear: () => void): Cancel {
+    const cancel = (): void => {
+      clear();
+      this.#timers.delete(id);
+    };
+
+    this.#timers.set(id, cancel);
+
+    return cancel;
+  }
+
+  // The names of the works with these ids that have not settled.
+  #namesOf(ids: readonly number[]): readonly string[] {
+    return ids.flatMap((id) => {
+      const name = this.#names.get(id) ?? "";
+
+      return name === "" ? [] : [name];
+    });
+  }
+
+  #own<Value>(job: Job<Value>): void {
+    const id = this.#nextTask;
+
+    this.#nextTask += 1;
+    this.#names.set(id, job.name);
+    this.#tasks.set(id, this.#settle(id, job));
+  }
+
+  async #settle<Value>(id: number, { name, settled, work }: Job<Value>): Promise<void> {
+    let outcome: Settled<Value> = { ok: false, reason: `${name} did not settle.` };
+
+    try {
+      outcome = { ok: true, value: await work };
+    } catch (error) {
+      outcome = { ok: false, reason: describe(error) };
+    }
+
+    this.#tasks.delete(id);
+    this.#names.delete(id);
+    this.#deliver(name, () => {
+      settled(outcome);
+    });
+  }
+
+  #timerId(): number {
+    this.#nextTimer += 1;
+
+    return this.#nextTimer;
+  }
+}
+
+export { Background, pending };
+
+export type { Cancel, Settled };

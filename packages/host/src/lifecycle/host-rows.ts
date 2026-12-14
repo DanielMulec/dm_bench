@@ -90,7 +90,7 @@ const hostRows: Rows<HostCells, HostPhase, HostEvent> = {
     sessionsSettled: "afterStop",
     socketError: "afterStop",
     stopCalled: "sameStop",
-    upgrade: "afterStop",
+    upgrade: "destroyUpgradeAfterStop",
     workLimitPassed: "afterStop",
     workSettled: "afterStop",
   },

@@ -1,0 +1,105 @@
+import type { Behaviour, Call, HowItFails, Injected, Owner } from "./stand-in-process.ts";
+import type { Harness, HarnessProcess, SessionPlace } from "@dm-bench/host";
+import { StandInProcess, failedWith } from "./stand-in-process.ts";
+import type { Result } from "@dm-bench/contract";
+
+/* The stand-in for a Harness that the tests write themselves (spec, "Substitution"). The test acts
+   as the Harness through it: it pushes what a Harness reports, decides how each process answers
+   an interrupt and a close, and makes the next call of a kind fail, by a throw, a failed result,
+   or for an interrupt a rejection or a promise that never settles. Each injected failure carries
+   a message of its own, so that a test can find it again where the Host reported it. Nothing
+   here is a recording of Claude Code. */
+
+// A process that ends its turn when interrupted and ends when closed.
+const obliging: Behaviour = { onClose: "end", onInterrupt: "endTurn" };
+
+// Injected failures are counted from one.
+const firstCount = 1;
+
+class StandIn implements Harness, Owner {
+  public readonly behaviour: () => Behaviour;
+
+  readonly #injected: string[] = [];
+
+  readonly #processes: StandInProcess[] = [];
+
+  readonly #last = new Map<string, StandInProcess>();
+
+  readonly #planned = new Map<Call, HowItFails[]>();
+
+  #current: Behaviour;
+
+  // Whether the stand-in fails as planned; switched off, every call works.
+  #failing = true;
+
+  public constructor(behaviour: Behaviour = obliging) {
+    this.#current = behaviour;
+    this.behaviour = (): Behaviour => this.#current;
+  }
+
+  // The messages of the failures injected so far, in order.
+  public get injected(): readonly string[] {
+    return [...this.#injected];
+  }
+
+  public get processes(): readonly Readonly<StandInProcess>[] {
+    return [...this.#processes];
+  }
+
+  // From now on, every process answers an interrupt and a close this way.
+  public behave(behaviour: Behaviour): void {
+    this.#current = behaviour;
+  }
+
+  // From now on every call works, or fails as planned again.
+  public failAsPlanned(failing: boolean): void {
+    this.#failing = failing;
+  }
+
+  // Makes the next call of this kind fail in this way.
+  public failNext(call: Call, how: HowItFails): void {
+    this.#planned.set(call, [...(this.#planned.get(call) ?? []), how]);
+  }
+
+  public failure(call: Call): Injected | "works" {
+    const how = this.#failing ? (this.#planned.get(call)?.shift() ?? "works") : "works";
+
+    if (how === "works") {
+      return "works";
+    }
+
+    const message = `injected failure ${this.#injected.length + firstCount} (${call}, ${how})`;
+
+    this.#injected.push(message);
+
+    return { how, message };
+  }
+
+  // The process opened last for this Session.
+  public last(sessionId: string): Readonly<StandInProcess> {
+    const process = this.#last.get(sessionId);
+
+    if (!process) {
+      throw new Error(`The stand-in opened no process for Session ${sessionId}.`);
+    }
+
+    return process;
+  }
+
+  public open(place: SessionPlace): Result<HarnessProcess, "harnessUnavailable"> {
+    const injected = this.failure("open");
+
+    if (injected !== "works") {
+      return failedWith(injected);
+    }
+
+    const process = new StandInProcess(place, this);
+
+    this.#processes.push(process);
+    this.#last.set(place.sessionId, process);
+
+    return { ok: true, value: process };
+  }
+}
+
+export { StandIn };

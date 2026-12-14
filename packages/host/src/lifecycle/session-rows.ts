@@ -5,7 +5,7 @@ import type { SessionCells } from "./session-cells.ts";
 /* The table of one Session: for every phase, for every event, the cell of the catalogue that
    applies. The Session takes every event through this table. */
 
-const sessionRows: Rows<SessionCells, SessionPhase, SessionEvent> = {
+const sessionRows = {
   closeNotConfirmed: {
     answer: "refuseAnswer",
     asked: "refuseLateAsk",
@@ -126,6 +126,6 @@ const sessionRows: Rows<SessionCells, SessionPhase, SessionEvent> = {
     turnEnded: "endTurn",
     withdrawn: "withdrawRequest",
   },
-};
+} as const satisfies Rows<SessionCells, SessionPhase, SessionEvent>;
 
 export { sessionRows };
