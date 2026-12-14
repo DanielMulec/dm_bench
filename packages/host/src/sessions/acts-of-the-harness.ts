@@ -4,6 +4,13 @@ import { deny } from "./denies.ts";
 /* The acts of the cells for what the Harness reports: pieces of text, permission requests, the
    end of a turn and the end of its process. docs/host-lifecycle.md says what each does. */
 
+// A piece of text that came when no turn ran is dropped, and reported.
+const dropPiece: SessionActs["dropPiece"] = (session) => {
+  session.report("The Harness sent a piece of text when no turn ran; it was dropped.");
+
+  return "stays";
+};
+
 // A turn's end with a failure puts the failure into the conversation.
 const showIfFailed = (session: SessionHands, ended: HappeningOf<"turnEnded">): void => {
   if ("failure" in ended) {
@@ -33,12 +40,12 @@ const harnessActs: Pick<
 
     return "stays";
   },
-  appendTextIfTurnRuns: (session, { payload }) => {
-    if (session.turnRuns()) {
-      session.appendText(payload.text);
-    } else {
-      session.report("The Harness sent a piece of text when no turn ran; it was dropped.");
+  appendTextIfTurnRuns: (session, occurrence) => {
+    if (!session.turnRuns()) {
+      return dropPiece(session, occurrence);
     }
+
+    session.appendText(occurrence.payload.text);
 
     return "stays";
   },
@@ -60,11 +67,7 @@ const harnessActs: Pick<
 
     return "ready";
   },
-  dropPiece: (session) => {
-    session.report("The Harness sent a piece of text when no turn ran; it was dropped.");
-
-    return "stays";
-  },
+  dropPiece,
   endTurn: (session, { payload }) => {
     session.withdrawAll();
     session.endTurn();

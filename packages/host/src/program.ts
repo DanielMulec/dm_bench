@@ -24,6 +24,8 @@ const allEnded = 0;
 
 const notAllEnded = 1;
 
+const none = 0;
+
 const failureLine = (message: string): string => JSON.stringify({ failure: message });
 
 // The exit code of a stop, after each process not confirmed ended is named.
@@ -32,7 +34,7 @@ const codeOf = (report: StopReport, writeError: (line: string) => void): number 
     writeError(failureLine(`Session ${sessionId} was not confirmed ended: ${reason}`));
   }
 
-  return report.sessions.notConfirmed.length === allEnded ? allEnded : notAllEnded;
+  return report.sessions.notConfirmed.length === none ? allEnded : notAllEnded;
 };
 
 /* Waits until the program is to stop. A wait that fails, such as an input that breaks, stops the

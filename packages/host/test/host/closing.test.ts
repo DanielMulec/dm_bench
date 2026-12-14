@@ -19,7 +19,7 @@ const oneFailure = 1;
 const withAFailure = (view: SessionView): boolean => failuresOf(view).length === oneFailure;
 
 const notConfirmed =
-  "The Harness did not confirm the stop within 0.3 s. It may still be working; a second stop ends its process.";
+  "The Harness did not confirm the stop within 0.3 s. It may still be working; a second stop asks the Harness to close its process.";
 
 /* A turn whose stop was not confirmed, then a second stop, which closes the process. Gives the
    answers to both stops once the process has ended (`end`). */

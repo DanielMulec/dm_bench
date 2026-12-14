@@ -14,6 +14,13 @@ const notConfirmed = (session: SessionHands, reason: string): void => {
   session.stopEnded({ ok: false, reason });
 };
 
+// The interrupt of a stop that is over failed: the Session is told, and nothing else changes.
+const lateInterruptFailure: SessionActs["lateInterruptFailure"] = (session, { payload }) => {
+  session.showFailure(`The interrupt of an earlier stop failed: ${payload.reason}`);
+
+  return "stays";
+};
+
 const stopActs: Pick<
   SessionActs,
   | "alreadyEnded"
@@ -68,20 +75,18 @@ const stopActs: Pick<
       return "stays";
     }
 
-    const reason = `The Harness did not confirm the stop within ${seconds(session.limits.turnStop)}. It may still be working; a second stop ends its process.`;
+    const reason = `The Harness did not confirm the stop within ${seconds(session.limits.turnStop)}. It may still be working; a second stop asks the Harness to close its process.`;
 
     notConfirmed(session, reason);
 
     return "interruptNotConfirmed";
   },
-  interruptRefused: (session, { payload }) => {
-    if (payload.stop !== session.currentStop()) {
-      session.showFailure(`The interrupt of an earlier stop failed: ${payload.reason}`);
-
-      return "stays";
+  interruptRefused: (session, occurrence) => {
+    if (occurrence.payload.stop !== session.currentStop()) {
+      return lateInterruptFailure(session, occurrence);
     }
 
-    const reason = `The Harness did not take the stop: ${payload.reason}`;
+    const reason = `The Harness did not take the stop: ${occurrence.payload.reason}`;
 
     notConfirmed(session, reason);
 
@@ -100,11 +105,7 @@ const stopActs: Pick<
     return "stays";
   },
   keepClosing: () => "stays",
-  lateInterruptFailure: (session, { payload }) => {
-    session.showFailure(`The interrupt of an earlier stop failed: ${payload.reason}`);
-
-    return "stays";
-  },
+  lateInterruptFailure,
   nothingToStop: (_session, { payload }) => {
     payload.reply.ok({});
 

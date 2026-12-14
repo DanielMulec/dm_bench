@@ -103,7 +103,10 @@ const clientActs: Pick<
     return passOn(session, request, payload);
   },
   refuseAnswer: (_session, { payload: { reply, requestId } }) => {
-    reply.fail("requestNotOpen", `No request of this Session is open now, ${requestId} neither.`);
+    reply.fail(
+      "requestNotOpen",
+      `No request of this Session is open now, so ${requestId} is not open either.`,
+    );
 
     return "stays";
   },

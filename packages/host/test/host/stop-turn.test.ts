@@ -94,7 +94,7 @@ describe("a stop that is not confirmed", () => {
     expect(seen).toStrictEqual({
       closes: 0,
       failure:
-        "The Harness did not confirm the stop within 0.3 s. It may still be working; a second stop ends its process.",
+        "The Harness did not confirm the stop within 0.3 s. It may still be working; a second stop asks the Harness to close its process.",
       stopped: "stopNotConfirmed",
     });
   });
