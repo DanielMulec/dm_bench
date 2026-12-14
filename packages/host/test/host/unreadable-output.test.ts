@@ -1,3 +1,4 @@
+import { closesAndNamed, leftWithProcess } from "./scenes.ts";
 import { codeOf, viewWhen, within } from "./steps.ts";
 import { describe, expect, it } from "vitest";
 import { failuresOf, hello, showing } from "./views.ts";
@@ -117,16 +118,14 @@ describe("a Session whose process's output cannot be read", () => {
   it("is named in the report of the Host's stop, which asks for the close again", async () => {
     expect.hasAssertions();
 
-    const { seen, stopped } = await withSession(async (session) => {
+    const run = await withSession(async (session) => {
       await unreadPrompt(session, "happenings");
-      await session.client.close();
 
-      return { process: session.standIn.last(session.sessionId), sessionId: session.sessionId };
+      const left = await leftWithProcess(session);
+
+      return left;
     });
 
-    expect({
-      closes: seen.process.closes,
-      named: stopped.sessions.notConfirmed.map(({ sessionId }) => sessionId),
-    }).toStrictEqual({ closes: 2, named: [seen.sessionId] });
+    expect(closesAndNamed(run)).toStrictEqual({ closes: 2, named: [run.seen.sessionId] });
   });
 });

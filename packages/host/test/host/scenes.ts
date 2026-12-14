@@ -3,6 +3,8 @@ import { hello, showing } from "./views.ts";
 import { valueOf, viewWhen } from "./steps.ts";
 import type { InASession } from "./with-host.ts";
 import type { RequestResult } from "#test/test-client/test-client.ts";
+import type { StandInProcess } from "#test/stand-ins/stand-in-process.ts";
+import type { StopReport } from "@dm-bench/host";
 
 /* Steps many tests of a Session take: the Harness ends the turn or asks for a permission, a
    Client stops the turn or sends a prompt twice. Each waits until the Client sees its outcome. */
@@ -88,4 +90,48 @@ const promptTwice = async ({
   return { next, sent, view };
 };
 
-export { askedFor, notConfirmed, promptTwice, stopping, strayPiece, turnEnded };
+// The last process of a test's Session, which the test looks at after the Host's stop.
+interface LastProcess {
+  readonly process: Readonly<StandInProcess>;
+  readonly sessionId: string;
+}
+
+// The Client leaves, and the test keeps the Session's last process for after the Host's stop.
+const leftWithProcess = async ({
+  client,
+  sessionId,
+  standIn,
+}: InASession): Promise<LastProcess> => {
+  await client.close();
+
+  return { process: standIn.last(sessionId), sessionId };
+};
+
+/* How often the Harness was asked to close the process by the end of the Host's stop, and the
+   Sessions the stop's report names as not confirmed ended. */
+interface ClosesAndNamed {
+  readonly closes: number;
+  readonly named: readonly string[];
+}
+
+const closesAndNamed = ({
+  seen,
+  stopped,
+}: {
+  readonly seen: LastProcess;
+  readonly stopped: StopReport;
+}): ClosesAndNamed => ({
+  closes: seen.process.closes,
+  named: stopped.sessions.notConfirmed.map(({ sessionId }) => sessionId),
+});
+
+export {
+  askedFor,
+  closesAndNamed,
+  leftWithProcess,
+  notConfirmed,
+  promptTwice,
+  stopping,
+  strayPiece,
+  turnEnded,
+};

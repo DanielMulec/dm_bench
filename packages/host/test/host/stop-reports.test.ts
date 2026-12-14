@@ -83,3 +83,47 @@ describe("the report of the Host's stop, after a close that a Client asked for w
     }).toStrictEqual({ closed: "stopNotConfirmed", notConfirmed: [seen.sessionId] });
   });
 });
+
+describe("the Host's stop, while a turn runs", () => {
+  it("closes the process without interrupting the turn first (ADR 0012)", async () => {
+    expect.hasAssertions();
+
+    const { seen, stopped } = await withTurn(async ({ client, sessionId, standIn }) => {
+      await client.close();
+
+      return { process: standIn.last(sessionId), sessionId };
+    });
+
+    expect({
+      closes: seen.process.closes,
+      ended: stopped.sessions.ended,
+      interrupts: seen.process.interrupts,
+    }).toStrictEqual({ closes: 1, ended: [seen.sessionId], interrupts: 0 });
+  });
+});
+
+// Far longer than a stop takes when it does not wait for it, in ms.
+const longConnectionLimit = 3000;
+
+// A stop that waits for no limit ends well below it.
+const wellBelow = 1000;
+
+describe("the Host's stop, once every connection has closed", () => {
+  it("goes on at once, without waiting for the connection limit", async () => {
+    expect.hasAssertions();
+
+    const { stopped } = await withHost(
+      { harness: new StandIn(), limits: { connections: longConnectionLimit } },
+      async (host: RunningHost) => {
+        const clients = await Promise.all([connectTestClient(host.url), openRawClient(host.url)]);
+
+        return clients.length;
+      },
+    );
+
+    expect({ closed: stopped.connections, quick: stopped.took < wellBelow }).toStrictEqual({
+      closed: { closed: 2, cutOff: 0 },
+      quick: true,
+    });
+  });
+});

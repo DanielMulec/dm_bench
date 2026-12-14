@@ -34,21 +34,36 @@ const namesOnlyWhatThePlanHas = ({
       (!("session" in action) || action.session < sessions),
   );
 
-// One word for each kind of action, with what tells it apart.
-const kindOf = (action: Action): string => {
+// What tells apart the kinds of one action, or nothing.
+const detailOf = (action: Action): string => {
   if ("call" in action) {
-    return `failNext ${action.call} ${action.how}`;
+    return `${action.call} ${action.how}`;
   }
 
   if ("onClose" in action) {
-    return `behave ${action.onClose} ${action.onInterrupt}`;
+    return `${action.onClose} ${action.onInterrupt}`;
   }
 
   if ("report" in action) {
-    return `misreport ${action.report}`;
+    return action.report;
   }
 
-  return "how" in action ? `leave ${action.how}` : action.act;
+  if ("decision" in action) {
+    return `${action.decision} ${action.which}`;
+  }
+
+  return "how" in action ? action.how : "";
+};
+
+// One word for each kind of action, with what tells it apart.
+const kindOf = (action: Action): string => {
+  if ("failing" in action) {
+    return action.failing ? `${action.act} failing` : action.act;
+  }
+
+  const detail = detailOf(action);
+
+  return detail === "" ? action.act : `${action.act} ${detail}`;
 };
 
 const kindsMade = new Set(
@@ -63,7 +78,10 @@ const asked = [
   "leave cut",
   "attach",
   "prompt",
-  "answer",
+  "answer allow newestOpen",
+  "answer allow oldest",
+  "answer deny newestOpen",
+  "answer deny oldest",
   "stopTurn",
   "invalidFrame",
   "settle",
@@ -72,7 +90,9 @@ const asked = [
   "ask",
   "withdraw",
   "endTurn",
+  "endTurn failing",
   "end",
+  "end failing",
   "rejectInterrupts",
   "failNext open throw",
   "failNext send result",
@@ -85,8 +105,11 @@ const asked = [
   "failNext interrupt throwRevoked",
   "failNext happenings throw",
   "failNext iterate throwText",
-  "behave askThenEnd askThenEndTurn",
-  "behave never nothing",
+  ...["end", "askThenEnd", "never"].flatMap((onClose) =>
+    ["endTurn", "askThenEndTurn", "nothing"].map(
+      (onInterrupt) => `behave ${onClose} ${onInterrupt}`,
+    ),
+  ),
   ...badReports.map(({ name }) => `misreport ${name}`),
 ];
 

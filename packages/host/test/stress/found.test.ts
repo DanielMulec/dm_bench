@@ -122,4 +122,30 @@ describe("failures of the stress test itself that it found", () => {
 
     expect(problems).toStrictEqual([]);
   });
+
+  /* Property 1, found by developer 12. A Session whose output could not be read, stopped by a
+     Client that then connects anew: its stop's answer was lost with the connection, so the end of
+     the run did not wait for the close that stop began, and saw the Session still closing. The
+     end now lets such a close end before it looks. */
+  it("lets the close of a Session whose output could not be read end before it looks at it", async () => {
+    expect.hasAssertions();
+
+    const problems = await runWithoutStop({
+      behaviour: obliging,
+      clients: 3,
+      sessions: 3,
+      steps: [
+        {
+          action: { act: "failNext", call: "iterate", harness: true, how: "result" },
+          pause: "none",
+        },
+        { action: { act: "prompt", client: 0, session: 2 }, pause: "none" },
+        { action: { act: "stopTurn", client: 2, session: 2 }, pause: "none" },
+        { action: { act: "beginUpgrade", upgrade: true }, pause: "none" },
+        { action: { act: "connect", client: 2 }, pause: "none" },
+      ],
+    });
+
+    expect(problems).toStrictEqual([]);
+  });
 });

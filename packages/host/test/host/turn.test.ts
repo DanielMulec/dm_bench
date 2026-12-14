@@ -1,5 +1,5 @@
 import type { Item, SessionView } from "@dm-bench/contract";
-import { attachedClient, codeOf, viewWhen } from "./steps.ts";
+import { attachedClient, codeOf, valueOf, viewWhen } from "./steps.ts";
 import { describe, expect, it } from "vitest";
 import { hello, showing } from "./views.ts";
 import { withHost, withSession, withTurn } from "./with-host.ts";
@@ -67,17 +67,26 @@ describe("a prompt", () => {
     expect.hasAssertions();
 
     const { seen } = await withTurn(async ({ client, sessionId, standIn }) => {
+      await client.settle();
+
+      const before = valueOf(client.view(sessionId));
       const refused = await client.request("sendPrompt", { prompt: again, sessionId });
+
+      await client.settle();
+
+      const after = valueOf(client.view(sessionId));
 
       await client.close();
 
       return {
         prompts: standIn.last(sessionId).prompts,
         refused: codeOf(refused),
+        // The view, items and state and its sequence, is as it was: the refusal sent no event.
+        unchanged: isDeepStrictEqual(after, before),
       };
     });
 
-    expect(seen).toStrictEqual({ prompts: [hello], refused: "sessionBusy" });
+    expect(seen).toStrictEqual({ prompts: [hello], refused: "sessionBusy", unchanged: true });
   });
 });
 

@@ -71,34 +71,25 @@ const unreportedMisreports = (stage: Readonly<Stage>): readonly string[] => {
    such a Session, and only such a one, end without a last turn, when it shows stopNotConfirmed
    and says that it cannot go on, so that this exception hides no other way of getting stuck. */
 
-type Unread = { readonly problem: string; readonly unread: true } | { readonly unread: false };
-
 // The words with which a Session says that it cannot go on.
 const cannotGoOn = "This Session cannot go on; start a new Session.";
 
-const outputUnread = (
-  stage: Readonly<Stage>,
-  client: Named["client"],
-  sessionId: string,
-): Unread => {
-  const process = stage.parts.standIn.processes.findLast(
-    ({ place }) => place.sessionId === sessionId,
-  );
+// Whether the Host could not read the output of the Session's last process.
+const outputUnread = (stage: Readonly<Stage>, sessionId: string): boolean =>
+  stage.parts.standIn.processes.findLast(({ place }) => place.sessionId === sessionId)
+    ?.unreadable === true;
 
-  if (process?.unreadable !== true) {
-    return { unread: false };
-  }
+/* What is wrong with the view of such a Session, once no close of it is under way: it must show
+   stopNotConfirmed and say that it cannot go on. */
+const cannotGoOnProblem = (sessionId: string, view: SessionView | "late"): string => {
+  const said =
+    view !== "late" &&
+    view.state === "stopNotConfirmed" &&
+    failuresOf(view).some((message) => message.includes(cannotGoOn));
 
-  const view = client.view(sessionId);
-  const shown = view.ok && view.value.state === "stopNotConfirmed";
-  const said = shown && failuresOf(view.value).some((message) => message.includes(cannotGoOn));
-
-  return {
-    problem: said
-      ? ""
-      : `Session ${sessionId}, whose output could not be read, does not say that it cannot go on: ${JSON.stringify(view)}`,
-    unread: true,
-  };
+  return said
+    ? ""
+    : `Session ${sessionId}, whose output could not be read, does not say that it cannot go on: ${JSON.stringify(view)}`;
 };
 
 /* The findings common to both properties. `reports` holds what the Host reported beyond its
@@ -129,4 +120,4 @@ const findings = (
   ];
 };
 
-export { findings, outputUnread };
+export { cannotGoOnProblem, findings, outputUnread };

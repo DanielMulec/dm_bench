@@ -1,5 +1,5 @@
 import type { Result, SessionState, SessionView } from "@dm-bench/contract";
-import { findings, outputUnread } from "./findings.ts";
+import { cannotGoOnProblem, findings, outputUnread } from "./findings.ts";
 import type { Named } from "./slots.ts";
 import type { Stage } from "./stage.ts";
 import type { StandInProcess } from "#test/stand-ins/stand-in-process.ts";
@@ -92,10 +92,13 @@ const turnIn = async (
   client: TestClient,
   sessionId: string,
 ): Promise<string> => {
-  const unread = outputUnread(stage, client, sessionId);
+  // A close that a stop of the run began is let end first: it ends at the process limit.
+  if (outputUnread(stage, sessionId)) {
+    const view = await waitAtEnd(
+      client.waitForView(sessionId, (shown) => shown.state !== "closing"),
+    );
 
-  if (unread.unread) {
-    return unread.problem;
+    return cannotGoOnProblem(sessionId, view);
   }
 
   await free(client, sessionId, roundsToFree);
