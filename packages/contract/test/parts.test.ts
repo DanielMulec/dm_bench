@@ -117,7 +117,14 @@ const aSession = record(
     items: someItems,
     sequence: nat(),
     sessionId: anId,
-    state: constantFrom("ready", "running", "waitingForAnswer", "stopping", "stopNotConfirmed"),
+    state: constantFrom(
+      "ready",
+      "running",
+      "waitingForAnswer",
+      "stopping",
+      "closing",
+      "stopNotConfirmed",
+    ),
   },
   plainObjects,
 );

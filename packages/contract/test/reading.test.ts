@@ -70,6 +70,25 @@ describe("every message of the contract", () => {
     );
   });
 
+  it("carries every state of a Session, the closing of its process among them", () => {
+    expect.hasAssertions();
+
+    const states = [
+      "ready",
+      "running",
+      "waitingForAnswer",
+      "stopping",
+      "closing",
+      "stopNotConfirmed",
+    ] as const;
+
+    const changes = states.map((state) =>
+      writeMessage({ ...events.stateChanged, event: { state, type: "stateChanged" } }),
+    );
+
+    expect(changes.map((text) => readHostMessage(text).ok)).toStrictEqual(changes.map(() => true));
+  });
+
   it("joins the portions of the example snapshot into the items it shows", () => {
     expect.hasAssertions();
 

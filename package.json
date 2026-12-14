@@ -6,6 +6,7 @@
   "license": "MIT",
   "type": "module",
   "imports": {
+    "#host-lifecycle/*": "./packages/host/src/lifecycle/*",
     "#tools/*": "./tools/*"
   },
   "scripts": {
@@ -24,6 +25,7 @@
     "check:own-code": "node tools/own-code/check-own-code.ts",
     "format": "oxfmt",
     "land": "sh tools/land.sh",
+    "lifecycle": "node tools/lifecycle/write-lifecycle.ts",
     "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
