@@ -45,51 +45,13 @@ const doneSchema: z.ZodType<Done> = z.union([z.object({ ok: z.literal(true) }), 
 
 const aFunction = z.instanceof(Function);
 
-// Reads only the four calls: a part of the process besides them is not read, so it cannot throw.
-const callsSchema = z.object({
-  answer: aFunction,
-  close: aFunction,
-  interrupt: aFunction,
-  send: aFunction,
-});
-
-/* The process an open gives is kept as it is, for each of its calls is made through the guard as
-   well; it must have the four calls to be one. */
-const processSchema = z.custom<HarnessProcess>((given) => callsSchema.safeParse(given).success);
-
-const openedSchema: z.ZodType<Result<HarnessProcess, "harnessUnavailable">> = z.union([
-  z.object({ ok: z.literal(true), value: processSchema }),
-  failedSchema,
-]);
-
-/* What reading an output needs of the iterator a Harness gives for it: a `next` to call. It is
-   kept as it is, for reading calls its `next` on it; checking it reads its `next` once and no
-   other part of it, so that a part the Host never calls cannot fail the check. */
-const withNext = z.object({ next: z.instanceof(Function) });
-
-const iteratorSchema = z.custom<AsyncIterator<Happening>>(
-  (given) => withNext.safeParse(given).success,
-);
-
-/* What a process's `happenings` must be: an object or a function, as an AsyncIterable may be
-   either, kept as it is, for the iterator is asked of it through here; one that gives none throws
-   when it is asked. */
-const anObject = z.object({});
-
-const happeningsSchema = z.custom<AsyncIterable<Happening>>(
-  (given) => anObject.safeParse(given).success || aFunction.safeParse(given).success,
-);
-
-const leftAside = (): void => {
-  // How a promise that a call gave back settles concerns no one: the call was judged at once.
-};
-
 // The check names, in each part it refused, what it read there.
 const reportInput = { reportInput: true } as const;
 
-// What the check says of a part it refused, as far as a promise in it goes.
+/* What the check says of a part it refused, as far as the guard looks for a promise in it: what
+   it read there, and for a union what each shape it tried refused, since a promise may stand in
+   any of them. */
 interface Refused {
-  // In a union, what each shape it tried refused.
   readonly errors?: readonly (readonly Refused[])[];
   readonly input?: unknown;
 }
@@ -106,14 +68,76 @@ const promisesIn = (issues: readonly Refused[]): readonly Readonly<Promise<unkno
         ...promisesIn(issues.flatMap(({ errors = [] }) => errors.flat())),
       ];
 
-// Hands each promise, once, to the background, which owns its rejection.
-const handOver = (
-  background: Readonly<Background>,
-  promises: readonly Readonly<Promise<unknown>>[],
-): void => {
-  for (const work of new Set(promises)) {
+/* The promises read in the call the guard checks now: what it gave back, and what its check read
+   in a part it refused. The check of a part kept as it is is Zod's custom check, which can only
+   say yes or no, so it notes what it read here as well. A call and its check run in one step and
+   never wait, so the guard hands them all to the background at the end of its check, and nothing
+   stays here between two calls. */
+const readInThisCall = new Set<Readonly<Promise<unknown>>>();
+
+const note = (promises: readonly Readonly<Promise<unknown>>[]): void => {
+  for (const promise of promises) {
+    readInThisCall.add(promise);
+  }
+};
+
+/* A part that is kept as it is, and that must pass a check of the parts the Host calls on it. A
+   promise in its place, or in place of one of its calls, is noted, also when the check reads it
+   while it tries a shape that a union then leaves aside. */
+const keptAsItIs = <Kept>(calls: Promised<object>): z.ZodType<Kept> =>
+  z.custom<Kept>((given) => {
+    const checked = calls.safeParse(given, reportInput);
+
+    note(isPromise(given) ? [given] : []);
+    note(promisesIn(checked.error?.issues ?? []));
+
+    return checked.success;
+  });
+
+// Reads only the four calls: a part of the process besides them is not read, so it cannot throw.
+const callsSchema = z.object({
+  answer: aFunction,
+  close: aFunction,
+  interrupt: aFunction,
+  send: aFunction,
+});
+
+/* The process an open gives is kept as it is, for each of its calls is made through the guard as
+   well; it must have the four calls to be one. */
+const processSchema = keptAsItIs<HarnessProcess>(callsSchema);
+
+const openedSchema: z.ZodType<Result<HarnessProcess, "harnessUnavailable">> = z.union([
+  z.object({ ok: z.literal(true), value: processSchema }),
+  failedSchema,
+]);
+
+/* What reading an output needs of the iterator a Harness gives for it: a `next` to call. It is
+   kept as it is, for reading calls its `next` on it; checking it reads its `next` once and no
+   other part of it, so that a part the Host never calls cannot fail the check. */
+const withNext = z.object({ next: z.instanceof(Function) });
+
+const iteratorSchema = keptAsItIs<AsyncIterator<Happening>>(withNext);
+
+/* What a process's `happenings` must be: an object or a function, as an AsyncIterable may be
+   either, kept as it is, for the iterator is asked of it through here; one that gives none throws
+   when it is asked. */
+const anObject = z.object({});
+
+const happeningsSchema = z.custom<AsyncIterable<Happening>>(
+  (given) => anObject.safeParse(given).success || aFunction.safeParse(given).success,
+);
+
+const leftAside = (): void => {
+  // How a promise that a call gave back settles concerns no one: the call was judged at once.
+};
+
+// Hands each promise read in this call, once, to the background, which owns its rejection.
+const handOver = (background: Readonly<Background>): void => {
+  for (const work of readInThisCall) {
     background.run({ name: "a promise a Harness call gave back", settled: leftAside, work });
   }
+
+  readInThisCall.clear();
 };
 
 /* Makes a call and checks what it gives back against what it promised, both inside the failure
@@ -126,8 +150,7 @@ const given = <Outcome>(
   try {
     const called = call();
 
-    // A promise given back goes to the background before the check reads it.
-    handOver(background, isPromise(called) ? [called] : []);
+    note(isPromise(called) ? [called] : []);
 
     const outcome = promised.safeParse(called, reportInput);
 
@@ -135,15 +158,15 @@ const given = <Outcome>(
       return { ok: true, value: outcome.data };
     }
 
-    // So does each other promise the check read in a part it refused: the call fails all the same.
-    handOver(
-      background,
-      promisesIn(outcome.error.issues).filter((work) => work !== called),
-    );
+    // A promise in a part the check refused fails the call all the same.
+    note(promisesIn(outcome.error.issues));
 
     return unavailable(noResult);
   } catch (error) {
     return unavailable(describe(error));
+  } finally {
+    // Every promise read goes to the background, also when the check threw.
+    handOver(background);
   }
 };
 

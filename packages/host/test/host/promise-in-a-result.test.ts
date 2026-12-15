@@ -48,12 +48,17 @@ describe.each(Object.entries(withAResult))(
   },
 );
 
-describe("an open that gives a promise that rejects later as its process", () => {
-  it("fails as an open fails by a throw, and the rejection ends nothing", async () => {
+describe.each([
+  ["an open that gives it as its process", scenes.open, "giveRejectingValue"],
+  ["an open that gives it as the send of its process", scenes.open, "giveRejectingSend"],
+  ["an open that gives it beside a failure's words", scenes.open, "giveRejectingBeside"],
+  ["an output whose iterator gives it as its next", scenes.iterate, "giveRejectingNext"],
+] as const)("a promise that rejects later, in %s", (_name, scene: Scene, how: HowItFails) => {
+  it("fails as it fails by a throw, and the rejection ends nothing", async () => {
     expect.hasAssertions();
 
-    const thrown = await heardIn(scenes.open, "throw");
-    const given = await heardIn(scenes.open, "giveRejectingValue");
+    const thrown = await heardIn(scene, "throw");
+    const given = await heardIn(scene, how);
 
     expect(given).toStrictEqual(thrown);
   });

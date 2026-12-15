@@ -27,10 +27,11 @@ const again =
 
 const two = 2;
 
-// What the test saw: the Clients' allows, what the Harness got, and the view at the end.
+/* What the test saw: the codes of the answers to the Client's allows, what the Harness got, and
+   the view before the allows. */
 interface Seen {
-  readonly allowed: readonly string[];
   readonly answers: readonly { readonly askId: string; readonly decision: Decision }[];
+  readonly codesOfTheAllows: readonly string[];
   readonly failures: readonly string[];
   readonly state: string;
   readonly statuses: readonly string[];
@@ -50,7 +51,7 @@ const allowAfter = async (
     const view = await viewWhen(client, sessionId, () => true);
 
     // The allows are sent in this order on one connection, and the Host takes them in that order.
-    const allowed = await Promise.all(
+    const codesOfTheAllows = await Promise.all(
       requestIds.map(async (requestId) =>
         codeOf(
           await client.request("answerPermission", {
@@ -66,8 +67,8 @@ const allowAfter = async (
     await client.close();
 
     return {
-      allowed,
       answers: [...standIn.last(sessionId).answers],
+      codesOfTheAllows,
       failures: failuresOf(view),
       state: view.state,
       statuses: statusesOf(view),
@@ -122,8 +123,8 @@ describe("an ask under an id the Host denied in this turn as asked twice", () =>
   it("is denied at once when the three asks wait together, and no request is left to allow", async () => {
     expect.hasAssertions();
     await expect(allowAfter(threeTogether, ["request-1", "request-2"])).resolves.toStrictEqual({
-      allowed: ["requestNotOpen", "requestNotOpen"],
       answers: [deniedAsk1, deniedAsk1],
+      codesOfTheAllows: ["requestNotOpen", "requestNotOpen"],
       failures: [twice, again],
       state: "running",
       statuses: ["denied"],
@@ -133,8 +134,8 @@ describe("an ask under an id the Host denied in this turn as asked twice", () =>
   it("is denied at once also while another request is open, which stays open", async () => {
     expect.hasAssertions();
     await expect(allowAfter(besideAnother, ["request-1", "request-2"])).resolves.toStrictEqual({
-      allowed: ["requestNotOpen", "ok"],
       answers: [deniedAsk1, deniedAsk1, { askId: "ask-2", decision: "allow" }],
+      codesOfTheAllows: ["requestNotOpen", "ok"],
       failures: [twice, again],
       state: "waitingForAnswer",
       statuses: ["denied", "open"],
@@ -144,8 +145,8 @@ describe("an ask under an id the Host denied in this turn as asked twice", () =>
   it("opens a request again in the next turn", async () => {
     expect.hasAssertions();
     await expect(allowAfter(inTheNextTurn, ["request-2"])).resolves.toStrictEqual({
-      allowed: ["ok"],
       answers: [deniedAsk1, { askId: "ask-1", decision: "allow" }],
+      codesOfTheAllows: ["ok"],
       failures: [twice],
       state: "waitingForAnswer",
       statuses: ["denied", "open"],

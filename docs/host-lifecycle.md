@@ -153,7 +153,7 @@ The Host handles one event at a time, and handling an event never waits. For eve
 - **serving**: The Host listens on 127.0.0.1 and serves its Clients. stop() has not been called.
 - **closingSessions**: The stop has begun. The Host no longer listens; every upgrade is refused and every request and attach is answered with hostStopping. Each Session closes its process. The Host waits until every Session's process is confirmed ended, or its close failed at once or passed the process limit (8 s by default).
 - **closingConnections**: Every Session is settled. The Host has sent close 1001 "The Host is stopping." to every connection and waits until each has closed, at most for the connection limit (1 s by default).
-- **finishingWork**: Every connection has closed or has been cut off. The heartbeat has stopped. The Host waits until its server has closed, the close of every connection cut off has come, and its background work has settled, at most for the work limit (1 s by default).
+- **finishingWork**: Every connection has closed or has been cut off. The heartbeat has stopped. The Host waits until its server has closed, the close of every connection left at the stop has come (one cut off, and one whose socket had closed while the Host still read its frames), and its background work has settled, at most for the work limit (1 s by default).
 - **stopped**: stop() has resolved with its report. The Host has no socket and no timer left, reads no output any more, and acts on nothing more.
 
 ## The Host, in the phase serving

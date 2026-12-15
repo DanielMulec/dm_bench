@@ -20,8 +20,12 @@ type Call = "answer" | "close" | "happenings" | "interrupt" | "iterate" | "open"
    result, nothing, null, a number, an object of another shape, a promise, a promise that rejects
    once the call is over, or an object whose parts throw when they are read (`give…`); and an open can give an object without a process's
    calls in place of its process (`giveEmptyProcess`). It can also give a result that holds such a
-   promise where the Host checks it: as the words of a failed result (`giveRejectingWords`), or as
-   the value of one that worked (`giveRejectingValue`, which is the process of an open). */
+   promise where the Host checks it: as the words of a failed result (`giveRejectingWords`), as
+   the value of one that worked (`giveRejectingValue`, which is the process of an open), as the
+   `send` of the process an open gives (`giveRejectingSend`), as the `next` of an output's
+   iterator (`giveRejectingNext`), or as a value beside the words of a failed result, which the
+   check of an open reads while it tries the shape of a result that worked
+   (`giveRejectingBeside`). */
 type HowItFails =
   | "giveEmptyProcess"
   | "giveNothing"
@@ -30,6 +34,9 @@ type HowItFails =
   | "giveAnotherObject"
   | "givePromise"
   | "giveRejecting"
+  | "giveRejectingBeside"
+  | "giveRejectingNext"
+  | "giveRejectingSend"
   | "giveRejectingValue"
   | "giveRejectingWords"
   | "giveThrowingParts"
@@ -123,6 +130,11 @@ const throwingParts = (message: string): Unavailable =>
     }),
   );
 
+const failedResult = (message: string): Unavailable => ({
+  failure: { code: "harnessUnavailable", message },
+  ok: false,
+});
+
 /* A promise that rejects with the failure's words after the call that gave it is over, when the
    Host has already refused it as no result: nothing of the call waits for it any more. */
 const rejectingLater = (message: string): Unavailable => {
@@ -135,16 +147,40 @@ const rejectingLater = (message: string): Unavailable => {
   return noResult.parse(promise);
 };
 
-// A failed result whose words are such a promise.
+// A failed result whose words are such a promise, which the Host's check reads as words.
 const rejectingWords = (message: string): Unavailable =>
   noResult.parse({
     failure: { code: "harnessUnavailable", message: rejectingLater(message) },
     ok: false,
   });
 
-// A result that worked, whose value is such a promise.
+// A result that worked, whose value is such a promise, which the check of an open reads.
 const rejectingValue = (message: string): Unavailable =>
   noResult.parse({ ok: true, value: rejectingLater(message) });
+
+const calledNever = (): void => {
+  // The Host refuses the process before it calls any of its calls.
+};
+
+// An open's result whose process has such a promise as its send, which the check reads.
+const rejectingSend = (message: string): Unavailable =>
+  noResult.parse({
+    ok: true,
+    value: {
+      answer: calledNever,
+      close: calledNever,
+      interrupt: calledNever,
+      send: rejectingLater(message),
+    },
+  });
+
+// A failed result with words, and beside them a value that is such a promise.
+const rejectingBeside = (message: string): Unavailable =>
+  noResult.parse({ ...failedResult(message), value: rejectingLater(message) });
+
+// An iterator whose next is such a promise, which the check of an iterator reads.
+const rejectingNext = (message: string): Unavailable =>
+  noResult.parse({ next: rejectingLater(message) });
 
 // A TypeError whose message is an object with the failure's words, not a text.
 const messageNotText = (message: string): Error =>
@@ -156,11 +192,6 @@ const namelessNotText = (message: string): Error =>
     get: (): never => throwValue(new Error(`the name of ${message} cannot be read`)),
   });
 
-const failedResult = (message: string): Unavailable => ({
-  failure: { code: "harnessUnavailable", message },
-  ok: false,
-});
-
 /* What a call does that fails in each way: it throws, gives something that is no result, or
    gives the failed result. */
 const failing = {
@@ -171,6 +202,9 @@ const failing = {
   giveNumber: (): Unavailable => noResult.parse(aNumber),
   givePromise: (): Unavailable => noResult.parse(Promise.resolve()),
   giveRejecting: rejectingLater,
+  giveRejectingBeside: rejectingBeside,
+  giveRejectingNext: rejectingNext,
+  giveRejectingSend: rejectingSend,
   giveRejectingValue: rejectingValue,
   giveRejectingWords: rejectingWords,
   giveThrowingParts: throwingParts,
@@ -212,7 +246,7 @@ const noResultWays: ReadonlySet<HowItFails> = new Set(givesNoResult);
    without a `next` for an iterator planned as a failed result, and otherwise a throw, of an Error
    with the failure's words where the way is no throw. */
 const lookFailing = (injected: Injected, look: "happenings" | "iterate"): Unavailable => {
-  if (noResultWays.has(injected.how)) {
+  if (noResultWays.has(injected.how) || injected.how === "giveRejectingNext") {
     return failedWith(injected);
   }
 

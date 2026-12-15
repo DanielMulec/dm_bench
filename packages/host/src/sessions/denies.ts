@@ -44,14 +44,20 @@ const denyWithItsOpenRequest = (
   return session.requests.anyOpen ? "stays" : "running";
 };
 
-/* Denies an ask under an id the Host denied in this turn as asked twice, and shows it: the one
-   deny the Harness got for that id may have answered any of its asks, so no request opens under
-   it until the turn ends. */
-const denyAskedAgain = (session: ProcessHands, askId: string): void => {
+/* Denies an ask under an id the Host denied in this turn as asked twice, shows it, and says
+   whether it did: the one deny the Harness got for that id may have answered any of its asks, so
+   no request opens under it until the turn ends. */
+const deniedAskedAgain = (session: ProcessHands, askId: string): boolean => {
+  if (!session.requests.deniedAsAskedTwice(askId)) {
+    return false;
+  }
+
   deny(session, askId);
   session.showFailure(
     `The Harness asked again with the id ${askId}, which the Host had denied in this turn as asked twice; the Host denied this ask too.`,
   );
+
+  return true;
 };
 
-export { deny, denyAskedAgain, denyWithItsOpenRequest, withdrawAndDeny };
+export { deniedAskedAgain, deny, denyWithItsOpenRequest, withdrawAndDeny };

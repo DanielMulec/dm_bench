@@ -1,5 +1,5 @@
 import type { HappeningOf, SessionActs, SessionHands } from "./hands.ts";
-import { deny, denyAskedAgain, denyWithItsOpenRequest } from "./denies.ts";
+import { deniedAskedAgain, deny, denyWithItsOpenRequest } from "./denies.ts";
 
 /* The acts of the cells for what the Harness reports: pieces of text, permission requests, the
    end of a turn, a report the Host could not read, and the end of its process.
@@ -81,9 +81,7 @@ const harnessActs: Pick<
   },
   ignoreWithdrawal: () => "stays",
   openRequest: (session, { payload }) => {
-    if (session.requests.deniedAsAskedTwice(payload.askId)) {
-      denyAskedAgain(session, payload.askId);
-
+    if (deniedAskedAgain(session, payload.askId)) {
       return "stays";
     }
 
@@ -92,9 +90,7 @@ const harnessActs: Pick<
     return "waitingForAnswer";
   },
   openRequestUnlessAsked: (session, { payload }) => {
-    if (session.requests.deniedAsAskedTwice(payload.askId)) {
-      denyAskedAgain(session, payload.askId);
-
+    if (deniedAskedAgain(session, payload.askId)) {
       return "stays";
     }
 

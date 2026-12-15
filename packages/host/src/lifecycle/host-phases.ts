@@ -20,7 +20,7 @@ const hostPhases = [
   },
   {
     means:
-      "Every connection has closed or has been cut off. The heartbeat has stopped. The Host waits until its server has closed, the close of every connection cut off has come, and its background work has settled, at most for the work limit (1 s by default).",
+      "Every connection has closed or has been cut off. The heartbeat has stopped. The Host waits until its server has closed, the close of every connection left at the stop has come (one cut off, and one whose socket had closed while the Host still read its frames), and its background work has settled, at most for the work limit (1 s by default).",
     phase: "finishingWork",
   },
   {

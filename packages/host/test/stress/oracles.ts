@@ -243,15 +243,18 @@ const decisionsApart = (stage: Readonly<Stage>, sessionId: string): readonly str
      follows a deny for it, nor a deny an allow. And when one deny answered two asks under an id,
      no allow follows it under that id in the same turn, since the Harness cannot tell which ask
      the deny answered. */
-  const bothWays = processesOf(stage, sessionId).flatMap(({ wrongDecisions }) =>
-    wrongDecisions.answeredBothWays.map(
+  // Each process's wrong decisions, read once: reading them looks through all its asks.
+  const wrong = processesOf(stage, sessionId).map(({ wrongDecisions }) => wrongDecisions);
+
+  const bothWays = wrong.flatMap(({ answeredBothWays }) =>
+    answeredBothWays.map(
       (askId) =>
         `The stand-in got an allow and a deny for one ask, ${askId} of Session ${sessionId}.`,
     ),
   );
 
-  const afterDeniedTogether = processesOf(stage, sessionId).flatMap(({ wrongDecisions }) =>
-    wrongDecisions.allowedAfterDeniedTogether.map(
+  const afterDeniedTogether = wrong.flatMap(({ allowedAfterDeniedTogether }) =>
+    allowedAfterDeniedTogether.map(
       (askId) =>
         `The stand-in got an allow for ${askId} of Session ${sessionId} in the turn in which one deny answered two of its asks under that id.`,
     ),
