@@ -19,7 +19,9 @@ type Call = "answer" | "close" | "happenings" | "interrupt" | "iterate" | "open"
    (`rejectInterrupts`). A Harness module that breaks its types can also give back, in place of a
    result, nothing, null, a number, an object of another shape, a promise, a promise that rejects
    once the call is over, or an object whose parts throw when they are read (`give…`); and an open can give an object without a process's
-   calls in place of its process (`giveEmptyProcess`). */
+   calls in place of its process (`giveEmptyProcess`). It can also give a result that holds such a
+   promise where the Host checks it: as the words of a failed result (`giveRejectingWords`), or as
+   the value of one that worked (`giveRejectingValue`, which is the process of an open). */
 type HowItFails =
   | "giveEmptyProcess"
   | "giveNothing"
@@ -28,6 +30,8 @@ type HowItFails =
   | "giveAnotherObject"
   | "givePromise"
   | "giveRejecting"
+  | "giveRejectingValue"
+  | "giveRejectingWords"
   | "giveThrowingParts"
   | "hang"
   | "later"
@@ -131,6 +135,17 @@ const rejectingLater = (message: string): Unavailable => {
   return noResult.parse(promise);
 };
 
+// A failed result whose words are such a promise.
+const rejectingWords = (message: string): Unavailable =>
+  noResult.parse({
+    failure: { code: "harnessUnavailable", message: rejectingLater(message) },
+    ok: false,
+  });
+
+// A result that worked, whose value is such a promise.
+const rejectingValue = (message: string): Unavailable =>
+  noResult.parse({ ok: true, value: rejectingLater(message) });
+
 // A TypeError whose message is an object with the failure's words, not a text.
 const messageNotText = (message: string): Error =>
   Object.defineProperty(new TypeError(message), "message", { value: { words: message } });
@@ -156,6 +171,8 @@ const failing = {
   giveNumber: (): Unavailable => noResult.parse(aNumber),
   givePromise: (): Unavailable => noResult.parse(Promise.resolve()),
   giveRejecting: rejectingLater,
+  giveRejectingValue: rejectingValue,
+  giveRejectingWords: rejectingWords,
   giveThrowingParts: throwingParts,
   hang: failedResult,
   later: failedResult,

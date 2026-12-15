@@ -43,7 +43,10 @@ interface Reading<Item> {
 
 // What a library promises an item is: a Zod schema of it, as far as checking an item goes.
 interface Promised<Item> {
-  readonly safeParse: (cause: unknown) => ZodSafeParseResult<Item>;
+  readonly safeParse: (
+    cause: unknown,
+    options?: { readonly reportInput?: boolean },
+  ) => ZodSafeParseResult<Item>;
 }
 
 /* A stream whose items the Host does not take as they are typed, and what each item is promised

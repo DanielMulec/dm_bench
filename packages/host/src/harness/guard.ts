@@ -17,7 +17,10 @@ import { z } from "zod";
    each call to them comes through here as well. An interrupt that rejects is a failure of
    the background work that waits for it. A promise that a call gives back, whether refused or
    taken as a result, is waited for in the background as well, with its outcome left aside:
-   nothing else waits for it, and its rejection would otherwise end the Host's process. */
+   nothing else waits for it, and its rejection would otherwise end the Host's process. So is a
+   promise that the check finds in a part of a result it reads, such as the words of a failure or
+   the process of an open: the check refuses it, so the call fails, and the promise goes to the
+   background. A promise in a part the check does not read is not seen here. */
 
 interface Unavailable {
   readonly failure: Failure<"harnessUnavailable">;
@@ -81,6 +84,38 @@ const leftAside = (): void => {
   // How a promise that a call gave back settles concerns no one: the call was judged at once.
 };
 
+// The check names, in each part it refused, what it read there.
+const reportInput = { reportInput: true } as const;
+
+// What the check says of a part it refused, as far as a promise in it goes.
+interface Refused {
+  // In a union, what each shape it tried refused.
+  readonly errors?: readonly (readonly Refused[])[];
+  readonly input?: unknown;
+}
+
+const none = 0;
+
+/* The promises the check read in the parts it refused, also in each shape a union tried. Growth:
+   the issues follow the shape of the result the check expects, which does not grow. */
+const promisesIn = (issues: readonly Refused[]): readonly Readonly<Promise<unknown>>[] =>
+  issues.length === none
+    ? []
+    : [
+        ...issues.flatMap(({ input }) => (isPromise(input) ? [input] : [])),
+        ...promisesIn(issues.flatMap(({ errors = [] }) => errors.flat())),
+      ];
+
+// Hands each promise, once, to the background, which owns its rejection.
+const handOver = (
+  background: Readonly<Background>,
+  promises: readonly Readonly<Promise<unknown>>[],
+): void => {
+  for (const work of new Set(promises)) {
+    background.run({ name: "a promise a Harness call gave back", settled: leftAside, work });
+  }
+};
+
 /* Makes a call and checks what it gives back against what it promised, both inside the failure
    handling: a part of the result that throws when it is read is a throw of the call. */
 const given = <Outcome>(
@@ -91,18 +126,22 @@ const given = <Outcome>(
   try {
     const called = call();
 
-    // A promise given back goes to the background, which owns its rejection.
-    if (isPromise(called)) {
-      background.run({
-        name: "a promise a Harness call gave back",
-        settled: leftAside,
-        work: called,
-      });
+    // A promise given back goes to the background before the check reads it.
+    handOver(background, isPromise(called) ? [called] : []);
+
+    const outcome = promised.safeParse(called, reportInput);
+
+    if (outcome.success) {
+      return { ok: true, value: outcome.data };
     }
 
-    const outcome = promised.safeParse(called);
+    // So does each other promise the check read in a part it refused: the call fails all the same.
+    handOver(
+      background,
+      promisesIn(outcome.error.issues).filter((work) => work !== called),
+    );
 
-    return outcome.success ? { ok: true, value: outcome.data } : unavailable(noResult);
+    return unavailable(noResult);
   } catch (error) {
     return unavailable(describe(error));
   }
