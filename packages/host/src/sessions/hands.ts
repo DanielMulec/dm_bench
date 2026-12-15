@@ -102,6 +102,7 @@ interface ProcessHands extends SessionHands {
 type ProcessCell =
   | "closeTheProcess"
   | "interruptTheTurn"
+  | "openRequest"
   | "openRequestUnlessAsked"
   | "passAnswer"
   | "refuseLateAsk"

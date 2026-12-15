@@ -1,3 +1,4 @@
+import type { Ask, WrongDecisions } from "./asks.ts";
 import type { Call, Injected } from "./failures.ts";
 import type {
   Decision,
@@ -8,7 +9,6 @@ import type {
   SessionPlace,
 } from "@dm-bench/host";
 import { failedWith, forms, interruptFailing, lookFailing } from "./failures.ts";
-import type { Ask } from "./asks.ts";
 import { Asks } from "./asks.ts";
 import type { JsonValue } from "@dm-bench/contract";
 import { z } from "zod";
@@ -38,6 +38,10 @@ type Next =
   | { readonly error: string; readonly kind: "end" }
   | { readonly happening: Happening; readonly kind: "happening" | "turnEnd" }
   | { readonly happening: Happening; readonly kind: "ask" }
+  | {
+      readonly happening: Extract<Happening, { readonly type: "withdrawn" }>;
+      readonly kind: "withdraw";
+    }
   | { readonly kind: "piece"; readonly text: string };
 
 /* What the process handed over that bounds or fills a turn's text, in the order the Host took or
@@ -75,8 +79,6 @@ const pieceOf = (text: string): Next => ({ kind: "piece", text });
 
 class StandInProcess implements HarnessProcess {
   public readonly place: SessionPlace;
-
-  readonly #answers: { readonly askId: string; readonly decision: Decision }[] = [];
 
   readonly #prompts: Prompt[] = [];
 
@@ -142,15 +144,15 @@ class StandInProcess implements HarnessProcess {
   }
 
   public get answers(): readonly { readonly askId: string; readonly decision: Decision }[] {
-    return [...this.#answers];
+    return this.#asks.answers;
   }
 
   public get asks(): readonly Ask[] {
     return this.#asks.all();
   }
 
-  public get answeredBothWays(): readonly string[] {
-    return this.#asks.answeredBothWays;
+  public get wrongDecisions(): WrongDecisions {
+    return this.#asks.wrongDecisions;
   }
 
   public get closes(): number {
@@ -199,7 +201,6 @@ class StandInProcess implements HarnessProcess {
       return failedWith(injected);
     }
 
-    this.#answers.push({ askId, decision });
     this.#asks.answered(askId, decision);
 
     return { ok: true };
@@ -316,7 +317,7 @@ class StandInProcess implements HarnessProcess {
   }
 
   public withdraw(askId: string): void {
-    this.#push({ happening: { askId, type: "withdrawn" }, kind: "happening" });
+    this.#push({ happening: { askId, type: "withdrawn" }, kind: "withdraw" });
   }
 
   /* The iterator of the output, unless it fails as planned: it throws, or gives something that
@@ -418,9 +419,7 @@ class StandInProcess implements HarnessProcess {
       this.#handed.push("turnEnd");
     }
 
-    if (next.kind === "ask") {
-      this.#asks.read(this.#turn === "running");
-    }
+    this.#asks.took(next, this.#turn === "running");
 
     return { done: false, value: next.happening };
   }

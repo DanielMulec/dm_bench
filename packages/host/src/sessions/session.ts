@@ -162,6 +162,7 @@ class Session implements SessionHands {
     }
 
     this.#turn = { runs: false, text: "none" };
+    this.requests.endTurn();
   }
 
   public openProcess(): Opened {

@@ -1,9 +1,9 @@
 import type { ProcessHands } from "./hands.ts";
 
 /* Denies the Host gives a Harness on its own: to a permission request that came when it could
-   not be asked, to every open request that a stop withdraws, and to an ask with the id of a
-   request that is still open. A deny the Harness does not
-   take is shown as a failure item. */
+   not be asked, to every open request that a stop withdraws, to an ask with the id of a request
+   that is still open, and to every later ask under that id in the turn. A deny the Harness does
+   not take is shown as a failure item. */
 
 const deny = (session: ProcessHands, askId: string): void => {
   const denied = session.process.answer(askId, "deny");
@@ -22,9 +22,9 @@ const withdrawAndDeny = (session: ProcessHands): void => {
 
 /* Denies an ask, and with it the request that is still open under its id, if there is one: then
    the Harness asked twice with one id, and the Host fails closed, so that no allow can follow the
-   deny it gave for that id. The Session is running again when no request is left open. The caller
-   may hand in the open request it already looked up. Growth: one look through the open requests
-   of the turn, for each ask in waitingForAnswer. */
+   deny it gave for that id; the id stays denied for the rest of the turn. The Session is running
+   again when no request is left open. The caller may hand in the open request it already looked
+   up. Growth: one look through the open requests of the turn, for each ask in waitingForAnswer. */
 const denyWithItsOpenRequest = (
   session: ProcessHands,
   askId: string,
@@ -34,6 +34,7 @@ const denyWithItsOpenRequest = (
 
   if (open) {
     session.requests.close(open.item.requestId);
+    session.requests.denyAsAskedTwice(askId);
     session.putRequest({ ...open.item, status: "denied" });
     session.showFailure(
       `The Harness asked twice with the id ${askId} while its first request was open; the Host denied both.`,
@@ -43,4 +44,14 @@ const denyWithItsOpenRequest = (
   return session.requests.anyOpen ? "stays" : "running";
 };
 
-export { deny, denyWithItsOpenRequest, withdrawAndDeny };
+/* Denies an ask under an id the Host denied in this turn as asked twice, and shows it: the one
+   deny the Harness got for that id may have answered any of its asks, so no request opens under
+   it until the turn ends. */
+const denyAskedAgain = (session: ProcessHands, askId: string): void => {
+  deny(session, askId);
+  session.showFailure(
+    `The Harness asked again with the id ${askId}, which the Host had denied in this turn as asked twice; the Host denied this ask too.`,
+  );
+};
+
+export { deny, denyAskedAgain, denyWithItsOpenRequest, withdrawAndDeny };

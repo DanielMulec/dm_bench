@@ -6,7 +6,7 @@ import { withTurn } from "./with-host.ts";
 import { z } from "zod";
 
 /* A Harness that asks again with the id of a permission request that is still open. The Host
-   fails closed: an allow never follows a deny for one id. The Harness gets one deny for that id,
+   fails closed: no allow follows, in that turn, the deny it gave for the id. The Harness gets one deny for that id,
    the open request ends as denied, a failure item says that the Harness asked twice with one id,
    and an answer that comes later for the request gets what any answer for an ended request gets. */
 

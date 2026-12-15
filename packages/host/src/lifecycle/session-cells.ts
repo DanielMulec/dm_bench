@@ -104,13 +104,13 @@ const sessionCells = {
   },
   openRequest: {
     events: ["asked"],
-    next: ["waitingForAnswer"],
-    says: "Opens a permission request of this turn and puts its item with the status open.",
+    next: ["waitingForAnswer", "stays"],
+    says: "Opens a permission request of this turn and puts its item with the status open. An ask under an id that the Host denied in this turn because the Harness asked twice with it opens no request: the Harness gets a deny at once and a failure item says so; if the deny fails, a second failure item. The phase stays.",
   },
   openRequestUnlessAsked: {
     events: ["asked"],
     next: ["running", "stays"],
-    says: "Opens a permission request of this turn and puts its item with the status open. An ask with the id of a request that is still open is not opened: the Harness asked twice with one id, and the Host fails closed, so that an allow never follows a deny for one id. The Harness gets one deny for that id; the open request ends as denied, which the Clients see; a failure item says that the Harness asked twice with one id; if the deny fails, a second failure item. An answer that comes later for that request gets requestNotOpen. The Session is running again when no request is left open.",
+    says: "Opens a permission request of this turn and puts its item with the status open. An ask with the id of a request that is still open is not opened: the Harness asked twice with one id, and the Host fails closed. The Harness gets one deny for that id; the open request ends as denied, which the Clients see; a failure item says that the Harness asked twice with one id; if the deny fails, a second failure item. An answer that comes later for that request gets requestNotOpen. The Harness cannot tell which of its asks that one deny answered, so the id stays denied until the turn ends: every later ask under it in this turn opens no request, gets a deny at once, and a failure item says so. So no allow follows, in this turn, the deny the Host gave for that id. The Session is running again when no request is left open.",
   },
   outputAfterEnd: {
     events: ["textPiece", "asked", "withdrawn", "turnEnded", "unreadable", "processEnded"],
@@ -150,7 +150,7 @@ const sessionCells = {
   refuseUnreadableWhileWaiting: {
     events: ["unreadable"],
     next: ["running", "stays"],
-    says: "The report is not taken. A failure item says what the Harness reported and why the Host could not read it, and the Host's failure report gets the same words. A permission request whose id the Host can read gets a deny, so that the Harness does not wait for an answer; if the deny fails: a second failure item. When a request that is still open holds that id, the Harness asked twice with one id, and that request ends as denied too, so that an allow never follows the deny: the Clients see it denied, a failure item says that the Harness asked twice with one id, an answer that comes later for it gets requestNotOpen, and the Session is running again when no request is left open. A report of the end of a turn is followed by the end of the turn without a failure, which the Session takes next.",
+    says: "The report is not taken. A failure item says what the Harness reported and why the Host could not read it, and the Host's failure report gets the same words. A permission request whose id the Host can read gets a deny, so that the Harness does not wait for an answer; if the deny fails: a second failure item. When a request that is still open holds that id, the Harness asked twice with one id, and that request ends as denied too: the Clients see it denied, a failure item says that the Harness asked twice with one id, an answer that comes later for it gets requestNotOpen, the id stays denied until the turn ends, as for an ask that is read, and the Session is running again when no request is left open. A report of the end of a turn is followed by the end of the turn without a failure, which the Session takes next.",
   },
   sendIntoProcess: {
     events: ["prompt"],
