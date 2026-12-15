@@ -290,6 +290,39 @@ export default hostPlugin;
 
 **Daniel's answer, 14 December 2026:** "This was adorable. Thank you, now I got it. If GPT-6.3 Astra already agreed to this, then A it is". His condition holds: the retro's second view, GPT-6.3 Astra at medium, ran the alternatives itself (a named export is not loaded; `export { x as default }` and a re-export are refused by the same rule; CommonJS is refused by `import/no-commonjs`; JSON is not loaded) and decided: "Allow the default export only in `tools/oxlint/dm-bench/index.ts`; keep readonly on." Its text: `/tmp/t26/rules/astra-positions-on-the-plugin.md`. Where the Astra differed: it recommended two plugins as long as the plan and ADR 0009 name the rules `host/...`; the ticket 3 lead gave those names up (nothing that carried them was committed), the retro agreed to one plugin, and Daniel was told so before he answered.
 
+## Ticket 3, 15 December 2026: request 26, granted
+
+One test of the Host counts the `ws` WebSockets that the test process holds, because no Client can see the leak it guards against, and `CODING_STANDARDS.md`, "In tests", "From the outside", says that a test of the Host does not reach into the Host's internals. The thirteenth developer of ticket 3 wrote the request below as request 4 of that ticket; here it has the next number of this file, 26. Before he answered, Daniel had asked how T3 Code and Orca test for leaks, and had the investigator's answer (`/tmp/t26/investigator/leak-tests.md`): neither adds a test-only query to its server that counts what a leak keeps, and neither uses `queryObjects`; both check a leak with WeakRefs and forced garbage collection on objects the test itself created, or with fakes whose release or listener count the test watches. Daniel answered on 15 December 2026:
+
+> For request 4: A
+
+**What is granted:** an exception from `CODING_STANDARDS.md`, "In tests", "From the outside", for `packages/host/test/host/leaving.test.ts` and `packages/host/test/live-web-sockets.ts` only. The test acts only as raw Clients, and only its count looks at the memory of the process the Host runs in. The rule stays as it is for every other test.
+
+**Where it is in the settings:** nowhere. The rule is judged in review and has no setting in a checks' file, so the list at the end of this file has no line for it: `pnpm check:decisions` reads the checks' settings and the comments in the code, and neither holds this exception.
+
+Since Daniel read the request, the test sends 5 leavers with 500 frames each in place of 20 with 2,000 (`9c2b440`), because the larger count failed under load; it counts the WebSockets in the same way.
+
+### The request as Daniel read it
+
+Written by the thirteenth developer of ticket 3 on 14 December 2026, from the review of `d13dc2c..HEAD` (standards finding S8).
+
+**26. One test counts the Host's WebSockets in the test process, because a Client cannot see the leak it guards against.** (Sent to Daniel as request 4 of ticket 3.)
+
+**The rule.** `CODING_STANDARDS.md`, "In tests", "From the outside": "A test of the Host acts as a Client or as the stand-in, and does not reach into the Host's internals."
+
+**The code.** `packages/host/test/host/leaving.test.ts` (commit `1174112`, the fix of the review group `afterclose`). It acts only as raw Clients: twenty of them each send 2,000 frames and an attach, and cut their connection at once. Its check is `packages/host/test/live-web-sockets.ts`: `queryObjects(WebSocket, { format: "count" })` from `node:v8`, the number of `ws` WebSockets the test process still holds after a garbage collection, before and after. Before the fix it was 21 where it should be 1.
+
+**Why no version satisfies the rule.** What the test guards against is a Session that keeps a connection that has gone, and with it its WebSocket, for as long as the Host runs. Nothing of it reaches a Client: the connection is closed, so no Client gets a frame, and the stop's report counts only the Host's list of connections, which the closed one has left. A Client or the stand-in can observe nothing that differs.
+
+**The possible solutions.**
+- **A. Keep the test as it is** (recommended): it acts only as Clients and calls nothing of the Host; only its count looks at the memory of the process the Host runs in. The rule stays as it is for every other test.
+- B. A seam: the Host reports how many connections each Session holds (a test-only query). That is a new seam for tests, which the Host's design does not have, for one test.
+- C. Remove the test. The fix of `afterclose` would then have no test that fails when it breaks.
+
+**Recommendation:** A, recorded as an exception for `leaving.test.ts` and `live-web-sockets.ts` in `docs/rule-decisions.md`.
+
+**Daniel's answer, 15 December 2026:** "For request 4: A".
+
 ## Every switch-off, as the check reads it
 
 One line for each switch-off, in the form that `pnpm check:decisions` prints it, after its reason. The reason is `request` and the number of Daniel's request above, or `standard` for a setting that `CODING_STANDARDS.md` makes or a tool's own default written out. A line comes in with Daniel's yes and goes out when its switch-off is gone.
