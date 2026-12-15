@@ -18,7 +18,7 @@ OCR_NO_UPDATE=1 ocr review --from "$base" --format json --audience agent \
   --output "$out/ocr-review.json"
 ```
 
-So both reviews see the same changes. `OCR_NO_UPDATE=1` keeps the tool from installing a newer version of itself in the background.
+So both reviews see the same changes. `OCR_NO_UPDATE=1` keeps the tool from installing a newer version of itself in the background. Set it on every call of `ocr`, also on `ocr --version` and `ocr config`: on 14 December 2026 one `ocr --version` without it replaced 1.14.12 with 1.14.13, eleven seconds before a review started, so that review's version is not certain. 1.14.13 has stayed since.
 
 To read the findings, one per block with file, lines, kind and weight:
 
@@ -34,12 +34,12 @@ The developer reads every finding against the code. On ticket 2 about half of th
 ## What is set up, and where
 
 - **In the repo:** `.opencodereview/rule.json`. It adds test files and `docs/` to what is reviewed, which the tool skips by default, and gives the tool the Limits and the "Judged in review" section of `CODING_STANDARDS.md` as rules. That text is a copy of 14 December 2026: it does not follow later changes of `CODING_STANDARDS.md`.
-- **On this Mac:** the program (`@alibaba-group/open-code-review`, version 1.14.12), and `~/.opencodereview/` with the configuration, the sign-in to Daniel's ChatGPT account and a record of every review, which contains the reviewed code.
+- **On this Mac:** the program (`@alibaba-group/open-code-review`, version 1.14.13), and `~/.opencodereview/` with the configuration, the sign-in to Daniel's ChatGPT account and a record of every review, which contains the reviewed code.
 
 Setting it up on another machine:
 
 ```bash
-npm i -g @alibaba-group/open-code-review@1.14.12
+npm i -g @alibaba-group/open-code-review@1.14.13
 ocr auth login        # a browser window: sign in with the ChatGPT account
 ocr config set provider chatgpt
 ocr config set providers.chatgpt.model gpt-6.2-sol
