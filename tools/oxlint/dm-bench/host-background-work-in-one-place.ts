@@ -1,5 +1,5 @@
 import type { Lint, Syntax } from "./syntax.ts";
-import { literalText, memberName } from "./syntax.ts";
+import { literalText, memberName, writtenName } from "./syntax.ts";
 import { placeOf, placesOf, placesOption } from "./places.ts";
 import type { Place } from "./places.ts";
 import type { Visitor } from "@oxlint/plugins";
@@ -27,9 +27,6 @@ const importsAType = (node: Syntax): boolean =>
 // Node's timers, as a module, and their promises.
 const timerModules = new Set(["node:timers", "node:timers/promises", "timers", "timers/promises"]);
 
-// An import names what it takes as an identifier, or as a string: this reads the identifier.
-const nameOf = (node: Syntax): string => (node.type === "Identifier" ? node.name : "");
-
 // A name that is imported is refused with its import, not a second time on its own.
 const namesAnImport = (node: Syntax): boolean =>
   node.parent?.type === "ImportSpecifier" || node.parent?.type === "ExportSpecifier";
@@ -43,7 +40,8 @@ const holdsAValue = new Set([
   "TSTypeAssertion",
 ]);
 
-// `Promise<T>` and `typeof Promise` only say what a value is, and start nothing.
+/* `Promise<T>` and `typeof Promise` only say what a value is, and start nothing. The rule asks it
+   only of Promise: a timer function is refused also as a type (docs/checks.md says why). */
 const namesAType = (node: Syntax): boolean => {
   const parent = node.parent?.type ?? "";
 
@@ -73,16 +71,22 @@ const ownerOnlyVisitor = (refuse: Refuse): Visitor => {
     }
   };
 
+  // A name written as a string, which the identifier's own check does not see.
+  const refuseByName = (node: Syntax, name: string): void => {
+    if (later.has(name)) {
+      refuse(node, name);
+    }
+
+    if (name === "Promise") {
+      refuse(node, "Promise as a value");
+    }
+  };
+
   return {
     ExportAllDeclaration: refuseTimers,
     ExportNamedDeclaration: refuseTimers,
     Identifier: (node: Syntax): void => {
-      if (
-        node.type === "Identifier" &&
-        later.has(node.name) &&
-        !namesAnImport(node) &&
-        !namesAType(node)
-      ) {
+      if (node.type === "Identifier" && later.has(node.name) && !namesAnImport(node)) {
         refuse(node, node.name);
       }
 
@@ -95,8 +99,7 @@ const ownerOnlyVisitor = (refuse: Refuse): Visitor => {
     /* `nextTick` imported from Node's process, also under another name, as a value (Node's
        timers are refused whole, and an import of only its type starts nothing). */
     ImportSpecifier: (node: Syntax): void => {
-      const name =
-        node.type === "ImportSpecifier" ? literalText(node.imported) || nameOf(node.imported) : "";
+      const name = node.type === "ImportSpecifier" ? writtenName(node.imported) : "";
 
       const fromProcess = node.parent !== null && processModules.has(moduleOf(node.parent));
 
@@ -111,14 +114,18 @@ const ownerOnlyVisitor = (refuse: Refuse): Visitor => {
         refuse(node, `.${name}`);
       }
 
-      // A name written as an identifier, such as `process.nextTick`, is refused as an identifier.
-      if (node.type === "MemberExpression" && node.computed && later.has(name)) {
-        refuse(node, name);
+      /* `globalThis["setTimeout"]`, `globalThis["Promise"]`; a name written as an identifier,
+         such as `process.nextTick`, is refused as an identifier. */
+      if (node.type === "MemberExpression" && node.computed) {
+        refuseByName(node, name);
       }
-
-      // `globalThis["Promise"]`; `globalThis.Promise` is refused as an identifier.
-      if (node.type === "MemberExpression" && node.computed && name === "Promise") {
-        refuse(node, "Promise as a value");
+    },
+    /* A destructuring that takes one of them by its name written as a string, such as
+       `const { "setTimeout": schedule } = globalThis`; a name written as an identifier is refused
+       as an identifier. */
+    Property: (node: Syntax): void => {
+      if (node.type === "Property" && node.parent.type === "ObjectPattern") {
+        refuseByName(node, literalText(node.key));
       }
     },
   };

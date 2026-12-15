@@ -35,13 +35,16 @@ const literalText = (node: Syntax): string => {
   return node.type === "Literal" && !("regex" in node) ? String(node.value) : "";
 };
 
+/* The name a part of the code writes, as an identifier or as a string: `then`, `"then"` and
+   `` `then` `` give then. A computed identifier, as in `object[name]`, names a variable, not a
+   name, and gives nothing. */
+const writtenName = (node: Syntax, computed = false): string =>
+  node.type === "Identifier" && !computed ? node.name : literalText(node);
+
 // The name a member expression reads, whether written `object.name` or `object["name"]`.
-const memberName = (node: Read<ESTree.MemberExpression>): string => {
-  const { property } = node;
+const memberName = (node: Read<ESTree.MemberExpression>): string =>
+  writtenName(node.property, node.computed);
 
-  return property.type === "Identifier" && !node.computed ? property.name : literalText(property);
-};
-
-export { literalText, memberName };
+export { literalText, memberName, writtenName };
 
 export type { Lint, Syntax };
