@@ -114,7 +114,7 @@ class Stopping {
     this.#parts.server.destroySockets();
     this.connectionLeft(connections.length);
     this.#parts.host.background.run({
-      name: "the close of the connections cut off",
+      name: "the close of the connections left at the stop",
       settled: () => {
         // The Host settles this wait itself, when the last connection has gone: it cannot fail.
       },

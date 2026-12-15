@@ -14,6 +14,7 @@ import {
 import type { Arbitrary } from "fast-check";
 import type { Decision } from "@dm-bench/host";
 import { badReports } from "#test/stand-ins/bad-reports.ts";
+import { givesNoResult } from "#test/stand-ins/failures.ts";
 
 /* What the stress test generates: a few Sessions, a few Clients, and one sequence of what the
    Clients and the stand-in for the Harness do, interleaved, with a short pause after each. The
@@ -103,17 +104,6 @@ const one = 1;
 const plain = { noNullPrototype: true };
 
 const two = 2;
-
-// The ways in which a call gives back something that is no result.
-const givesNoResult: readonly HowItFails[] = [
-  "giveAnotherObject",
-  "giveNothing",
-  "giveNull",
-  "giveNumber",
-  "givePromise",
-  "giveRejecting",
-  "giveThrowingParts",
-];
 
 // An interrupt that gives back a promise that rejects later is an interrupt that rejects.
 const interruptGivesNoResult = givesNoResult.filter((how) => how !== "giveRejecting");

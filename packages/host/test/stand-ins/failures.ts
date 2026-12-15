@@ -193,23 +193,26 @@ const failing = {
 // A call that fails by a throw throws; a way of giving no result gives that; any other the failed result.
 const failedWith = ({ how, message }: Injected): Unavailable => failing[how](message);
 
-// The ways in which a call gives back something that is no result.
-const givesNoResult: ReadonlySet<HowItFails> = new Set([
+/* The ways in which a call gives back something that is no result, the one list of them for the
+   stand-in, the Host's tests and the stress test. */
+const givesNoResult: readonly HowItFails[] = [
+  "giveAnotherObject",
   "giveNothing",
   "giveNull",
   "giveNumber",
-  "giveAnotherObject",
   "givePromise",
   "giveRejecting",
   "giveThrowingParts",
-]);
+];
+
+const noResultWays: ReadonlySet<HowItFails> = new Set(givesNoResult);
 
 /* What a look at the output gives that fails as planned (a getter and an iterator have no result
    to fail with): what is no output or no iterator where the plan is to give no result, an object
    without a `next` for an iterator planned as a failed result, and otherwise a throw, of an Error
    with the failure's words where the way is no throw. */
 const lookFailing = (injected: Injected, look: "happenings" | "iterate"): Unavailable => {
-  if (givesNoResult.has(injected.how)) {
+  if (noResultWays.has(injected.how)) {
     return failedWith(injected);
   }
 
@@ -257,6 +260,6 @@ const asAFunction = <Given extends object>(given: Given): Given =>
 // The forms of the stand-in's objects that the seam allows and the Host must take.
 const forms = { asAFunction, withAnUnreadPart };
 
-export { failedWith, forms, interruptFailing, lookFailing };
+export { failedWith, forms, givesNoResult, interruptFailing, lookFailing };
 
 export type { Call, HowItFails, Injected };

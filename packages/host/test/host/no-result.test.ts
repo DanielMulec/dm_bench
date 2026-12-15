@@ -5,6 +5,7 @@ import { viewWhen, within } from "./steps.ts";
 import { withSession, withTurn } from "./with-host.ts";
 import type { Scene } from "./failing-calls.ts";
 import type { StopReport } from "@dm-bench/host";
+import { givesNoResult } from "#test/stand-ins/failures.ts";
 
 /* A Harness module that breaks its types can give back, in place of the result of a call,
    something that is no result: nothing, null, a number, an object of another shape, a promise, a
@@ -12,16 +13,6 @@ import type { StopReport } from "@dm-bench/host";
    such call fails as the same call fails by a throw, with the same answers to the Client, as many
    failure items (their words differ), the same state, as many calls of close, and a stop of the
    Host whose report and failure report are the same. */
-
-const givesNoResult = [
-  "giveNothing",
-  "giveNull",
-  "giveNumber",
-  "giveAnotherObject",
-  "givePromise",
-  "giveRejecting",
-  "giveThrowingParts",
-] as const;
 
 describe.each(Object.entries(scenes))(
   "a Harness call that gives back no result (%s)",

@@ -191,9 +191,9 @@ class Background {
   }
 
   /* Reads every item of a stream in order, handing each to `each` as a step of its own, and
-     tells `ended` how the stream ended: by its end, or by a failure; a stream given up is not
-     told. A stream that floods does
-     not hold the Host: other events take their turn between its items (itemsBeforeATurn). */
+     tells `ended` how the stream ended: by its end, or by a failure. For a stream given up at the
+     stop, `ended` is not called. A stream that floods does not hold the Host: other events take
+     their turn between its items (itemsBeforeATurn). */
   public read<Item>(reading: Reading<Item>): void {
     const id = this.#nextTask;
     const items = reading.items()[Symbol.asyncIterator]();

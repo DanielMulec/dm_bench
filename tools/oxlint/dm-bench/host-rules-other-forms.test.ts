@@ -114,16 +114,20 @@ describe("dm-bench/host-background-work-in-one-place: a name written as a string
 });
 
 describe("dm-bench/host-no-throw: a rejected promise written in another form", () => {
-  it("refuse globalThis.Promise.reject, also in background/", async () => {
+  it("refuse globalThis.Promise.reject, also by names written as strings, and also in background/", async () => {
     expect.hasAssertions();
 
     const findings = await findingsIn({
-      "packages/host/src/background/forms.ts":
-        "export const failed = async (error: Error): Promise<never> => globalThis.Promise.reject(error);\n",
+      "packages/host/src/background/forms.ts": [
+        "export const failed = async (error: Error): Promise<never> => globalThis.Promise.reject(error);",
+        'export const refused = async (error: Error): Promise<never> => globalThis["Promise"][`reject`](error);',
+        "",
+      ].join("\n"),
     });
 
     expect(findings).toStrictEqual([
       "dm-bench(host-no-throw) packages/host/src/background/forms.ts:1",
+      "dm-bench(host-no-throw) packages/host/src/background/forms.ts:2",
     ]);
   });
 });
